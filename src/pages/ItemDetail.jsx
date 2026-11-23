@@ -461,6 +461,8 @@ export default function ItemDetail() {
     : listing.rental_duration ? t(`rentalDuration_${listing.rental_duration}`) : null;
 
   const hasCostumeDetails = !!(listing.fandom || listing.brand || listing.category);
+  // Categories are stored as codes ("outfit", "wig", …) with names cat_<code>.
+  const categoryName = listing.category ? t(`cat_${listing.category}`, { defaultValue: listing.category }) : null;
   const hasIncludedItems = Array.isArray(listing.included_items) && listing.included_items.length > 0;
   const hasSizeInfo = !!(listing.size || listing.height_range || listing.measurements || listing.shoe_size);
   const hasRentalRules = listing.is_for_rent && !!(listing.deposit_amount || rentalDurationText || listing.care_instructions || listing.damage_policy);
@@ -711,7 +713,7 @@ export default function ItemDetail() {
                     {listing.category && (
                       <div className="bg-muted/50 px-3.5 py-2.5 rounded-xl">
                         <p className="text-[11px] text-muted-foreground font-bold mb-0.5">{t("category")}</p>
-                        <p className="font-extrabold text-sm text-foreground capitalize">{listing.category}</p>
+                        <p className="font-extrabold text-sm text-foreground capitalize">{categoryName}</p>
                       </div>
                     )}
                     {listing.fandom && (
@@ -748,7 +750,7 @@ export default function ItemDetail() {
             <div className="space-y-0.5">
               <DetailRow label={t("fandomLabel")} value={listing.fandom} />
               <DetailRow label={t("brandLabel")} value={listing.brand && t(`brand_${listing.brand}`, { defaultValue: listing.brand })} />
-              <DetailRow label={t("categoryLabel")} value={listing.category} />
+              <DetailRow label={t("categoryLabel")} value={categoryName} />
             </div>
           </InfoSection>
 

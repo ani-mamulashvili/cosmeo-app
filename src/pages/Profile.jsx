@@ -770,7 +770,7 @@ export default function Profile() {
                 onClick={(e) => { e.stopPropagation(); setLocation("/sell"); }}
                 className="px-3 py-1.5 rounded-xl bg-primary/10 text-primary text-xs font-black hover:bg-primary/20 transition-colors"
               >
-                + New
+                {t("pr_new_listing")}
               </button>
               <motion.div animate={{ rotate: listingsOpen ? 90 : 0 }} transition={{ duration: 0.2 }}>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />

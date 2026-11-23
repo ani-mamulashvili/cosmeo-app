@@ -665,5 +665,7 @@
   "brand_tagline": "cosmeo — საქართველოს ქოსფლეის მარკეტფლეისი",
   "pr_sales_count_one": "{{count}} გაყიდვა",
   "pr_sales_count_other": "{{count}} გაყიდვა",
-  "home_tagline_short": "ქოსფლეი + მეორადი"
+  "home_tagline_short": "ქოსფლეი + მეორადი",
+  "al_attempts_logged": "უნებართვო შესვლის მცდელობები აღირიცხება.",
+  "pr_new_listing": "+ ახალი"
 }

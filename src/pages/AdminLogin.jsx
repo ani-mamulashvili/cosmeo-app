@@ -321,7 +321,7 @@ export default function AdminLogin() {
             className="mt-6 text-[11px] text-center font-medium"
             style={{ color: isDark ? "rgba(255,255,255,0.2)" : "rgba(109,40,217,0.3)" }}
           >
-            Unauthorized access attempts are logged.
+            {t("al_attempts_logged")}
           </motion.p>
         </motion.div>
       </div>

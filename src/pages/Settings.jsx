@@ -348,7 +348,7 @@ export default function Settings() {
           </h2>
           <div className="grid grid-cols-3 gap-3">
             {[
-              { labelKey: "rating",       value: user.rating || "New" },
+              { labelKey: "rating",       value: user.rating || t("pr_new") },
               { labelKey: "salesLabel",   value: user.sales_count || 0 },
               { labelKey: "reviewsCount", value: user.review_count || 0 },
             ].map((stat) => (

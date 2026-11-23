@@ -665,5 +665,7 @@
   "brand_tagline": "cosmeo — Georgia's Cosplay Marketplace",
   "pr_sales_count_one": "{{count}} sale",
   "pr_sales_count_other": "{{count}} sales",
-  "home_tagline_short": "Cosplay + secondhand"
+  "home_tagline_short": "Cosplay + secondhand",
+  "al_attempts_logged": "Unauthorized access attempts are logged.",
+  "pr_new_listing": "+ New"
 }
