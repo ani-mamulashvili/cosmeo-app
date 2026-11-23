@@ -643,7 +643,7 @@ export default function ItemDetail() {
                   <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mt-0.5">
                     <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                     <span className="text-foreground">{listing.seller_rating ? Number(listing.seller_rating).toFixed(1) : t("newSeller")}</span>
-                    {listing.seller_review_count > 0 && <span>({listing.seller_review_count} {t("reviewsLabel")})</span>}
+                    {listing.seller_review_count > 0 && <span>({t("pr_reviews_count", { count: listing.seller_review_count })})</span>}
                   </div>
                 </div>
                 <div className="h-9 w-9 bg-primary/10 rounded-full flex items-center justify-center shrink-0">

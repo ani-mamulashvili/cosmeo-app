@@ -6,6 +6,7 @@ import BrandMark from "@/components/BrandMark";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import AuthCosmicBackground from "@/components/AuthCosmicBackground";
+import { useTranslation } from "react-i18next";
 
 /**
  * Shared auth shell — matches the Secret Admin Gate visual design.
@@ -41,6 +42,7 @@ export default function AuthLayout({
   seamlessCard,
   compact,
 }) {
+  const { t } = useTranslation();
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
@@ -222,7 +224,7 @@ export default function AuthLayout({
           className="text-[11px] tracking-widest font-bold uppercase"
           style={{ color: isDark ? "rgba(255,255,255,0.12)" : "rgba(109,40,217,0.2)" }}
         >
-          cosmeo &mdash; Georgia's Cosplay Marketplace
+          {t("brand_tagline")}
         </p>
       </div>
 

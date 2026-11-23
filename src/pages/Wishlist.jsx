@@ -40,13 +40,13 @@ export default function Wishlist() {
           <button
             type="button"
             onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/")}
-            className="h-11 w-11 max-[399px]:h-9 max-[399px]:w-9 max-[379px]:hidden rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
+            className="h-11 w-11 max-[399px]:h-9 max-[399px]:w-9 max-[439px]:hidden rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
             aria-label={t("wl_back")}
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
           <div className="flex-1 min-w-0">
-            <h1 className="text-3xl max-[439px]:text-2xl max-[339px]:text-xl font-black text-foreground truncate">{t("wl_title")}</h1>
+            <h1 className="text-2xl max-[379px]:text-xl max-[339px]:text-base font-black text-foreground truncate">{t("wl_title")}</h1>
             <p className="text-sm max-[399px]:text-xs font-bold text-primary mt-0.5 truncate">
               {loading ? "…" : t("wl_count", { count: wishlist.length })}
             </p>
@@ -109,7 +109,7 @@ export default function Wishlist() {
             </p>
             <Link href="/browse">
               <button className="mt-6 px-6 py-3 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-sm shadow-md hover:opacity-90 transition-opacity">
-                Browse Listings
+                {t("msg_browse")}
               </button>
             </Link>
           </motion.div>

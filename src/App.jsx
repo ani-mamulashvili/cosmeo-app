@@ -22,7 +22,6 @@ import Settings from "@/pages/Settings";
 import Chat from "@/pages/Chat";
 import TermsAndSafety from "@/pages/TermsAndSafety";
 import AdminDashboard from "@/pages/AdminDashboard";
-import NewDashboard from "@/pages/NewDashboard";
 import Invite, { INVITE_CODE_KEY } from "@/pages/Invite";
 import { AuthProvider } from "@/context/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
@@ -93,7 +92,7 @@ const OWN_LANG_ROUTES = ["/", "/home", "/sell", "/browse", "/messages", "/profil
 
 // Routes that render a fully standalone page (own header/chrome) — the
 // global desktop nav and phone-frame shell must not wrap these.
-const STANDALONE_ROUTES = ["/new-dashboard"];
+const STANDALONE_ROUTES = [];
 
 function ownsLangSwitcher(location) {
   return OWN_LANG_ROUTES.some((r) => {
@@ -352,7 +351,6 @@ function AppShell() {
             <Route path="/invite/:code" component={Invite} />
             <Route path="/terms" component={TermsAndSafety} />
             <Route path="/admin"><AdminRoute component={AdminDashboard} /></Route>
-            <Route path="/new-dashboard" component={NewDashboard} />
             <Route>
               <div className="flex h-full items-center justify-center p-8 text-center text-muted-foreground">
                 404 - Lost in the multiverse

@@ -130,7 +130,7 @@ const TABS = [
   { id: "listings",  label: "განცხადებები",  icon: Package },
   { id: "users",     label: "მომხმარებლები", icon: Users },
   { id: "reports",   label: "საჩივრები",     icon: Flag },
-  { id: "waitlist",  label: "Waitlist",       icon: Mail },
+  { id: "waitlist",  label: "მოლოდინის სია", icon: Mail },
 ];
 
 // Tabs whose admin API routes run on the Cloudflare backend. Any tab not in
@@ -141,9 +141,9 @@ function ComingSoon() {
   return (
     <div className="rounded-3xl border border-dashed border-border bg-card/60 px-6 py-12 text-center">
       <Clock size={22} className="mx-auto mb-3 text-muted-foreground" />
-      <p className="text-[15px] font-black text-foreground">Coming soon</p>
+      <p className="text-[15px] font-black text-foreground">მალე</p>
       <p className="mt-1 text-[12.5px] font-medium text-muted-foreground">
-        This section is being moved to the new backend.
+        ეს განყოფილება მალე დაემატება.
       </p>
     </div>
   );
@@ -785,13 +785,13 @@ function WaitlistTab() {
             <TrendingUp size={18} className="text-white" />
           </div>
           <div>
-            <h2 className="text-[17px] font-black text-foreground leading-tight">Waitlist</h2>
-            <p className="text-[12px] text-muted-foreground font-medium">Pre-launch signups</p>
+            <h2 className="text-[17px] font-black text-foreground leading-tight">მოლოდინის სია</h2>
+            <p className="text-[12px] text-muted-foreground font-medium">გაშვებამდე დარეგისტრირებულები</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 rounded-2xl bg-card border border-violet-200 dark:border-violet-900/60 px-4 py-2.5 shadow-sm">
-            <span className="text-[11px] font-bold text-violet-500 uppercase tracking-wide">Total Subscribers</span>
+            <span className="text-[11px] font-bold text-violet-500 uppercase tracking-wide">სულ გამომწერი</span>
             <span className="text-[22px] font-black text-violet-600 leading-none tabular-nums">
               {loading ? "—" : rows.length}
             </span>
@@ -820,15 +820,15 @@ function WaitlistTab() {
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-2 text-muted-foreground">
             <Mail size={28} className="opacity-30" />
-            <p className="text-[13px] font-medium">No signups yet.</p>
+            <p className="text-[13px] font-medium">ჯერ არავინ დარეგისტრირებულა.</p>
           </div>
         ) : (
           <>
             {/* Table header */}
             <div className="grid grid-cols-[1fr_auto_auto] gap-4 px-5 py-3 border-b border-border bg-muted/40">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Email</span>
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right">Signed up</span>
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right">Actions</span>
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">ელ-ფოსტა</span>
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right">თარიღი</span>
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right">მოქმედება</span>
             </div>
 
             {/* Rows */}
@@ -866,7 +866,7 @@ function WaitlistTab() {
                       {!row.vip_invited && (
                         row.link_sent ? (
                           <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:text-slate-500 dark:border-slate-700 rounded-lg px-2.5 py-1 whitespace-nowrap">
-                            Sent ✓
+                            გაგზავნილია ✓
                           </span>
                         ) : (
                           <button
@@ -878,7 +878,7 @@ function WaitlistTab() {
                               ? <span className="h-3 w-3 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" />
                               : <Mail size={11} />
                             }
-                            Send Link
+                            ბმულის გაგზავნა
                           </button>
                         )
                       )}
@@ -901,7 +901,7 @@ function WaitlistTab() {
                             ? <span className="h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
                             : <Star size={11} />
                           }
-                          VIP Invite
+                          VIP მოწვევა
                         </button>
                       )}
                     </div>
@@ -957,7 +957,7 @@ export default function AdminDashboard() {
             data-testid="admin-logout"
             className="rounded-xl border border-border px-3 py-2 text-[12.5px] font-bold text-muted-foreground transition-colors hover:text-foreground"
           >
-            Sign out
+            გამოსვლა
           </button>
         </div>
       </div>

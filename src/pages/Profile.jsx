@@ -622,7 +622,7 @@ export default function Profile() {
 
       {/* Header */}
       <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-14 pb-4 px-5 max-[399px]:px-4 flex justify-between items-center gap-2 border-b border-border/20">
-        <h1 className="text-3xl max-[399px]:text-2xl max-[339px]:text-lg font-black text-foreground min-w-0 truncate">{t("profile")}</h1>
+        <h1 className="text-3xl max-[399px]:text-2xl max-[379px]:text-xl max-[339px]:text-base font-black text-foreground min-w-0 truncate">{t("profile")}</h1>
         <HeaderControls variant="settings" />
       </div>
 
@@ -720,7 +720,7 @@ export default function Profile() {
             </div>
             <div className="flex items-center gap-1.5 bg-white/10 rounded-2xl px-3 py-2">
               <TrendingUp className="h-4 w-4 text-white/80" />
-              <span className="text-xs font-bold text-white/80">{user.sales_count || 0} sales</span>
+              <span className="text-xs font-bold text-white/80 whitespace-nowrap">{t("pr_sales_count", { count: user.sales_count || 0 })}</span>
             </div>
           </div>
           <div className="mt-5 flex items-center justify-between bg-white/10 rounded-2xl px-4 py-3">

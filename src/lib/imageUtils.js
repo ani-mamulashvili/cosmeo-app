@@ -1,4 +1,5 @@
 import heic2any from "heic2any";
+import i18n from "@/i18n";
 
 /** MIME types the backend and all major browsers can display. */
 const SUPPORTED_TYPES = new Set([
@@ -40,7 +41,7 @@ export const FORMAT_ERROR =
 export async function prepareImageFile(file, { maxBytes = MAX_AVATAR_BYTES } = {}) {
   if (file.size > maxBytes) {
     const limitMB = Math.round(maxBytes / 1024 / 1024);
-    throw new Error(`Image must be smaller than ${limitMB} MB.`);
+    throw new Error(i18n.t("img_too_big", { mb: limitMB }));
   }
 
   const isHeic =
@@ -132,7 +133,7 @@ export async function encodeUploadPair(file) {
       full = await encodeScaled(decoded, FULL, type);
     }
     const thumb = await encodeScaled(decoded, THUMB, type);
-    if (!full || !thumb || full.type !== type || thumb.type !== type) throw new Error("Could not process this photo. Please try another one.");
+    if (!full || !thumb || full.type !== type || thumb.type !== type) throw new Error(i18n.t("img_process_failed"));
     const ext = type === "image/webp" ? "webp" : "jpg";
     return {
       full: new File([full], `photo.${ext}`, { type }),

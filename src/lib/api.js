@@ -1,4 +1,9 @@
 import { encodeUploadPair } from "./imageUtils";
+import i18n from "@/i18n";
+import { translateServerMessage } from "./serverMessages";
+
+// Server messages are English; show them in the visitor's language.
+const say = (message) => translateServerMessage(message, i18n.language);
 
 const BASE = import.meta.env.VITE_API_URL || "/api";
 
@@ -22,7 +27,11 @@ async function request(path, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || `Request failed: ${res.status}`);
+    // Some answers carry a machine code plus a readable message (e.g.
+    // admin_confirmation_required); show the readable one, keep the code.
+    const text = data.message && /^[a-z_]+$/.test(data.error || "") ? data.message : data.error;
+    const err = new Error(say(text) || `Request failed: ${res.status}`);
+    if (data.error) err.code = data.error;
     // Attach any extra diagnostic fields the backend includes so callers
     // can log them without exposing them to users.
     if (data.detail) err.detail = data.detail;
@@ -155,7 +164,7 @@ export const api = {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to submit report");
+        throw new Error(say(err.error) || "Failed to submit report");
       }
       return res.json();
     },
@@ -214,7 +223,7 @@ export const api = {
         body: formData,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Avatar upload failed");
+      if (!res.ok) throw new Error(say(data.error || "Avatar upload failed"));
       return data;
     },
     // Photos are resized in the browser into a full image + thumbnail pair
@@ -231,7 +240,7 @@ export const api = {
         body: formData,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Upload failed");
+      if (!res.ok) throw new Error(say(data.error) || "Upload failed");
       return data;
     },
     multiple: async (files) => {
@@ -249,7 +258,7 @@ export const api = {
         body: formData,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Upload failed");
+      if (!res.ok) throw new Error(say(data.error) || "Upload failed");
       return data;
     },
     chatImage: async (file) => {
@@ -264,7 +273,7 @@ export const api = {
         body: formData,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Upload failed");
+      if (!res.ok) throw new Error(say(data.error) || "Upload failed");
       return data;
     },
   },

@@ -53,8 +53,8 @@ export default function Messages() {
       {/* Sticky Header */}
       <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 pb-5 px-4 rounded-b-3xl shadow-sm">
         <div className="md:max-w-4xl md:mx-auto">
-          <div className="flex items-center justify-between mb-5">
-            <h1 className="text-3xl font-black text-foreground">{t("msg_inbox")}</h1>
+          <div className="flex items-center justify-between gap-2 mb-5">
+            <h1 className="text-3xl max-[399px]:text-2xl max-[379px]:text-xl max-[339px]:text-base font-black text-foreground min-w-0 truncate">{t("msg_inbox")}</h1>
             <HeaderControls />
           </div>
           <div className="relative">

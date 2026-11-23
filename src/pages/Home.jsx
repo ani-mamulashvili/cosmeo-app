@@ -275,7 +275,7 @@ export default function Home() {
             <BrandMark className="h-14 w-14 max-[399px]:h-11 max-[399px]:w-11 max-[379px]:h-9 max-[379px]:w-9 shrink-0" />
             <div className="min-w-0 max-[339px]:hidden">
               <h1 className="text-3xl max-[399px]:text-[26px] max-[379px]:text-[22px] font-black tracking-tight text-foreground leading-none">cosmeo</h1>
-              <p className="text-[11px] max-[379px]:text-[10px] font-semibold text-muted-foreground mt-0.5 tracking-wide">ქოსფლეი + მეორადი</p>
+              <p className="text-[11px] max-[379px]:text-[10px] font-semibold text-muted-foreground mt-0.5 tracking-wide">{t("home_tagline_short")}</p>
             </div>
           </div>
           <HeaderControls />

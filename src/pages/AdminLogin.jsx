@@ -332,7 +332,7 @@ export default function AdminLogin() {
           className="text-[11px] tracking-widest font-bold uppercase"
           style={{ color: isDark ? "rgba(255,255,255,0.12)" : "rgba(109,40,217,0.2)" }}
         >
-          cosmeo &mdash; Georgia's Cosplay Marketplace
+          {t("brand_tagline")}
         </p>
       </div>
 

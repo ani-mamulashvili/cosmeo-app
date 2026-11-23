@@ -1,0 +1,64 @@
+// Translation completeness (no network, no database):
+//   - every t("key") used in src/ exists in BOTH en and ka,
+//   - en and ka have exactly the same keys, with no empty values,
+//   - every message the server (worker/) can send has a Georgian version in
+//     src/lib/serverMessages.js (or is a machine code the pages handle).
+// Usage: node tests/worker/translations.test.mjs  (or npm run test:worker)
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+
+const REPO = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".."));
+const read = (p) => fs.readFileSync(path.join(REPO, p), "utf8");
+const walk = (dir, ext) => fs.readdirSync(path.join(REPO, dir), { withFileTypes: true }).flatMap((d) =>
+  d.isDirectory() ? walk(path.join(dir, d.name), ext) : ext.test(d.name) ? [path.join(dir, d.name)] : []);
+const en = JSON.parse(read("src/locales/en/translation.json"));
+const ka = JSON.parse(read("src/locales/ka/translation.json"));
+const { translateServerMessage } = await import(pathToFileURL(path.join(REPO, "src/lib/serverMessages.js")).href);
+
+const results = [];
+function test(id, name, fn) {
+  try { fn(); results.push(true); console.log(`PASS ${id} ${name}`); }
+  catch (e) { results.push(false); console.log(`FAIL ${id} ${name}\n     ${String(e.message || e).split("\n").slice(0, 12).join("\n     ")}`); }
+}
+// i18next plural keys: t("x", { count }) resolves x_one / x_other.
+const has = (dict, key) => dict[key] !== undefined || (dict[`${key}_one`] !== undefined && dict[`${key}_other`] !== undefined);
+
+test("T1", "en and ka have the same keys and no empty values", () => {
+  const onlyEn = Object.keys(en).filter((k) => !(k in ka));
+  const onlyKa = Object.keys(ka).filter((k) => !(k in en));
+  assert.deepEqual({ onlyEn, onlyKa }, { onlyEn: [], onlyKa: [] });
+  const empty = [...Object.entries(en), ...Object.entries(ka)].filter(([, v]) => typeof v !== "string" || !v.trim()).map(([k]) => k);
+  assert.deepEqual(empty, []);
+});
+
+test("T2", "every t(\"key\") used in src/ exists in en and ka", () => {
+  const missing = [];
+  for (const f of walk("src", /\.(jsx?|tsx?)$/)) {
+    for (const m of read(f).matchAll(/\bt\(\s*["']([A-Za-z0-9_]+)["']/g)) {
+      for (const [lang, dict] of [["en", en], ["ka", ka]]) if (!has(dict, m[1])) missing.push(`${lang}: ${m[1]} (${f})`);
+    }
+  }
+  assert.deepEqual([...new Set(missing)], []);
+});
+
+test("T3", "every server message has a Georgian version (src/lib/serverMessages.js)", () => {
+  // Machine codes that pages compare against: must stay untranslated.
+  const PAGE_CODES = new Set(["listing_limit_reached", "username_taken", "email_taken", "admin_confirmation_required"]);
+  const msgs = new Set();
+  for (const f of walk("worker", /\.js$/)) {
+    const src = read(f);
+    for (const m of src.matchAll(/(?:error|message):\s*"([^"\n]+)"/g)) msgs.add(m[1]);
+    for (const m of src.matchAll(/(?:const|export const)\s+[A-Z_]+\s*=\s*\n?\s*"([A-Z][^"]{8,})"/g)) msgs.add(m[1]);
+    for (const m of src.matchAll(/(?:error|message):\s*`([^`\n]+)`/g)) msgs.add(m[1].replace(/\$\{[^}]+\}/g, "5"));
+  }
+  msgs.add(read("shared/titleValidation.js").match(/LISTING_TITLE_ERROR = "([^"]+)"/)[1]);
+  const untranslated = [...msgs].filter((m) => !PAGE_CODES.has(m) && translateServerMessage(m, "ka") === m);
+  assert.deepEqual(untranslated, []);
+  for (const c of PAGE_CODES) assert.equal(translateServerMessage(c, "ka"), c, `${c} must stay a code`);
+});
+
+const passed = results.filter(Boolean).length;
+console.log(`\nTranslation tests: ${passed} passed, ${results.length - passed} failed (of ${results.length})`);
+process.exit(passed === results.length ? 0 : 1);

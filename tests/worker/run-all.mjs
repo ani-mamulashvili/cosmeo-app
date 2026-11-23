@@ -18,6 +18,7 @@ const SUITES = [
   "messages.test.mjs",
   "community.test.mjs",
   "media-cleanup.test.mjs",
+  "translations.test.mjs",
   "bootstrap-admin.test.mjs",
   "runtime-smoke.test.mjs",
 ];
