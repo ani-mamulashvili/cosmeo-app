@@ -1,5 +1,5 @@
 // Shared listing-title validation, used by both the Express API
-// (server/routes/listings.js) and the React form (src/pages/Sell.jsx).
+// (worker/routes/listings.js) and the React form (src/pages/Sell.jsx).
 // Keeping this logic in one place guarantees the frontend and backend
 // always agree on what counts as a valid title.
 

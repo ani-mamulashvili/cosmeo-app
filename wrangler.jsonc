@@ -61,7 +61,6 @@
   // strict production behaviour unless a developer opts in locally, e.g.
   //   wrangler dev --var APP_ENV:development --var CLIENT_URL:http://localhost:8787
   // or with the same values in a git-ignored .dev.vars file.
-  // GOOGLE_CLIENT_ID is added when Google sign-in (for ordinary users) is set up.
   // Admins use email + password only; no admin setting is needed here.
   "vars": {
     "CLIENT_URL": "https://www.cosmeo.shop",

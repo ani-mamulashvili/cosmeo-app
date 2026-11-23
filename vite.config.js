@@ -18,12 +18,9 @@ export default defineConfig({
     port: 5000,
     allowedHosts: true,
     proxy: {
+      // Local API: the Worker under `npm run dev:api` (wrangler dev, port 8787).
       "/api": {
-        target: "http://localhost:3001",
-        changeOrigin: true,
-      },
-      "/uploads": {
-        target: "http://localhost:3001",
+        target: "http://localhost:8787",
         changeOrigin: true,
       },
     },

@@ -1,7 +1,7 @@
 // Disposable/temporary-email blocking — same list and behaviour as the old
 // server (server/disposableEmail.js). The domain list is shared with the old
 // server until it is removed; add new domains only in that JSON file.
-import list from "../../server/config/disposableEmailDomains.json" with { type: "json" };
+import list from "../config/disposableEmailDomains.json" with { type: "json" };
 
 const DISPOSABLE_EMAIL_DOMAINS = new Set(list.domains);
 

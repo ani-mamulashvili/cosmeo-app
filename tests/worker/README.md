@@ -23,5 +23,5 @@ npm.cmd run test:worker
 
 Run a single suite with `node tests/worker/<suite>`. Test passwords and
 secrets in these files are fixed test values, never real credentials.
-`d1-schema.test.mjs` reads the old `server/schema.sql` as its reference; if
-`server/` is removed, keep a copy of that file for the test.
+`d1-schema.test.mjs` compares the D1 schema with the old PostgreSQL schema, kept
+as `tests/worker/fixtures/postgres-schema.sql` (the old Express `server/` was removed in Phase 5).

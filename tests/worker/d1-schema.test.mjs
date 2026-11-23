@@ -47,7 +47,7 @@ const all = async (sql, ...b) => (await DB.prepare(sql).bind(...b).all()).result
 const one = async (sql, ...b) => DB.prepare(sql).bind(...b).first();
 
 // ── expected structure, parsed from the PostgreSQL schema ───────────────────
-const pg = fs.readFileSync(path.join(REPO, "server/schema.sql"), "utf8");
+const pg = fs.readFileSync(path.join(REPO, "tests/worker/fixtures/postgres-schema.sql"), "utf8");
 const pgCols = {};
 for (const m of pg.matchAll(/CREATE TABLE IF NOT EXISTS (\w+) \(([\s\S]*?)\n\);/g)) {
   pgCols[m[1]] = new Set();
