@@ -16,6 +16,7 @@ const SUITES = [
   "admin-routes.test.mjs",
   "marketplace.test.mjs",
   "messages.test.mjs",
+  "community.test.mjs",
   "bootstrap-admin.test.mjs",
   "runtime-smoke.test.mjs",
 ];
