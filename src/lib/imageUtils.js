@@ -1,4 +1,3 @@
-import heic2any from "heic2any";
 import i18n from "@/i18n";
 
 /** MIME types the backend and all major browsers can display. */
@@ -49,6 +48,9 @@ export async function prepareImageFile(file, { maxBytes = MAX_AVATAR_BYTES } = {
 
   if (isHeic) {
     try {
+      // Loaded only when an iPhone HEIC photo is picked: the converter is
+      // ~1.3 MB and most visitors never need it.
+      const { default: heic2any } = await import("heic2any");
       const result = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.85 });
       const blob = Array.isArray(result) ? result[0] : result;
       const newName = file.name.replace(/\.(heic|heif)$/i, ".jpg") || "photo.jpg";

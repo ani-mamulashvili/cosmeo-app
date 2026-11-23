@@ -1,9 +1,9 @@
 import { createContext, useState, useEffect, useCallback } from "react";
 import { api } from "@/lib/api";
+import { INVITE_CODE_KEY } from "@/lib/inviteSession";
 
 export const AuthContext = createContext(null);
 
-const INVITE_CODE_KEY = "cosmeo_invite_code";
 const TOKEN_KEY = "kosmeo_token";
 // "admin" while the stored token came from the admin gate (8-hour admin
 // session); absent for an ordinary session. Only used to pick the right UI

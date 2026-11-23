@@ -7,6 +7,22 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    // The only file above Vite's 500 kB warning is the iPhone HEIC photo
+    // converter, which is loaded on demand (src/lib/imageUtils.js).
+    chunkSizeWarningLimit: 1400,
+    rollupOptions: {
+      output: {
+        // Big shared libraries in their own files: they rarely change, so
+        // returning visitors keep them cached across Cosmeo updates.
+        manualChunks: {
+          react: ["react", "react-dom", "wouter"],
+          motion: ["framer-motion"],
+          i18n: ["i18next", "react-i18next"],
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

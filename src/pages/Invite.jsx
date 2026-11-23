@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { api } from "@/lib/api";
+import { INVITE_CODE_KEY } from "@/lib/inviteSession";
 
-const INVITE_CODE_KEY = "cosmeo_invite_code";
 
 // /invite/:code — a reusable invite link (e.g. /invite/COSMEOBETA) that's
 // shared out-of-band (Instagram DMs, email, etc). Anyone who lands here with
@@ -39,4 +39,3 @@ export default function Invite() {
   return null;
 }
 
-export { INVITE_CODE_KEY };

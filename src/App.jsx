@@ -1,28 +1,10 @@
 import { Switch, Route, useLocation, Link } from "wouter";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Toaster } from "@/components/ui/toaster";
 import BottomNav from "@/components/BottomNav";
-import Home from "@/pages/Home";
 import WaitlistLanding from "@/pages/WaitlistLanding";
-import Browse from "@/pages/Browse";
-import ItemDetail from "@/pages/ItemDetail";
-import Sell from "@/pages/Sell";
-import Messages from "@/pages/Messages";
-import Profile from "@/pages/Profile";
-import Wishlist from "@/pages/Wishlist";
-import Login from "@/pages/Login";
-import AdminLogin from "@/pages/AdminLogin";
-import Register from "@/pages/Register";
-import Onboarding from "@/pages/Onboarding";
-import ForgotPassword from "@/pages/ForgotPassword";
-import ResetPassword from "@/pages/ResetPassword";
-import VerifyEmail from "@/pages/VerifyEmail";
-import Settings from "@/pages/Settings";
-import Chat from "@/pages/Chat";
-import TermsAndSafety from "@/pages/TermsAndSafety";
-import AdminDashboard from "@/pages/AdminDashboard";
-import Invite, { INVITE_CODE_KEY } from "@/pages/Invite";
+import { INVITE_CODE_KEY } from "@/lib/inviteSession";
 import { AuthProvider } from "@/context/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -30,6 +12,52 @@ import NotificationBell from "@/components/NotificationBell";
 import RestrictedScreen from "@/components/RestrictedScreen";
 import ThemeToggle from "@/components/ThemeToggle";
 import BrandMark from "@/components/BrandMark";
+
+// Pages load on demand: visitors only download the page they open. The landing
+// page (WaitlistLanding) stays in the main file so the first screen is instant.
+const Home = lazy(() => import("@/pages/Home"));
+const Browse = lazy(() => import("@/pages/Browse"));
+const ItemDetail = lazy(() => import("@/pages/ItemDetail"));
+const Sell = lazy(() => import("@/pages/Sell"));
+const Messages = lazy(() => import("@/pages/Messages"));
+const Profile = lazy(() => import("@/pages/Profile"));
+const Wishlist = lazy(() => import("@/pages/Wishlist"));
+const Login = lazy(() => import("@/pages/Login"));
+const AdminLogin = lazy(() => import("@/pages/AdminLogin"));
+const Register = lazy(() => import("@/pages/Register"));
+const Onboarding = lazy(() => import("@/pages/Onboarding"));
+const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
+const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
+const Settings = lazy(() => import("@/pages/Settings"));
+const Chat = lazy(() => import("@/pages/Chat"));
+const TermsAndSafety = lazy(() => import("@/pages/TermsAndSafety"));
+const AdminDashboard = lazy(() => import("@/pages/AdminDashboard"));
+const Invite = lazy(() => import("@/pages/Invite"));
+
+// After the first page has loaded, fetch the most-used pages in the background
+// so moving between them still feels instant.
+const PREFETCH = [() => import("@/pages/Home"), () => import("@/pages/Login"), () => import("@/pages/Browse"), () => import("@/pages/ItemDetail")];
+function usePrefetchPages() {
+  useEffect(() => {
+    const run = () => PREFETCH.forEach((load) => load().catch(() => {}));
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(run, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const t = setTimeout(run, 2500);
+    return () => clearTimeout(t);
+  }, []);
+}
+
+// Shown for the split second while a page file is downloading.
+function PageLoader() {
+  return (
+    <div className="flex h-full min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
+      <span className="h-7 w-7 rounded-full border-[3px] border-primary/25 border-t-primary animate-spin" />
+    </div>
+  );
+}
 
 // Secret admin login path — not linked anywhere public.
 export const ADMIN_LOGIN_PATH = "/secret-admin-gate";
@@ -261,6 +289,7 @@ function DesktopNav() {
 }
 
 function AppShell() {
+  usePrefetchPages();
   const [location] = useLocation();
   const { user } = useAuth();
 
@@ -329,6 +358,7 @@ function AppShell() {
             isStandaloneRoute && "overflow-visible pb-0",
           ].filter(Boolean).join(" ")}
         >
+          <Suspense fallback={<PageLoader />}>
           <Switch>
             <Route path="/" component={RootRoute} />
             <Route path="/home" component={Home} />
@@ -357,6 +387,7 @@ function AppShell() {
               </div>
             </Route>
           </Switch>
+          </Suspense>
         </div>
 
         {!hideBottomNav && <BottomNav />}
