@@ -1,11 +1,11 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (23 Nov 2026)
+# Cosmeo — homework & handover (updated 23 Nov 2026, late evening)
 
 
 ## Where things are
-- **Code:** private GitHub repo `hopeworld777/cosmeo-app`, branch `main` = commit `5682ad5`.
-  Everything below is in `main`. Do NOT use or push to the old public repo `hopeworld777/cosmeo`.
+- **Code:** private GitHub repo `hopeworld777/cosmeo-app`, branch `main` (latest commit).
+  Everything below is merged into `main`; the other branches are older copies of the same work. Do NOT use or push to the old public repo `hopeworld777/cosmeo`.
 - **Home PC folder:** `C:\Users\Ani\Documents\GitHub\cosmeo-private` (connected to `cosmeo-app`).
   Always run `git pull` before starting work there. The old folder `...\GitHub\cosmeo` (branch `cf/workers`) is a backup only.
 - **Website:** https://www.cosmeo.shop (cosmeo.shop redirects to www with a 301 rule).
@@ -21,7 +21,12 @@
 4. Phase 5: old Express server + 171 unused packages removed; daily photo clean-up job added (log-only unless `MEDIA_CLEANUP=delete`).
 5. Local end-to-end test drive (all main flows) — fixed: guest redirect on deep links, missing translations.
 6. Language switch: ქარ | EN everywhere, labels centred; page headers now fit on all phone sizes.
-7. Tests: `npm run build` then `npm run test:worker` → 116/116 pass (local only).
+7. Design pass (approved), cute prices "45 ლ" / "45 GEL", everything translated into Georgian (ქარ is the default).
+8. Faster loading: pages load in pieces, the iPhone photo converter only downloads when needed.
+9. Production readiness: error logging, source maps, emergency guide (OPERATIONS.md).
+10. Photo uploads fixed: Android photos without a type work, fake files are refused, Sell keeps the good photos
+    and names the bad ones, profile pictures shrunk to 512 px, old profile-picture files deleted, all messages in Georgian.
+11. Tests: `npm run build` then `npm run test:worker` → 10 of 10 suites pass (local only).
 
 ## Homework (owner, on the PC / in browsers)
 1. **Deploy** (PowerShell, one command at a time):
@@ -33,6 +38,8 @@
 4. **Delete old services:** Railway (`striking-blessing-production-178d.up.railway.app`), Vercel project, Neon database.
 5. **Cloudflare token `claude-cosmeo`:** set D1 back to Read, or delete it (expires 30 Nov anyway).
 6. **Workers Paid ($5/month)** recommended before inviting users (free plan: 10 ms CPU per request; a password check takes ~18 ms).
+7. **After deploying, try on your phone:** Sell → add one real iPhone photo and one Android photo; Settings → change the profile picture.
+   (A real iPhone HEIC photo could not be made in the cloud workspace, so this is the one thing still to confirm.)
 
 ## Running the site (added 23 Nov, evening)
 - Emergency guide: **OPERATIONS.md** (logs, rollback, database restore, secrets).
@@ -41,8 +48,11 @@
 - Workers Paid: real data shows ~1% of requests above the free plan's 10 ms CPU limit (slowest ~41 ms) — no failures yet, upgrade before inviting users.
 
 ## Next coding tasks (can be done in the cloud workspace)
-- **Invite codes in the admin dashboard** — none exist yet, so nobody else can register with full access.
-- Faster loading (split the 2.2 MB JavaScript bundle).
+- **Technical bug review (next):** double clicks, odd inputs, admin warn/ban/feature buttons, edit/delete listing,
+  password reset, account deletion.
+- **Ranks, verification, payments:** plan written, waiting for the owner's decisions. The site stays CLOSED
+  (waitlist on) until these are done.
+- **Invite codes in the admin dashboard:** parked by the owner for now.
 - Switch off `cosmeo.kosmeo.workers.dev` (`workers_dev: false` in wrangler.jsonc + deploy).
 - Wallet page: show "Withdrawals coming soon" instead of the form; replace outdated `replit.md` with an accurate guide.
 
