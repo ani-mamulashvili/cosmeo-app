@@ -5,10 +5,20 @@ const SPRING = { type: "spring", damping: 22, stiffness: 300 };
 const COLOR_ACTIVE   = "#ffffff";
 const COLOR_INACTIVE = "hsl(260, 14%, 52%)";
 
+// Georgian first, then English. Both halves have the SAME width, so the
+// sliding bubble (exactly half of the pill) always sits evenly behind the
+// active label. "ქარ" uses Noto Sans Georgian (loaded in index.css): the
+// site's main font (Nunito) has no Georgian letters, and the system fallback
+// drew them larger and lower than "EN".
+const LANGS = [
+  { code: "ka", label: "ქარ", aria: "ქართული", testId: "lang-btn-ka", labelClass: "font-georgian text-[11.5px] font-medium -translate-y-px" },
+  { code: "en", label: "EN",  aria: "English", testId: "lang-btn-en", labelClass: "text-[12px] font-semibold tracking-wide" },
+];
+
 export default function LanguageSwitcher() {
   const { i18n } = useTranslation();
-  const current = i18n.language;
-  const isKa = current === "ka";
+  const current = i18n.language === "en" ? "en" : "ka";
+  const first = current === LANGS[0].code;
 
   function switchTo(lang) {
     if (lang === current) return;
@@ -17,44 +27,32 @@ export default function LanguageSwitcher() {
   }
 
   return (
-    <div className="relative flex items-center bg-card/80 backdrop-blur-md rounded-full p-[3px] shadow-[0_1px_8px_rgba(124,58,237,0.12)] border border-border/30 shrink-0">
+    <div className="relative grid grid-cols-2 items-center bg-card/80 backdrop-blur-md rounded-full p-[3px] shadow-[0_1px_8px_rgba(124,58,237,0.12)] border border-border/30 shrink-0">
       <motion.div
         className="absolute inset-y-[3px] rounded-full bg-gradient-to-r from-primary to-secondary pointer-events-none z-0"
-        animate={
-          isKa
-            ? { left: "calc(50% + 1.5px)", right: "3px" }
-            : { left: "3px", right: "calc(50% + 1.5px)" }
-        }
+        animate={first ? { left: "3px", right: "50%" } : { left: "50%", right: "3px" }}
         transition={SPRING}
       />
 
-      <button
-        onClick={() => switchTo("en")}
-        className="relative z-10 h-[28px] min-w-[30px] px-2 rounded-full text-[12px] font-medium focus:outline-none flex items-center justify-center"
-        data-testid="lang-btn-en"
-      >
-        <motion.span
-          className="leading-none select-none"
-          animate={{ color: isKa ? COLOR_INACTIVE : COLOR_ACTIVE }}
-          transition={SPRING}
+      {LANGS.map((l) => (
+        <button
+          key={l.code}
+          type="button"
+          onClick={() => switchTo(l.code)}
+          aria-pressed={current === l.code}
+          aria-label={l.aria}
+          className="relative z-10 h-[28px] w-[38px] rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 flex items-center justify-center"
+          data-testid={l.testId}
         >
-          EN
-        </motion.span>
-      </button>
-
-      <button
-        onClick={() => switchTo("ka")}
-        className="relative z-10 h-[28px] min-w-[34px] px-2 rounded-full text-[12px] font-medium focus:outline-none flex items-center justify-center"
-        data-testid="lang-btn-ka"
-      >
-        <motion.span
-          className="leading-none select-none"
-          animate={{ color: isKa ? COLOR_ACTIVE : COLOR_INACTIVE }}
-          transition={SPRING}
-        >
-          ქარ
-        </motion.span>
-      </button>
+          <motion.span
+            className={`block leading-none select-none ${l.labelClass}`}
+            animate={{ color: current === l.code ? COLOR_ACTIVE : COLOR_INACTIVE }}
+            transition={SPRING}
+          >
+            {l.label}
+          </motion.span>
+        </button>
+      ))}
     </div>
   );
 }
