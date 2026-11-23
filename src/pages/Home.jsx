@@ -267,12 +267,14 @@ export default function Home() {
       <div className="sticky top-0 z-40 bg-card/97 backdrop-blur-xl border-b border-border/20">
 
         {/* Brand row — mobile only */}
-        <div className="md:hidden flex items-center justify-between px-5 pt-11 pb-3">
-          <div className="flex items-center gap-2">
-            <BrandMark className="h-14 w-14 shrink-0" />
-            <div>
-              <h1 className="text-3xl font-black tracking-tight text-foreground leading-none">cosmeo</h1>
-              <p className="text-[11px] font-semibold text-muted-foreground mt-0.5 tracking-wide">ქოსფლეი + მეორადი</p>
+        <div className="md:hidden flex items-center justify-between gap-2 px-5 max-[399px]:px-4 pt-11 pb-3">
+          {/* Narrow phones: smaller brand; under 340px only the logo, so the
+              header controls always fit on screen. */}
+          <div className="flex items-center gap-2 max-[379px]:gap-1.5 min-w-0">
+            <BrandMark className="h-14 w-14 max-[399px]:h-11 max-[399px]:w-11 max-[379px]:h-9 max-[379px]:w-9 shrink-0" />
+            <div className="min-w-0 max-[339px]:hidden">
+              <h1 className="text-3xl max-[399px]:text-[26px] max-[379px]:text-[22px] font-black tracking-tight text-foreground leading-none">cosmeo</h1>
+              <p className="text-[11px] max-[379px]:text-[10px] font-semibold text-muted-foreground mt-0.5 tracking-wide">ქოსფლეი + მეორადი</p>
             </div>
           </div>
           <HeaderControls />

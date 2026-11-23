@@ -99,8 +99,8 @@ export default function Browse() {
       {/* ── Sticky header ──────────────────────────────────────────── */}
       <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pb-4 pt-12 md:pt-6 px-4 rounded-b-3xl" style={{ boxShadow: "0 4px 20px rgba(139,92,246,0.05)" }}>
         <div className="md:max-w-6xl md:mx-auto">
-        <div className="flex items-center justify-between mb-5">
-          <h1 className="text-3xl font-black text-foreground">{t("discover")}</h1>
+        <div className="flex items-center justify-between gap-2 mb-5">
+          <h1 className="text-3xl max-[399px]:text-2xl max-[339px]:text-lg font-black text-foreground min-w-0 truncate">{t("discover")}</h1>
           <HeaderControls />
         </div>
 

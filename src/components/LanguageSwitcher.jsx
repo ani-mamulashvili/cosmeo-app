@@ -41,7 +41,7 @@ export default function LanguageSwitcher() {
           onClick={() => switchTo(l.code)}
           aria-pressed={current === l.code}
           aria-label={l.aria}
-          className="relative z-10 h-[28px] w-[38px] rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 flex items-center justify-center"
+          className="relative z-10 h-[28px] w-[38px] max-[399px]:w-[34px] rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 flex items-center justify-center"
           data-testid={l.testId}
         >
           <motion.span

@@ -34,18 +34,18 @@ export default function Wishlist() {
 
       {/* Sticky Header */}
       <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 pb-4 px-4 rounded-b-3xl shadow-sm">
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex items-center gap-3 max-[399px]:gap-2 mb-4">
           <button
             type="button"
             onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/")}
-            className="h-11 w-11 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
+            className="h-11 w-11 max-[399px]:h-9 max-[399px]:w-9 max-[379px]:hidden rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
             aria-label="Back"
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
-          <div className="flex-1">
-            <h1 className="text-3xl font-black text-foreground">Wishlist</h1>
-            <p className="text-sm font-bold text-primary mt-0.5">
+          <div className="flex-1 min-w-0">
+            <h1 className="text-3xl max-[439px]:text-2xl max-[339px]:text-xl font-black text-foreground truncate">Wishlist</h1>
+            <p className="text-sm max-[399px]:text-xs font-bold text-primary mt-0.5 truncate">
               {loading ? "…" : `${wishlist.length} saved item${wishlist.length !== 1 ? "s" : ""}`}
             </p>
           </div>

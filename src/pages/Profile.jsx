@@ -785,8 +785,8 @@ export default function Profile() {
     <div className="flex flex-col min-h-full bg-background pb-28">
 
       {/* Header */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-14 pb-4 px-5 flex justify-between items-center border-b border-border/20">
-        <h1 className="text-3xl font-black text-foreground">{t("profile")}</h1>
+      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-14 pb-4 px-5 max-[399px]:px-4 flex justify-between items-center gap-2 border-b border-border/20">
+        <h1 className="text-3xl max-[399px]:text-2xl max-[339px]:text-lg font-black text-foreground min-w-0 truncate">{t("profile")}</h1>
         <HeaderControls variant="settings" />
       </div>
 
