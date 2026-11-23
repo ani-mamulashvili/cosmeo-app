@@ -272,7 +272,7 @@ export default function Browse() {
                   <Button
                     type="button"
                     onClick={applyFilters}
-                    className="flex-[2] h-14 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-bold text-base shadow-[0_4px_14px_rgba(124,58,237,0.3)]"
+                    className="flex-[2] h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-base shadow-[0_4px_14px_rgba(124,58,237,0.3)]"
                   >
                     {t("applyFilters")}
                   </Button>

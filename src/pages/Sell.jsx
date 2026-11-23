@@ -156,7 +156,7 @@ export default function Sell() {
                 onClick={handleResend}
                 disabled={resending}
                 data-testid="button-resend-verification"
-                className="w-full h-12 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-extrabold text-[14px] shadow-[0_4px_20px_rgba(124,58,237,0.25)] hover:opacity-90 transition-opacity disabled:opacity-60"
+                className="w-full h-12 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-extrabold text-[14px] shadow-[0_4px_20px_rgba(124,58,237,0.25)] hover:opacity-90 transition-opacity disabled:opacity-60"
               >
                 {resending ? (
                   <span className="flex items-center gap-2">
@@ -254,7 +254,7 @@ export default function Sell() {
               <Button
                 onClick={() => setLocation("/profile")}
                 data-testid="button-go-to-listings"
-                className="w-full h-12 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-extrabold text-[14px] shadow-[0_4px_20px_rgba(124,58,237,0.25)] hover:opacity-90 transition-opacity"
+                className="w-full h-12 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-extrabold text-[14px] shadow-[0_4px_20px_rgba(124,58,237,0.25)] hover:opacity-90 transition-opacity"
               >
                 {t("goToMyListings")}
               </Button>
@@ -1442,7 +1442,7 @@ function SellForm() {
                     type="button"
                     onClick={onPublish}
                     disabled={submitting}
-                    className="w-full h-14 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-extrabold text-base shadow-[0_4px_20px_rgba(124,58,237,0.3)] hover:opacity-90 transition-opacity disabled:opacity-60"
+                    className="w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-extrabold text-base shadow-[0_4px_20px_rgba(124,58,237,0.3)] hover:opacity-90 transition-opacity disabled:opacity-60"
                   >
                     {submitting ? (
                       <span className="h-5 w-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
@@ -1470,7 +1470,7 @@ function SellForm() {
               // handler — the browser's native `disabled` attribute blocks
               // it outright, independent of the navigatingRef guard.
               disabled={step === 0 && isUploading}
-              className="w-full h-14 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-extrabold text-base shadow-[0_4px_20px_rgba(124,58,237,0.3)] hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-extrabold text-base shadow-[0_4px_20px_rgba(124,58,237,0.3)] hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {step === 0 && isUploading ? (
                 <>

@@ -399,7 +399,7 @@ export default function WaitlistLanding() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5 }}
             className="mt-6 text-[11px] font-medium"
-            style={{ color: "rgba(255,255,255,0.25)" }}
+            style={{ color: "rgba(255,255,255,0.55)" }}
           >
             No spam. Unsubscribe anytime.
           </motion.p>

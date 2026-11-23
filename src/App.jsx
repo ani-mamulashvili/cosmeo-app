@@ -216,7 +216,7 @@ function DesktopNav() {
     >
       <Link href="/home" className="flex items-center gap-2 shrink-0">
         <BrandMark className="h-12 w-12 shrink-0" />
-        <span className="font-black text-xl bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+        <span className="font-black text-xl bg-gradient-to-r from-cta-from to-cta-to bg-clip-text text-transparent">
           cosmeo
         </span>
       </Link>
@@ -245,7 +245,7 @@ function DesktopNav() {
         {user && <NotificationBell />}
         {user ? (
           <Link href="/profile">
-            <div className="h-9 w-9 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-black text-sm cursor-pointer hover:opacity-90 transition-opacity">
+            <div className="h-9 w-9 rounded-full bg-gradient-to-br from-cta-from to-cta-to flex items-center justify-center text-white font-black text-sm cursor-pointer hover:opacity-90 transition-opacity">
               {user.username?.charAt(0).toUpperCase()}
             </div>
           </Link>

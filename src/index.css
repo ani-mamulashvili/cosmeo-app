@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Noto+Sans+Georgian:wght@500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Noto+Sans+Georgian:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,7 +9,7 @@
      purple-tinted borders and inputs. Not clinical white — this is the
      daylight side of the same Cosmeo universe as the waitlist night sky. */
   :root {
-    --background:          262 35% 96%;   /* #f0eefa — soft lavender white      */
+    --background:          260 25% 97.5%; /* #f8f7fa — calm, near-neutral white */
     --foreground:          262 40% 14%;   /* #1a1235 — deep purple-navy text     */
 
     --card:                260 55% 99%;   /* #fdfcff — barely-lavender white     */
@@ -19,7 +19,7 @@
     --popover-foreground:  262 40% 14%;
 
     /* Primary: vivid violet — same family as #c084fc on the waitlist */
-    --primary:             265 58% 58%;   /* #8b5cf6-ish vibrant purple          */
+    --primary:             265 58% 57%;   /* vibrant purple (AA as text on bg)   */
     --primary-foreground:  0 0% 100%;
 
     /* Secondary: warm rose-pink — matches #f472b6 waitlist glow */
@@ -37,9 +37,14 @@
 
     --border:              258 30% 83%;   /* #ccc5ea — purple-tinted border      */
     --input:               258 32% 93%;   /* #ece9f8 — soft lavender input bg    */
-    --ring:                265 58% 58%;
+    --ring:                265 58% 57%;
 
     --radius: 1.25rem;
+
+    /* Call-to-action gradient (buttons with white text): both ends keep
+       white text at >= 4.5:1 contrast. --primary/--secondary stay for accents. */
+    --cta-from:            265 58% 57%;   /* #8854d1 */
+    --cta-to:              322 60% 50.5%; /* #cd3595 */
 
     /* Error state — warm rose-pink */
     --error:               338 68% 60%;
@@ -80,6 +85,10 @@
     --input:               258 40% 11%;   /* #130f22 — deep purple input bg      */
     --ring:                268 82% 70%;
 
+    /* Buttons: deeper than the bright text accents so white text stays readable. */
+    --cta-from:            268 72% 60%;   /* #9450e2 */
+    --cta-to:              322 68% 49.5%; /* #d42895 */
+
     --error:               338 58% 67%;
     --error-foreground:    0 0% 100%;
   }
@@ -92,7 +101,12 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Nunito', sans-serif;
+    /* Latin letters in Nunito; Georgian letters (which Nunito does not have)
+       in Noto Sans Georgian instead of whatever font the device falls back to. */
+    /* Georgian weights are loaded only up to 700 on purpose: Noto Sans
+       Georgian Black (800–900) is much heavier and wider than Nunito Black,
+       so font-black headings use Georgian Bold instead. */
+    font-family: 'Nunito', 'Noto Sans Georgian', sans-serif;
   }
 
   /* Atmospheric ambient glow — very subtle radial gradients that make the
@@ -122,7 +136,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Nunito', sans-serif;
+    font-family: 'Nunito', 'Noto Sans Georgian', sans-serif;
   }
 
   /* Smooth transitions on all form controls */

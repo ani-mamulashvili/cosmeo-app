@@ -138,7 +138,7 @@ export default function ConfirmModal({
                 className={`flex-1 h-12 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 disabled:pointer-events-none ${
                   isDestructive
                     ? "bg-gradient-to-r from-red-500 to-red-600 hover:opacity-90 shadow-[0_8px_20px_rgba(239,68,68,0.25)]"
-                    : "bg-gradient-to-r from-primary to-secondary hover:opacity-90"
+                    : "bg-gradient-to-r from-cta-from to-cta-to hover:opacity-90"
                 }`}
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}

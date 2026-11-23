@@ -93,7 +93,7 @@ function WithdrawModal({ balance, onClose, onSuccess }) {
                   <span className="text-foreground font-black">₾{withdrawn.toFixed(2)}</span> is being transferred to your {bank} account.
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">Processing time: 1–2 business days</p>
-                <Button onClick={onClose} className="mt-8 w-full h-14 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-bold text-base">
+                <Button onClick={onClose} className="mt-8 w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-base">
                   Done
                 </Button>
               </motion.div>
@@ -170,7 +170,7 @@ function WithdrawModal({ balance, onClose, onSuccess }) {
                   </p>
                 </div>
                 <Button onClick={submit} disabled={loading || !amount || !account}
-                  className="w-full h-14 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-bold text-base shadow-[0_4px_14px_rgba(124,58,237,0.3)] hover:opacity-90 disabled:opacity-40 transition-opacity">
+                  className="w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-base shadow-[0_4px_14px_rgba(124,58,237,0.3)] hover:opacity-90 disabled:opacity-40 transition-opacity">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><ArrowDownToLine className="h-5 w-5 mr-2" />Withdraw ₾{amount || "0"}</>}
                 </Button>
               </motion.div>
@@ -269,7 +269,7 @@ function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                   You rated <span className="text-foreground font-extrabold">@{selectedBuyer?.username}</span> as a buyer.
                 </p>
                 <Button onClick={onClose}
-                  className="mt-8 w-full h-14 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-bold text-base">
+                  className="mt-8 w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-base">
                   Done
                 </Button>
               </motion.div>
@@ -506,7 +506,7 @@ function MyListings({ onSold }) {
         <p className="text-sm text-muted-foreground mb-4">{t("startSelling")}</p>
         <button
           onClick={() => setLocation("/sell")}
-          className="px-6 py-3 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-bold text-sm shadow-md hover:opacity-90 transition-opacity"
+          className="px-6 py-3 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-sm shadow-md hover:opacity-90 transition-opacity"
         >
           {t("createListing")}
         </button>
@@ -802,7 +802,7 @@ export default function Profile() {
           <div className="flex flex-col items-center -mt-14 pb-6 px-6">
             <Avatar className="h-28 w-28 border-4 border-white shadow-xl">
               <AvatarImage src={user.avatar_url} />
-              <AvatarFallback className="bg-gradient-to-br from-primary to-secondary text-white text-3xl font-black">
+              <AvatarFallback className="bg-gradient-to-br from-cta-from to-cta-to text-white text-3xl font-black">
                 {initial}
               </AvatarFallback>
             </Avatar>
@@ -865,7 +865,7 @@ export default function Profile() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.08 }}
-          className="bg-gradient-to-br from-primary to-secondary rounded-[2rem] p-5 text-white shadow-[0_8px_24px_rgba(124,58,237,0.3)] overflow-hidden relative"
+          className="bg-gradient-to-br from-cta-from to-cta-to rounded-[2rem] p-5 text-white shadow-[0_8px_24px_rgba(124,58,237,0.3)] overflow-hidden relative"
         >
           <div className="absolute -right-8 -top-8 h-36 w-36 rounded-full bg-white/10 pointer-events-none" />
           <div className="absolute -right-2 bottom-0 h-20 w-20 rounded-full bg-white/5 pointer-events-none" />

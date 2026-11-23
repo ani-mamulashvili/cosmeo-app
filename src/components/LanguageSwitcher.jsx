@@ -29,7 +29,7 @@ export default function LanguageSwitcher() {
   return (
     <div className="relative grid grid-cols-2 items-center bg-card/80 backdrop-blur-md rounded-full p-[3px] shadow-[0_1px_8px_rgba(124,58,237,0.12)] border border-border/30 shrink-0">
       <motion.div
-        className="absolute inset-y-[3px] rounded-full bg-gradient-to-r from-primary to-secondary pointer-events-none z-0"
+        className="absolute inset-y-[3px] rounded-full bg-gradient-to-r from-cta-from to-cta-to pointer-events-none z-0"
         animate={first ? { left: "3px", right: "50%" } : { left: "50%", right: "3px" }}
         transition={SPRING}
       />

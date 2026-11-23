@@ -199,7 +199,7 @@ export default function Settings() {
           >
             <Avatar className="h-24 w-24 border-4 border-white shadow-xl">
               <AvatarImage src={avatarPreview || user.avatar_url} />
-              <AvatarFallback className="bg-gradient-to-br from-primary to-secondary text-white text-2xl font-black">
+              <AvatarFallback className="bg-gradient-to-br from-cta-from to-cta-to text-white text-2xl font-black">
                 {initial}
               </AvatarFallback>
             </Avatar>

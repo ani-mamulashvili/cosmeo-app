@@ -172,7 +172,7 @@ function SellerReviewModal({ listing, onClose, onSubmitted }) {
                   You rated <span className="text-foreground font-extrabold">@{listing.seller_username}</span> {rating}/5 ★
                 </p>
                 <Button onClick={onClose}
-                  className="mt-8 w-full h-14 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-bold text-base">
+                  className="mt-8 w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-base">
                   Done
                 </Button>
               </motion.div>
@@ -515,7 +515,7 @@ export default function ItemDetail() {
       )}
       {listing.is_for_sale && listing.price && (
         <Button
-          className="flex-[2] h-14 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-black text-lg shadow-[0_8px_20px_rgba(139,92,246,0.3)] hover:opacity-90 transition-opacity"
+          className="flex-[2] h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-black text-lg shadow-[0_8px_20px_rgba(139,92,246,0.3)] hover:opacity-90 transition-opacity"
           onClick={openChat}
         >
           <MessageCircle className="h-5 w-5 mr-1.5" />
@@ -524,7 +524,7 @@ export default function ItemDetail() {
       )}
       {!listing.is_for_sale && listing.is_for_rent && !listing.rent_price && (
         <Button
-          className="flex-1 h-14 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-black text-lg shadow-[0_8px_20px_rgba(139,92,246,0.3)] hover:opacity-90 transition-opacity"
+          className="flex-1 h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-black text-lg shadow-[0_8px_20px_rgba(139,92,246,0.3)] hover:opacity-90 transition-opacity"
           onClick={openChat}
         >
           <MessageCircle className="h-5 w-5 mr-1.5" />
@@ -894,7 +894,7 @@ export default function ItemDetail() {
                         <div
                           className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug ${
                             isMine
-                              ? "bg-gradient-to-br from-primary to-secondary text-white rounded-br-md"
+                              ? "bg-gradient-to-br from-cta-from to-cta-to text-white rounded-br-md"
                               : "bg-muted text-foreground rounded-bl-md"
                           }`}
                         >
@@ -923,7 +923,7 @@ export default function ItemDetail() {
                     whileTap={{ scale: 0.9 }}
                     onClick={sendMessage}
                     disabled={!messageText.trim() || sending}
-                    className="h-9 w-9 rounded-xl bg-gradient-to-br from-primary to-secondary text-white flex items-center justify-center disabled:opacity-40 transition-opacity"
+                    className="h-9 w-9 rounded-xl bg-gradient-to-br from-cta-from to-cta-to text-white flex items-center justify-center disabled:opacity-40 transition-opacity"
                   >
                     {sending ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

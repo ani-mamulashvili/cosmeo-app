@@ -83,7 +83,7 @@ function Avatar({ username, avatarUrl, size = "h-9 w-9" }) {
     return <img src={avatarUrl} alt={username} className={`${size} rounded-full object-cover`} />;
   }
   return (
-    <div className={`${size} rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-black text-xs shrink-0`}>
+    <div className={`${size} rounded-full bg-gradient-to-br from-cta-from to-cta-to flex items-center justify-center text-white font-black text-xs shrink-0`}>
       {username?.charAt(0).toUpperCase()}
     </div>
   );
@@ -943,7 +943,7 @@ export default function AdminDashboard() {
       {/* ── Header ── */}
       <div className="sticky top-0 md:top-16 z-30 bg-card/95 backdrop-blur-xl border-b border-border px-4 md:px-8 py-5">
         <div className="max-w-5xl mx-auto flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center shrink-0 shadow-md shadow-primary/20">
+          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-cta-from to-cta-to flex items-center justify-center shrink-0 shadow-md shadow-primary/20">
             <ShieldCheck size={20} className="text-white" />
           </div>
           <div className="flex-1">

@@ -222,7 +222,7 @@ function ReportSheet({ open, onClose, conversationId, reportedUserId, listingId 
                   <button
                     onClick={submit}
                     disabled={submitting}
-                    className="mt-3 w-full py-3.5 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-extrabold text-[14px] disabled:opacity-50 transition-opacity shadow-md"
+                    className="mt-3 w-full py-3.5 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-extrabold text-[14px] disabled:opacity-50 transition-opacity shadow-md"
                   >
                     {submitting ? (
                       <span className="flex items-center justify-center gap-2">
@@ -511,7 +511,7 @@ export default function Chat() {
                       <div
                         className={`px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug ${
                           isMine
-                            ? "bg-gradient-to-br from-primary to-secondary text-white rounded-br-sm"
+                            ? "bg-gradient-to-br from-cta-from to-cta-to text-white rounded-br-sm"
                             : "bg-muted text-foreground rounded-bl-sm"
                         }`}
                       >
@@ -606,7 +606,7 @@ export default function Chat() {
               sending ||
               pendingImage?.status === "uploading"
             }
-            className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary to-secondary text-white flex items-center justify-center disabled:opacity-40 transition-opacity shadow-md"
+            className="h-10 w-10 rounded-xl bg-gradient-to-br from-cta-from to-cta-to text-white flex items-center justify-center disabled:opacity-40 transition-opacity shadow-md"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </motion.button>

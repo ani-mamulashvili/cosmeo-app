@@ -7,6 +7,7 @@ export default {
       fontFamily: {
         // Georgian letters (Nunito has none): used by the language switch.
         georgian: ["'Noto Sans Georgian'", "Nunito", "sans-serif"],
+        sans: ["Nunito", "'Noto Sans Georgian'", "sans-serif"],
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -14,6 +15,10 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       colors: {
+        cta: {
+          from: "hsl(var(--cta-from))",
+          to: "hsl(var(--cta-to))",
+        },
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {

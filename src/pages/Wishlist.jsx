@@ -106,7 +106,7 @@ export default function Wishlist() {
               Tap the ♥ on any listing to save it here for later.
             </p>
             <Link href="/browse">
-              <button className="mt-6 px-6 py-3 rounded-2xl bg-gradient-to-r from-primary to-secondary text-white font-bold text-sm shadow-md hover:opacity-90 transition-opacity">
+              <button className="mt-6 px-6 py-3 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-sm shadow-md hover:opacity-90 transition-opacity">
                 Browse Listings
               </button>
             </Link>
