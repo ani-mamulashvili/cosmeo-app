@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/api";
-import { prepareImageFile } from "@/lib/imageUtils";
+import { prepareImageFile, encodeAvatar, IMAGE_ACCEPT } from "@/lib/imageUtils";
 import { useTranslation } from "react-i18next";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
 
@@ -124,7 +124,9 @@ export default function Settings() {
     e.target.value = "";
     setIsConverting(true);
     try {
-      const prepared = await prepareImageFile(file);
+      // Checked and shrunk to max 512 px now, so a problem shows right away
+      // and the preview is exactly what will be uploaded.
+      const prepared = await encodeAvatar(await prepareImageFile(file));
       if (avatarPreview) URL.revokeObjectURL(avatarPreview);
       setAvatarPreview(URL.createObjectURL(prepared));
       setPendingAvatarFile(prepared);
@@ -215,7 +217,7 @@ export default function Settings() {
           <input
             ref={avatarInputRef}
             type="file"
-            accept="image/*,.heic,.heif"
+            accept={IMAGE_ACCEPT}
             className="hidden"
             onChange={handleAvatarChange}
             data-testid="input-avatar-file"

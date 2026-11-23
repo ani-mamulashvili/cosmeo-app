@@ -73,6 +73,7 @@ const EXACT = {
   "Please select a pickup/shipping option for rental listings": "აირჩიე ნივთის გადაცემის ხერხი",
   "Invalid filter": "ფილტრი არასწორია",
   // Photos
+  "Upload failed": "ატვირთვა ვერ მოხერხდა",
   "No file uploaded": "ფაილი არ აიტვირთა",
   "No files uploaded": "ფაილები არ აიტვირთა",
   "File too large": "ფაილი ძალიან დიდია",

@@ -1,19 +1,9 @@
 import i18n from "@/i18n";
 
-/** MIME types the backend and all major browsers can display. */
-const SUPPORTED_TYPES = new Set([
-  "image/jpeg",
-  "image/jpg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/avif",
-  "image/bmp",
-]);
+// Photos are checked and resized in the browser (the Cloudflare Worker cannot
+// process images); the Worker then verifies the bytes it receives.
 
-const HEIC_TYPES = new Set(["image/heic", "image/heif"]);
-
-export const MAX_AVATAR_BYTES   = 5  * 1024 * 1024; // 5 MB  — for avatars
+export const MAX_AVATAR_BYTES   = 20 * 1024 * 1024; // 20 MB original — resized to 512 px before upload
 export const MAX_LISTING_BYTES  = 20 * 1024 * 1024; // 20 MB original — resized in the browser before upload
 export const MAX_CHAT_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB original — resized in the browser before upload
 
@@ -22,20 +12,54 @@ export const MAX_CHAT_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB original — resi
 // mirror used to cap selection before it ever reaches the server.
 export const MAX_IMAGES_PER_LISTING = 5;
 
-export const FORMAT_ERROR =
-  "Unsupported image format. Please upload a JPG, PNG, WEBP, AVIF, or GIF image.";
+// File-picker filter: "image/*" lets Android show every photo (Google Photos,
+// gallery apps); HEIC is listed explicitly for browsers that don't map it.
+export const IMAGE_ACCEPT = "image/*,.heic,.heif";
+
+const unsupported = () => new Error(i18n.t("img_unsupported"));
 
 /**
- * Validates and prepares an image file for upload:
- *   - Enforces the supplied size limit.
- *   - Converts HEIC/HEIF (iPhone photos) to JPEG automatically.
- *   - Rejects unsupported formats with a user-friendly message.
+ * What the file really is, from its first bytes — not from its name or the
+ * type the browser reports (some Android apps send photos with no type at
+ * all). Returns "jpeg" | "png" | "gif" | "webp" | "bmp" | "avif" | "heic" | null.
+ */
+export async function sniffImageType(file) {
+  const b = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+  const ascii = (from, to) => String.fromCharCode(...b.slice(from, to));
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpeg";
+  if (b[0] === 0x89 && ascii(1, 4) === "PNG") return "png";
+  if (ascii(0, 4) === "GIF8") return "gif";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "webp";
+  if (ascii(0, 2) === "BM") return "bmp";
+  if (ascii(4, 8) === "ftyp") {
+    const brand = ascii(8, 12);
+    if (brand === "avif" || brand === "avis") return "avif";
+    if (/^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(brand)) return "heic";
+  }
+  return null;
+}
+
+async function canDecodeNatively(file) {
+  if (typeof createImageBitmap !== "function") return false;
+  try {
+    const bmp = await createImageBitmap(file);
+    bmp.close?.();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validates a picked photo before resizing:
+ *   - enforces the size limit,
+ *   - checks the real file contents (so photos without a type still work and
+ *     renamed non-images are refused),
+ *   - HEIC/HEIF (iPhone): used as-is where the browser can read it (Safari),
+ *     otherwise converted to JPEG (the ~1.3 MB converter loads only then).
  *
- * The upload functions in api.js then resize and re-encode it in the browser
- * (encodeUploadPair), so the file just needs to be decodable.
- *
- * Returns a File ready to pass to api.upload.*(), or throws an Error
- * with a message safe to show directly to the user.
+ * Returns a File for encodeUploadPair / encodeAvatar, or throws an Error whose
+ * message is safe to show (already in the visitor's language).
  */
 export async function prepareImageFile(file, { maxBytes = MAX_AVATAR_BYTES } = {}) {
   if (file.size > maxBytes) {
@@ -43,39 +67,35 @@ export async function prepareImageFile(file, { maxBytes = MAX_AVATAR_BYTES } = {
     throw new Error(i18n.t("img_too_big", { mb: limitMB }));
   }
 
-  const isHeic =
-    HEIC_TYPES.has(file.type) || /\.(heic|heif)$/i.test(file.name);
+  const kind = await sniffImageType(file);
+  const looksHeic = kind === "heic" || /^image\/hei[cf]/.test(file.type) || /\.(heic|heif)$/i.test(file.name);
 
-  if (isHeic) {
+  if (looksHeic) {
+    if (await canDecodeNatively(file)) return file;
     try {
-      // Loaded only when an iPhone HEIC photo is picked: the converter is
-      // ~1.3 MB and most visitors never need it.
       const { default: heic2any } = await import("heic2any");
       const result = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.85 });
       const blob = Array.isArray(result) ? result[0] : result;
       const newName = file.name.replace(/\.(heic|heif)$/i, ".jpg") || "photo.jpg";
       return new File([blob], newName, { type: "image/jpeg" });
     } catch {
-      throw new Error(
-        "Could not convert HEIC image. Please convert it to JPG or PNG first and try again."
-      );
+      throw new Error(i18n.t("img_heic_failed"));
     }
   }
 
-  if (!SUPPORTED_TYPES.has(file.type)) {
-    throw new Error(FORMAT_ERROR);
-  }
-
+  if (!kind) throw unsupported();
   return file;
 }
 
-// ── Browser-side resizing (the Cloudflare Worker cannot process images) ──────
+// ── Browser-side resizing ─────────────────────────────────────────────────────
 // Same output as the old server's sharp pipeline: a full image (max 1600 px
 // wide, quality 0.82) and a thumbnail (max 600 px wide, quality 0.75), WebP —
 // or JPEG on browsers whose canvas can't encode WebP. The Worker verifies the
 // bytes and these limits (worker/routes/upload.js); keep them in sync.
 const FULL = { maxWidth: 1600, maxHeight: 4800, quality: 0.82 };
 const THUMB = { maxWidth: 600, maxHeight: 1800, quality: 0.75 };
+// Avatars: one small square-ish image (worker/routes/auth.js allows ≤ 1024 px).
+const AVATAR = { maxWidth: 512, maxHeight: 512, quality: 0.85 };
 
 async function decodeImage(file) {
   if (typeof createImageBitmap === "function") {
@@ -95,7 +115,7 @@ async function decodeImage(file) {
     await img.decode();
   } catch {
     URL.revokeObjectURL(url);
-    throw new Error(FORMAT_ERROR);
+    throw unsupported();
   }
   return { source: img, width: img.naturalWidth, height: img.naturalHeight, release: () => URL.revokeObjectURL(url) };
 }
@@ -120,6 +140,17 @@ async function encodeScaled(decoded, { maxWidth, maxHeight, quality }, type) {
   return blob;
 }
 
+// WebP where the browser can encode it, otherwise JPEG (e.g. older Safari).
+async function encodeBest(decoded, size) {
+  const webp = await encodeScaled(decoded, size, "image/webp");
+  if (webp && webp.type === "image/webp") return webp;
+  const jpeg = await encodeScaled(decoded, size, "image/jpeg");
+  if (jpeg && jpeg.type === "image/jpeg") return jpeg;
+  throw new Error(i18n.t("img_process_failed"));
+}
+
+const asFile = (blob, base) => new File([blob], `${base}.${blob.type === "image/webp" ? "webp" : "jpg"}`, { type: blob.type });
+
 /**
  * Turns a prepared photo (see prepareImageFile) into the { full, thumb } pair
  * the upload API expects. Throws an Error with a user-safe message.
@@ -127,46 +158,34 @@ async function encodeScaled(decoded, { maxWidth, maxHeight, quality }, type) {
 export async function encodeUploadPair(file) {
   const decoded = await decodeImage(file);
   try {
-    if (!(decoded.width > 0 && decoded.height > 0)) throw new Error(FORMAT_ERROR);
-    let type = "image/webp";
-    let full = await encodeScaled(decoded, FULL, type);
-    if (!full || full.type !== "image/webp") {
-      type = "image/jpeg"; // e.g. older Safari: canvas can't encode WebP
-      full = await encodeScaled(decoded, FULL, type);
-    }
-    const thumb = await encodeScaled(decoded, THUMB, type);
-    if (!full || !thumb || full.type !== type || thumb.type !== type) throw new Error(i18n.t("img_process_failed"));
-    const ext = type === "image/webp" ? "webp" : "jpg";
-    return {
-      full: new File([full], `photo.${ext}`, { type }),
-      thumb: new File([thumb], `thumb.${ext}`, { type }),
-    };
+    if (!(decoded.width > 0 && decoded.height > 0)) throw unsupported();
+    const full = await encodeBest(decoded, FULL);
+    // The thumbnail must use the same format as the full image.
+    const thumb = await encodeScaled(decoded, THUMB, full.type);
+    if (!thumb || thumb.type !== full.type) throw new Error(i18n.t("img_process_failed"));
+    return { full: asFile(full, "photo"), thumb: asFile(thumb, "thumb") };
+  } finally {
+    decoded.release();
+  }
+}
+
+/** A prepared photo → one small avatar image (max 512 px). */
+export async function encodeAvatar(file) {
+  const decoded = await decodeImage(file);
+  try {
+    if (!(decoded.width > 0 && decoded.height > 0)) throw unsupported();
+    return asFile(await encodeBest(decoded, AVATAR), "avatar");
   } finally {
     decoded.release();
   }
 }
 
 /**
- * Derives the thumbnail URL from a full image URL.
- *
- * The server stores two WebP versions for every upload:
- *   full  → /api/media/<key>.webp          (max 1600 px wide)
- *   thumb → /api/media/thumb-<key>.webp    (max 600 px wide)
- *
- * The thumb key is simply "thumb-" prepended to the filename, so we can
- * reconstruct it from the full URL without an extra DB column.
- *
- * Works for both R2 URLs (/api/media/...) and local-disk fallback (/uploads/...).
- * Returns the original URL unchanged for any format it doesn't recognise,
- * so callers can safely pass any image URL without conditional checks.
- *
- * @param {string|null|undefined} url  Full image URL
- * @returns {string|null|undefined}    Thumbnail URL, or the input if unrecognised
+ * Derives the thumbnail URL from a full image URL:
+ *   /api/media/<key>.webp → /api/media/thumb-<key>.webp
+ * Returns the input unchanged when it is empty.
  */
 export function getThumbUrl(url) {
   if (!url) return url;
-  // Insert "thumb-" before the last path segment:
-  //   /api/media/1234-abc.webp  →  /api/media/thumb-1234-abc.webp
-  //   /uploads/1234-abc.webp    →  /uploads/thumb-1234-abc.webp
   return url.replace(/\/([^/]+)$/, "/thumb-$1");
 }

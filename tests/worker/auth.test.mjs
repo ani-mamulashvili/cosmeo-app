@@ -22,6 +22,7 @@ if (mig.status !== 0) { console.log(mig.stdout + mig.stderr); process.exit(1); }
 
 const req = createRequire(path.join(REPO, "package.json"));
 const imp = (p) => import(pathToFileURL(path.join(REPO, p)).href);
+const sharp = (await import(pathToFileURL(req.resolve("sharp")).href)).default;
 const { getPlatformProxy } = await import(pathToFileURL(req.resolve("wrangler")).href);
 const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), persist: { path: path.join(STATE, "v3") } });
 const { DB, MEDIA } = proxy.env;
@@ -401,15 +402,42 @@ await test("P1", "/me shape and PATCH /me validation", async () => {
   const ok = await call("PATCH", "/api/auth/me", { username: "new.name", bio: "hi", location: "Tbilisi" }, r.body.token);
   assert.equal(ok.status, 200); assert.equal(ok.body.username, "new.name");
 });
-await test("P2", "avatar upload to R2 and media serving", async () => {
+await test("P2", "avatar upload: bytes checked, stored with real type, old file deleted, media served", async () => {
   await resetDb();
   const r = await call("POST", "/api/auth/register", { username: "ava", email: "ava@example.com", password: "pw123456" });
-  const f = new FormData(); f.append("avatar", new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2])], { type: "image/png" }), "me.png");
-  const up = await call("POST", "/api/auth/avatar", f, r.body.token);
+  const pic = (w, h, fmt = "webp") => {
+    const s = sharp({ create: { width: w, height: h, channels: 3, background: { r: 200, g: 80, b: 160 } } });
+    return (fmt === "jpeg" ? s.jpeg() : s.webp()).toBuffer();
+  };
+  const send = async (buf, type, name = "me") => {
+    const f = new FormData(); f.append("avatar", new Blob([buf], { type }), name);
+    return call("POST", "/api/auth/avatar", f, r.body.token);
+  };
+  // Fake bytes (a PNG header only) and a non-image named .jpg are refused.
+  const fake = await send(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2]), "image/png", "me.png");
+  assert.equal(fake.status, 400); assert.match(fake.body.error, /Unsupported image/);
+  const html = await send(new TextEncoder().encode("<html><script>alert(1)</script></html>"), "image/jpeg", "me.jpg");
+  assert.equal(html.status, 400);
+  // Too many pixels for an avatar.
+  const huge = await send(await pic(2000, 1500), "image/webp");
+  assert.equal(huge.status, 400); assert.match(huge.body.error, /dimensions/);
+  // A real WebP: stored, served with its real type (the declared type is ignored).
+  const up = await send(await pic(512, 384), "application/octet-stream");
   assert.equal(up.status, 200, up.text);
+  assert.match(up.body.avatar_url, /^\/api\/media\/avatars\/\d+-\d+-[0-9a-f]{8}\.webp$/);
   const got = await call("GET", up.body.avatar_url);
-  assert.equal(got.status, 200); assert.equal(got.headers.get("X-Content-Type-Options"), "nosniff");
-  await MEDIA.delete(up.body.avatar_url.replace("/api/media/", ""));
+  assert.equal(got.status, 200); assert.equal(got.headers.get("Content-Type"), "image/webp");
+  assert.equal(got.headers.get("X-Content-Type-Options"), "nosniff");
+  // A second avatar (JPEG) replaces the first, whose file is deleted.
+  const up2 = await send(await pic(400, 400, "jpeg"), "image/jpeg");
+  assert.equal(up2.status, 200, up2.text); assert.match(up2.body.avatar_url, /\.jpg$/);
+  assert.equal((await byId(r.body.user.id)).avatar_url, up2.body.avatar_url);
+  assert.equal(await MEDIA.head(up.body.avatar_url.replace("/api/media/", "")), null, "old avatar file deleted");
+  // Deleting the account deletes the avatar file too.
+  const key2 = up2.body.avatar_url.replace("/api/media/", "");
+  assert.ok(await MEDIA.head(key2));
+  assert.equal((await call("POST", "/api/auth/delete-account", { confirmation: "DELETE" }, r.body.token)).status, 200);
+  assert.equal(await MEDIA.head(key2), null, "avatar file deleted with the account");
 });
 await test("D1", "delete-account: scrubbed, audit row, sessions revoked, email free again", async () => {
   await resetDb();

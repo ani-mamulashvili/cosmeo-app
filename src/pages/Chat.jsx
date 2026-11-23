@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
-import { prepareImageFile, MAX_CHAT_IMAGE_BYTES } from "@/lib/imageUtils";
+import { prepareImageFile, MAX_CHAT_IMAGE_BYTES, IMAGE_ACCEPT } from "@/lib/imageUtils";
 
 // ─── Keyword → warning key map ────────────────────────────────────────────────
 const KEYWORD_RULES = [
@@ -541,7 +541,7 @@ export default function Chat() {
         {pendingImage && (
           <div className="mb-2 flex items-center gap-2">
             <div className="relative h-16 w-16 rounded-xl overflow-hidden bg-muted shrink-0 border border-border/40">
-              <img src={pendingImage.previewUrl} alt="" className="w-full h-full object-cover" />
+              <img src={pendingImage.thumbUrl || pendingImage.previewUrl} alt="" className="w-full h-full object-cover" />
               {pendingImage.status === "uploading" && (
                 <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                   <Loader2 className="h-4 w-4 text-white animate-spin" />
@@ -575,7 +575,7 @@ export default function Chat() {
           <input
             ref={imageInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif"
+            accept={IMAGE_ACCEPT}
             className="hidden"
             onChange={handleImageSelect}
           />

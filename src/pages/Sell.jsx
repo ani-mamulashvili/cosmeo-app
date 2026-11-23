@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 import { api } from "@/lib/api";
-import { prepareImageFile, MAX_LISTING_BYTES, MAX_IMAGES_PER_LISTING } from "@/lib/imageUtils";
+import { MAX_IMAGES_PER_LISTING, IMAGE_ACCEPT } from "@/lib/imageUtils";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -556,14 +556,9 @@ function SellForm() {
     setUploading(true);
 
     try {
-      // Convert HEIC/HEIF (default iPhone photo format) to JPEG before
-      // upload — browsers can't render HEIC in an <img> tag, so skipping
-      // this step produces a "successful" upload with a broken thumbnail.
-      const prepared = await Promise.all(
-        files.map((f) => prepareImageFile(f, { maxBytes: MAX_LISTING_BYTES }))
-      );
-      const { urls } = await api.upload.multiple(prepared);
-      console.debug('[sell:upload] server response — urls:', urls, '| pending ids:', pending.map(p => p.id.slice(0, 8)));
+      // Each photo is checked (real contents, size; iPhone HEIC handled) and
+      // resized on its own, so one unreadable photo doesn't drop the others.
+      const items = await api.upload.listingPhotos(files);
       // Important: do NOT call URL.revokeObjectURL inside a state updater.
       // React Strict Mode invokes state updaters twice — the first invocation
       // revokes the blob URL, then React discards that result and runs the
@@ -572,11 +567,23 @@ function SellForm() {
       // the <img> src would briefly point at a revoked blob, producing a
       // broken image. Keep the blob alive here; the onLoad handler on each
       // <img> revokes it once the server URL has confirmed it loaded.
-      setUploadedImages(prev => prev.map(img => {
+      const failedIds = new Set(pending.filter((_, i) => !items[i]?.url).map(p => p.id));
+      setUploadedImages(prev => prev.flatMap(img => {
         const idx = pending.findIndex(p => p.id === img.id);
-        if (idx === -1) return img;
-        return { ...img, url: urls[idx], status: "done" };
+        if (idx === -1) return [img];
+        if (failedIds.has(img.id)) return [];
+        return [{ ...img, url: items[idx].url, status: "done" }];
       }));
+      if (failedIds.size) {
+        pending.forEach(p => { if (failedIds.has(p.id)) URL.revokeObjectURL(p.previewUrl); });
+        const messages = files
+          .map((f, i) => items[i]?.error && t("sl_photo_failed", { name: f.name || "photo", reason: items[i].error }))
+          .filter(Boolean);
+        setUploadErrors(messages);
+        // Short pop-up (just the names); the reasons are listed under the photos.
+        const names = files.filter((_, i) => items[i]?.error).map(f => f.name || "photo").join(", ");
+        toast({ title: t("sl_photos_failed", { count: failedIds.size }), description: names, variant: "destructive" });
+      }
     } catch (err) {
       // Drop the failed placeholders and free their object URLs so a failed
       // upload doesn't leave a permanently-spinning/broken thumbnail behind.
@@ -855,7 +862,7 @@ function SellForm() {
                       </span>
                     )}
                   </p>
-                  <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif" className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
+                  <input type="file" multiple accept={IMAGE_ACCEPT} className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
                   <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
                     {uploadedImages.length < MAX_IMAGES_PER_LISTING && (
                       <button
@@ -916,7 +923,11 @@ function SellForm() {
                   {uploadErrors.length > 0 && (
                     <div className="mt-3 flex items-start gap-2 rounded-2xl border border-error/30 bg-error/5 p-3 text-error">
                       <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                      <p className="text-xs font-semibold leading-relaxed">{uploadErrors[uploadErrors.length - 1]}</p>
+                      <div className="space-y-1">
+                        {uploadErrors.map((msg, i) => (
+                          <p key={i} className="text-xs font-semibold leading-relaxed break-words">{msg}</p>
+                        ))}
+                      </div>
                     </div>
                   )}
 

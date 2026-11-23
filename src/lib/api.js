@@ -1,4 +1,4 @@
-import { encodeUploadPair } from "./imageUtils";
+import { encodeUploadPair, prepareImageFile, MAX_LISTING_BYTES } from "./imageUtils";
 import i18n from "@/i18n";
 import { translateServerMessage } from "./serverMessages";
 
@@ -20,8 +20,18 @@ function authHeaders(extra = {}) {
   };
 }
 
+// fetch() only rejects when the server can't be reached (offline, dropped
+// connection): show a readable message instead of the browser's "Failed to fetch".
+async function send(path, options) {
+  try {
+    return await fetch(`${BASE}${path}`, options);
+  } catch {
+    throw new Error(i18n.t("networkError"));
+  }
+}
+
 async function request(path, options = {}) {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await send(path, {
     headers: authHeaders(),
     ...options,
   });
@@ -37,6 +47,19 @@ async function request(path, options = {}) {
     if (data.detail) err.detail = data.detail;
     throw err;
   }
+  return data;
+}
+
+// Multipart upload (photos). Throws an Error with a translated message.
+async function postForm(path, formData, fallback = "Upload failed") {
+  const token = getToken();
+  const res = await send(path, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(say(data.error || fallback));
   return data;
 }
 
@@ -154,7 +177,7 @@ export const api = {
   reports: {
     create: async ({ reported_user_id, listing_id, conversation_id, reason, detail }) => {
       const token = getToken();
-      const res = await fetch(`${BASE}/reports`, {
+      const res = await send("/reports", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -213,68 +236,46 @@ export const api = {
   },
 
   upload: {
+    // `file` comes from encodeAvatar (max 512 px WebP/JPEG); the Worker
+    // checks the bytes and replaces the previous avatar.
     avatar: async (file) => {
       const formData = new FormData();
       formData.append("avatar", file);
-      const token = getToken();
-      const res = await fetch(`${BASE}/auth/avatar`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(say(data.error || "Avatar upload failed"));
-      return data;
+      return postForm("/auth/avatar", formData, "Avatar upload failed");
     },
-    // Photos are resized in the browser into a full image + thumbnail pair
-    // (encodeUploadPair) before upload; the Worker verifies and stores both.
-    single: async (file) => {
-      const { full, thumb } = await encodeUploadPair(file);
+    // Listing photos. Each one is checked and resized on its own (one photo
+    // at a time keeps memory low on phones), so a photo that can't be read
+    // doesn't stop the others. Returns one entry per file, in order:
+    //   { url, thumbUrl }  or  { error }  (a message safe to show).
+    // Throws only when the upload request itself fails.
+    listingPhotos: async (files) => {
+      const items = new Array(files.length);
       const formData = new FormData();
-      formData.append("image", full);
-      formData.append("thumb", thumb);
-      const token = getToken();
-      const res = await fetch(`${BASE}/upload`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(say(data.error) || "Upload failed");
-      return data;
-    },
-    multiple: async (files) => {
-      const formData = new FormData();
-      // One photo at a time keeps peak memory low on phones.
-      for (const file of files) {
-        const { full, thumb } = await encodeUploadPair(file);
-        formData.append("images", full);
-        formData.append("thumbs", thumb);
+      const sent = [];
+      for (let i = 0; i < files.length; i++) {
+        try {
+          const prepared = await prepareImageFile(files[i], { maxBytes: MAX_LISTING_BYTES });
+          const { full, thumb } = await encodeUploadPair(prepared);
+          formData.append("images", full);
+          formData.append("thumbs", thumb);
+          sent.push(i);
+        } catch (err) {
+          items[i] = { error: err.message || i18n.t("img_process_failed") };
+        }
       }
-      const token = getToken();
-      const res = await fetch(`${BASE}/upload/multiple`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(say(data.error) || "Upload failed");
-      return data;
+      if (sent.length) {
+        const { urls, thumbUrls = [] } = await postForm("/upload/multiple", formData);
+        sent.forEach((fileIndex, k) => { items[fileIndex] = { url: urls[k], thumbUrl: thumbUrls[k] }; });
+      }
+      return items;
     },
+    // One chat photo: resized into a full image + thumbnail pair.
     chatImage: async (file) => {
       const { full, thumb } = await encodeUploadPair(file);
       const formData = new FormData();
       formData.append("image", full);
       formData.append("thumb", thumb);
-      const token = getToken();
-      const res = await fetch(`${BASE}/upload/chat-image`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(say(data.error) || "Upload failed");
-      return data;
+      return postForm("/upload/chat-image", formData);
     },
   },
 };

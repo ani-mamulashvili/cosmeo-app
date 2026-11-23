@@ -13,6 +13,8 @@ media.get("/*", async (c) => {
   headers.set("Cache-Control", "public, max-age=31536000, immutable");
   // Never let a browser reinterpret an uploaded file as something else (e.g. HTML).
   headers.set("X-Content-Type-Options", "nosniff");
+  // Opened directly as a page, an upload can never run scripts or load anything.
+  headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
   if (obj.httpEtag) headers.set("ETag", obj.httpEtag);
   if (obj.size !== undefined) headers.set("Content-Length", String(obj.size));
   return new Response(obj.body, { headers });

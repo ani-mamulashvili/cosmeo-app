@@ -24,7 +24,8 @@ import { generateToken, randomHex, hashToken } from "../lib/tokens.js";
 import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/email.js";
 import { isDisposableEmail, DISPOSABLE_EMAIL_ERROR } from "../lib/disposableEmail.js";
 import { rateLimit, hitLimit, clientIp } from "../lib/rateLimit.js";
-import { deleteMediaUrl, mediaUrlForKey } from "../lib/media.js";
+import { deleteMediaUrl, mediaUrlForKey, mediaKeyFromUrl } from "../lib/media.js";
+import { imageInfo } from "../lib/imageInfo.js";
 import { requireAuth } from "../middleware/auth.js";
 import { adminRefusalReason, logAdminAuth } from "../lib/adminAuth.js";
 
@@ -48,8 +49,12 @@ const ADMIN_LOGIN_WINDOW_MS = 15 * MINUTE;
 const ADMIN_LOGIN_IP_MAX = 10;
 const ADMIN_LOGIN_ACCOUNT_MAX = 5;
 const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status";
-const ALLOWED_AVATAR_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif", "image/avif", "image/bmp"]);
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+// Avatars arrive already shrunk to max 512 px by the browser (encodeAvatar in
+// src/lib/imageUtils.js); the limits below leave room for that.
+const AVATAR_LIMITS = { maxWidth: 1024, maxHeight: 1024, maxBytes: 1024 * 1024 };
+const AVATAR_EXT = { "image/webp": ".webp", "image/jpeg": ".jpg" };
+const AVATARS_PER_HOUR = 30;
+const IMAGE_FORMAT_ERROR = "Unsupported image. Please choose a JPG, PNG, WEBP, AVIF or GIF photo and try again.";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -92,11 +97,11 @@ async function findAuthToken(db, rawToken, type, now) {
     await hashToken(rawToken), type, now);
 }
 
-function avatarExtension(filename) {
-  const name = typeof filename === "string" ? filename.toLowerCase() : "";
-  const dot = name.lastIndexOf(".");
-  const ext = dot === -1 ? "" : name.slice(dot);
-  return /^\.[a-z0-9]{1,5}$/.test(ext) ? ext : ".jpg";
+// "/api/media/avatars/<userId>-…" → its R2 key, only for this user's own
+// avatar files (never a listing photo or someone else's file).
+function ownAvatarKey(url, userId) {
+  const key = mediaKeyFromUrl(url);
+  return key && key.startsWith(`avatars/${userId}-`) ? key : null;
 }
 
 // ── routes ───────────────────────────────────────────────────────────────────
@@ -239,7 +244,15 @@ export function createAuthRoutes() {
   });
 
   // POST /api/auth/avatar — multipart field "avatar", stored in R2.
+  // The bytes are checked (real WebP/JPEG within the size limits), and the
+  // previous avatar file is deleted once the new one is saved.
   auth.post("/avatar", requireAuth, async (c) => {
+    const userId = c.get("userId");
+    const limited = await hitLimit(c, `avatar:${userId}`, HOUR, AVATARS_PER_HOUR);
+    if (limited.limited) {
+      c.header("Retry-After", String(limited.retryAfter));
+      return c.json({ error: "Too many uploads. Please try again later." }, 429);
+    }
     let file;
     try {
       const form = await c.req.formData();
@@ -248,19 +261,44 @@ export function createAuthRoutes() {
       return c.json({ error: "No file uploaded" }, 400);
     }
     if (!file || typeof file === "string") return c.json({ error: "No file uploaded" }, 400);
-    if (file.size > MAX_AVATAR_BYTES) return c.json({ error: "File too large" }, 400);
-    if (!ALLOWED_AVATAR_TYPES.has(file.type)) return c.json({ error: "Unsupported image format. Please upload a JPG, PNG, WEBP, or GIF." }, 400);
+    if (file.size > AVATAR_LIMITS.maxBytes) return c.json({ error: "Image is too large after resizing. Please try a different photo." }, 400);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const info = imageInfo(bytes);
+    if (!info) return c.json({ error: IMAGE_FORMAT_ERROR }, 400);
+    if (info.width > AVATAR_LIMITS.maxWidth || info.height > AVATAR_LIMITS.maxHeight) {
+      return c.json({ error: "Image dimensions are too large. Please refresh the page and try again." }, 400);
+    }
+    const key = `avatars/${userId}-${Date.now()}-${randomHex(4)}${AVATAR_EXT[info.type]}`;
     try {
-      const userId = c.get("userId");
-      const key = `avatars/${userId}-${Date.now()}${avatarExtension(file.name)}`;
-      await c.env.MEDIA.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type } });
-      const url = mediaUrlForKey(key);
-      await run(c.env.DB, "UPDATE users SET avatar_url = ?1 WHERE id = ?2", url, userId);
-      return c.json({ avatar_url: url });
+      await c.env.MEDIA.put(key, bytes, {
+        httpMetadata: { contentType: info.type },
+        customMetadata: { uploaderId: String(userId), purpose: "avatar" },
+      });
     } catch (err) {
-      console.error("Avatar upload error:", err.message);
+      console.error("[avatar] storage failed:", err?.message || String(err));
+      return c.json({ error: "Storage is temporarily unavailable. Please try again." }, 503);
+    }
+    const url = mediaUrlForKey(key);
+    let previous;
+    try {
+      // One transaction: read the old avatar and replace it, so two uploads at
+      // once each delete exactly the file they replaced.
+      const [before] = await c.env.DB.batch([
+        c.env.DB.prepare("SELECT avatar_url FROM users WHERE id = ?1").bind(userId),
+        c.env.DB.prepare("UPDATE users SET avatar_url = ?1 WHERE id = ?2").bind(url, userId),
+      ]);
+      previous = before.results?.[0]?.avatar_url;
+    } catch (err) {
+      console.error("[avatar] save failed:", err?.message || String(err));
+      await c.env.MEDIA.delete(key).catch(() => {});
       return c.json({ error: "Avatar upload failed" }, 500);
     }
+    const oldKey = ownAvatarKey(previous, userId);
+    if (oldKey && oldKey !== key) {
+      const removal = c.env.MEDIA.delete(oldKey).catch((err) => console.error("[avatar] old file delete failed:", err?.message || String(err)));
+      try { c.executionCtx.waitUntil(removal); } catch { await removal; }
+    }
+    return c.json({ avatar_url: url });
   });
 
   // PATCH /api/auth/me — username / bio / location.
@@ -302,7 +340,7 @@ export function createAuthRoutes() {
     const { confirmation, adminConfirmation } = await readJson(c);
     if (confirmation !== "DELETE") return c.json({ error: "Type DELETE to confirm account deletion." }, 400);
     const db = c.env.DB;
-    const user = await first(db, "SELECT id, email, username, is_admin, access_status, deleted_at FROM users WHERE id = ?1", c.get("userId"));
+    const user = await first(db, "SELECT id, email, username, is_admin, access_status, avatar_url, deleted_at FROM users WHERE id = ?1", c.get("userId"));
     if (!user) return c.json({ error: "User not found" }, 404);
     if (user.deleted_at) return c.json({ error: "This account has already been deleted." }, 400);
 
@@ -340,7 +378,11 @@ export function createAuthRoutes() {
     console.log(`[account-deletion] user_id=${user.id} was_admin=${wasAdmin} listings_removed=${listingsRemoved} images_removed=${imageUrls.length} waitlist_removed=${waitlistRemoved} ip=${clientIp(c)}`);
 
     // Best-effort R2 cleanup after the deletion is durable; never blocks it.
-    const cleanup = Promise.allSettled(imageUrls.map((url) => deleteMediaUrl(c.env, url)));
+    const avatarKey = ownAvatarKey(user.avatar_url, user.id);
+    const cleanup = Promise.allSettled([
+      ...imageUrls.map((url) => deleteMediaUrl(c.env, url)),
+      ...(avatarKey ? [c.env.MEDIA.delete(avatarKey)] : []),
+    ]);
     try { c.executionCtx.waitUntil(cleanup); } catch { await cleanup; }
     return c.json({ success: true });
   });
