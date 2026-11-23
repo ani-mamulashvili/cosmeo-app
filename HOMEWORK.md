@@ -1,0 +1,45 @@
+> **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
+
+# Cosmeo — homework & handover (23 Nov 2026)
+
+
+## Where things are
+- **Code:** private GitHub repo `hopeworld777/cosmeo-app`, branch `main` = commit `5682ad5`.
+  Everything below is in `main`. Do NOT use or push to the old public repo `hopeworld777/cosmeo`.
+- **Home PC folder:** `C:\Users\Ani\Documents\GitHub\cosmeo-private` (connected to `cosmeo-app`).
+  Always run `git pull` before starting work there. The old folder `...\GitHub\cosmeo` (branch `cf/workers`) is a backup only.
+- **Website:** https://www.cosmeo.shop (cosmeo.shop redirects to www with a 301 rule).
+  Admin sign-in: https://www.cosmeo.shop/secret-admin-gate
+- **Cloudflare:** Worker `cosmeo`, D1 `cosmeo`, R2 `cosmeo-media-prod`. Version URLs (preview URLs) are OFF.
+- **Live version right now:** `741a2a66` (from 23 Nov 12:25 UTC). None of today's work below is live yet.
+
+## Done today
+1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
+2. First admin created: `agustifled@gmail.com` (username `cosmeo_admin`); password set by the owner via a one-time link. Admin sign-in works.
+3. Phase 4 ported to the Worker (chat, reviews, reports, notifications, wallet) with safety improvements.
+   Wallet withdrawals are deliberately OFF (the old one deducted money without recording anything).
+4. Phase 5: old Express server + 171 unused packages removed; daily photo clean-up job added (log-only unless `MEDIA_CLEANUP=delete`).
+5. Local end-to-end test drive (all main flows) — fixed: guest redirect on deep links, missing translations.
+6. Language switch: ქარ | EN everywhere, labels centred; page headers now fit on all phone sizes.
+7. Tests: `npm run build` then `npm run test:worker` → 116/116 pass (local only).
+
+## Homework (owner, on the PC / in browsers)
+1. **Deploy** (PowerShell, one command at a time):
+   `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run build` → `npx.cmd wrangler deploy`
+   Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → `741a2a66` → Rollback.
+   (Deploying from the cloud workspace is not possible: its proxy breaks Cloudflare's asset upload.)
+2. **RESEND_API_KEY** as a Worker secret — without it, verification/reset emails are not sent, so new members can't verify or sell.
+3. **Old public repo** `hopeworld777/cosmeo` → Settings → Change visibility → Private (it exposes old Replit secrets).
+4. **Delete old services:** Railway (`striking-blessing-production-178d.up.railway.app`), Vercel project, Neon database.
+5. **Cloudflare token `claude-cosmeo`:** set D1 back to Read, or delete it (expires 30 Nov anyway).
+6. **Workers Paid ($5/month)** recommended before inviting users (free plan: 10 ms CPU per request; a password check takes ~18 ms).
+
+## Next coding tasks (can be done in the cloud workspace)
+- **Invite codes in the admin dashboard** — none exist yet, so nobody else can register with full access.
+- Faster loading (split the 2.2 MB JavaScript bundle).
+- Switch off `cosmeo.kosmeo.workers.dev` (`workers_dev: false` in wrangler.jsonc + deploy).
+- Wallet page: show "Withdrawals coming soon" instead of the form; replace outdated `replit.md` with an accurate guide.
+
+## Rules (from the owner)
+Ask first before: deploying, production database writes, creating/promoting admins, secrets, Cloudflare settings,
+billing, pushing to GitHub, deleting anything. Never show or store secret values. Explain in plain language.
