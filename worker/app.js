@@ -10,6 +10,7 @@ import waitlistRoutes from "./routes/waitlist.js";
 import listingsRoutes from "./routes/listings.js";
 import favoritesRoutes from "./routes/favorites.js";
 import uploadRoutes from "./routes/upload.js";
+import messagesRoutes from "./routes/messages.js";
 
 export function createApp() {
   const app = new Hono();
@@ -41,6 +42,8 @@ export function createApp() {
   app.route("/api/listings", listingsRoutes);
   app.route("/api/favorites", favoritesRoutes);
   app.route("/api/upload", uploadRoutes);
+  // Phase 4: buyer ↔ seller chat (behind apiGate as well).
+  app.route("/api/messages", messagesRoutes);
   // Admin-only API: apiGate (above) checks the session; the router then
   // requires an admin-scoped token and the full admin definition.
   app.route("/api/admin", adminRoutes);

@@ -16,6 +16,7 @@ npm.cmd run test:worker
 | `auth.test.mjs` | Register/login, admin gate (`/api/auth/admin/login`), session versions and revocation, hashed one-time tokens, rate limits, API gate, profile, avatar, account deletion, email |
 | `admin-routes.test.mjs` | Public `POST /api/waitlist`; all 17 `/api/admin` routes, the admin action log, and the moderation safety rules |
 | `marketplace.test.mjs` | Uploads (header verification, limits, ownership metadata, rate limit), listings (create/validation/photo ownership/beta limit, browse, detail, seller actions) and favorites. Uses `sharp` (dev only) to generate test images |
+| `messages.test.mjs` | Chat (Phase 4): starting and reusing conversations, inbox (fields, unread counts, order, deleted users), reading and read-marking, replies, refusals (strangers, banned/deleted participants, own listing, empty/too long), chat photos (own chat upload only, derived thumbnail, one message per photo) and rate limits |
 | `bootstrap-admin.test.mjs` | `scripts/bootstrap-admin.mjs` (first admin only, never promotes, refuses squatted emails) |
 | `runtime-smoke.test.mjs` | `wrangler dev` on the real Workers runtime: static assets, SPA fallback, register → login → `/me`, D1/R2 behaviour |
 
