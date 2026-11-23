@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
 import { getThumbUrl } from "@/lib/imageUtils";
+import Price from "@/components/Price";
 
 export default function ListingCard({ listing, index = 0 }) {
   const { t } = useTranslation();
@@ -41,7 +42,7 @@ export default function ListingCard({ listing, index = 0 }) {
       }
     } catch (err) {
       setIsLiked(!next);
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
     }
   };
 
@@ -56,7 +57,6 @@ export default function ListingCard({ listing, index = 0 }) {
   console.log(`[image-debug] listing=${listing.id} step=render-card db_images=${JSON.stringify(listing.images)} final_img_src=${imageSrc}`);
   const city = listing.location || listing.seller_location || null;
   const rating = listing.seller_rating ? Number(listing.seller_rating).toFixed(1) : null;
-  const formatGEL = (n) => n != null ? `₾${Number(n).toFixed(0)}` : null;
 
   const isRent = listing.is_for_rent && listing.rent_price;
   const isSale = listing.is_for_sale && listing.price;
@@ -125,12 +125,12 @@ export default function ListingCard({ listing, index = 0 }) {
             <div className="flex items-baseline gap-2 mb-1.5">
               {isSale && (
                 <span className="text-base font-black text-foreground">
-                  {formatGEL(listing.price)}
+                  <Price value={listing.price} />
                 </span>
               )}
               {isRent && (
                 <span className={`text-sm font-bold ${isSale ? "text-muted-foreground" : "text-secondary font-black text-base"}`}>
-                  {formatGEL(listing.rent_price)}<span className="text-xs font-semibold">/d</span>
+                  <Price value={listing.rent_price} /><span className="text-xs font-semibold">{t("perDay")}</span>
                 </span>
               )}
             </div>

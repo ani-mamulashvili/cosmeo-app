@@ -42,7 +42,7 @@ export default function ResetPassword() {
       return;
     }
     if (password.length < 6) {
-      toast({ title: "Password too short", description: "At least 6 characters", variant: "destructive" });
+      toast({ title: t("rp_too_short"), description: t("rp_min6"), variant: "destructive" });
       return;
     }
     setLoading(true);
@@ -54,7 +54,7 @@ export default function ResetPassword() {
       setSuccess(true);
       setTimeout(() => setLocation("/"), 2000);
     } catch (err) {
-      toast({ title: "Reset failed", description: err.message, variant: "destructive" });
+      toast({ title: t("rp_failed"), description: err.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }

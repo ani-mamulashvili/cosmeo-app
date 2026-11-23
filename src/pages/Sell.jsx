@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { validateListingTitle } from "../../shared/titleValidation.js";
+import Price, { LariAdornment } from "@/components/Price";
 
 const CATEGORIES = [
   { id: "outfit",   icon: Shirt,      labelKey: "cat_outfit",   bg: "bg-pink-50",   border: "border-pink-300",   text: "text-pink-600",   activeBg: "bg-pink-100"   },
@@ -336,31 +337,31 @@ function SellForm() {
   const deliveryRef = useRef(null);
 
   const RENTAL_DURATION_OPTIONS = [
-    { id: "1_day",  label: "1 day" },
-    { id: "3_days", label: "3 days" },
-    { id: "1_week", label: "1 week" },
-    { id: "custom", label: "Custom" },
+    { id: "1_day",  label: t("sl_dur_1d") },
+    { id: "3_days", label: t("sl_dur_3d") },
+    { id: "1_week", label: t("sl_dur_1w") },
+    { id: "custom", label: t("sl_custom") },
   ];
   const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "custom"];
   const INCLUDED_ITEM_OPTIONS = [
-    { id: "costume",     label: "Costume" },
-    { id: "wig",         label: "Wig" },
-    { id: "shoes",       label: "Shoes" },
-    { id: "props",       label: "Props" },
-    { id: "armor",       label: "Armor" },
-    { id: "accessories", label: "Accessories" },
-    { id: "other",       label: "Other" },
+    { id: "costume",     label: t("sl_inc_costume") },
+    { id: "wig",         label: t("sl_inc_wig") },
+    { id: "shoes",       label: t("sl_inc_shoes") },
+    { id: "props",       label: t("sl_inc_props") },
+    { id: "armor",       label: t("sl_inc_armor") },
+    { id: "accessories", label: t("sl_inc_accessories") },
+    { id: "other",       label: t("sl_inc_other") },
   ];
   const CONDITION_OPTIONS = [
-    { id: "new",       label: "New / Never worn" },
-    { id: "like_new",  label: "Like new" },
-    { id: "good",      label: "Good condition" },
-    { id: "minor_wear", label: "Minor wear" },
+    { id: "new",       label: t("sl_cond_new") },
+    { id: "like_new",  label: t("sl_cond_like_new") },
+    { id: "good",      label: t("sl_cond_good") },
+    { id: "minor_wear", label: t("sl_cond_minor") },
   ];
   const DELIVERY_OPTIONS = [
-    { id: "pickup",   label: "Pickup only" },
-    { id: "shipping", label: "Shipping available" },
-    { id: "both",     label: "Both" },
+    { id: "pickup",   label: t("sl_del_pickup") },
+    { id: "shipping", label: t("sl_del_shipping") },
+    { id: "both",     label: t("sl_del_both") },
   ];
 
   const toggleIncludedItem = (id) => {
@@ -491,11 +492,11 @@ function SellForm() {
       // Next button is also disabled for the same condition below, so this
       // is a defense-in-depth check, not the only place this is enforced.
       if (step === 0 && hasBrokenImages) {
-        toast({ title: "This photo could not be saved. Please upload it again.", variant: "destructive" });
+        toast({ title: t("sl_photo_not_saved"), variant: "destructive" });
         return;
       }
       if (step === 0 && !imagesReady) {
-        toast({ title: "Please wait for photos to finish uploading.", variant: "destructive" });
+        toast({ title: t("sl_wait_photos"), variant: "destructive" });
         return;
       }
       if (step === 1) {
@@ -614,7 +615,7 @@ function SellForm() {
     // but defend here too so the backend rule is never silently bypassed.
     if (uploadedImages.length === 0) {
       setImageError(true);
-      toast({ title: "Please upload at least one image.", variant: "destructive" });
+      toast({ title: t("sl_need_photo"), variant: "destructive" });
       return;
     }
     // Reset stale field errors before revalidating this attempt.
@@ -624,7 +625,7 @@ function SellForm() {
 
     if (!isForSale && !isForRent) {
       setListingTypeError(true);
-      toast({ title: "Please select a listing type.", variant: "destructive" });
+      toast({ title: t("sl_need_type"), variant: "destructive" });
       scrollToAndFocus(listingTypeRef);
       return;
     }
@@ -667,11 +668,11 @@ function SellForm() {
     // Broken images are caught at step 0 before the user can advance, so
     // hasBrokenImages here is a defense-in-depth check only.
     if (hasBrokenImages) {
-      toast({ title: "This photo could not be saved. Please upload it again.", variant: "destructive" });
+      toast({ title: t("sl_photo_not_saved"), variant: "destructive" });
       return;
     }
     if (!imagesReady) {
-      toast({ title: "Please wait for photos to finish uploading.", variant: "destructive" });
+      toast({ title: t("sl_wait_photos"), variant: "destructive" });
       return;
     }
 
@@ -947,7 +948,7 @@ function SellForm() {
                     <Input
                       {...register("title")}
                       aria-invalid={!!errors.title}
-                      placeholder="e.g. Sailor Moon Wig – Silver, Long"
+                      placeholder={t("sl_ph_title")}
                       className="bg-muted border-none h-12 rounded-xl text-sm font-medium focus-visible:ring-primary/30"
                     />
                     {errors.title && <p className="text-xs text-error font-medium">{errors.title.message}</p>}
@@ -959,7 +960,7 @@ function SellForm() {
                     <textarea
                       {...register("description")}
                       aria-invalid={!!errors.description}
-                      placeholder="Describe the size, condition, materials, what's included…"
+                      placeholder={t("sl_ph_desc")}
                       rows={4}
                       className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-primary/25 placeholder:text-muted-foreground/50 leading-relaxed transition-shadow"
                     />
@@ -974,7 +975,7 @@ function SellForm() {
                     </label>
                     <Input
                       {...register("fandom")}
-                      placeholder="e.g. Genshin Impact, Sailor Moon, Demon Slayer…"
+                      placeholder={t("sl_ph_fandom")}
                       className="bg-muted border-none h-12 rounded-xl text-sm font-medium focus-visible:ring-primary/30"
                     />
                   </div>
@@ -1021,7 +1022,7 @@ function SellForm() {
                 {listingTypeError && (
                   <div className="flex items-start gap-2 rounded-2xl border border-error/30 bg-error/5 p-3 text-error">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                    <p className="text-xs font-semibold leading-relaxed">Please select a listing type.</p>
+                    <p className="text-xs font-semibold leading-relaxed">{t("sl_need_type")}</p>
                   </div>
                 )}
 
@@ -1050,7 +1051,7 @@ function SellForm() {
                     {isForSale && (
                       <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
                         <div className="relative">
-                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-black text-primary">₾</span>
+                          <LariAdornment className="text-primary" />
                           <input
                             ref={salePriceRef}
                             type="number"
@@ -1060,7 +1061,7 @@ function SellForm() {
                             onChange={e => { setSalePrice(e.target.value); if (priceErrors.sale) setPriceErrors(p => ({ ...p, sale: "" })); }}
                             placeholder="0"
                             aria-invalid={!!priceErrors.sale}
-                            className="w-full h-14 rounded-2xl bg-muted border-none pl-10 pr-4 text-2xl font-black text-foreground outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
+                            className="w-full h-14 rounded-2xl bg-muted border-none pl-4 pr-14 text-2xl font-black text-foreground outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
                           />
                         </div>
                         {priceErrors.sale && (
@@ -1097,7 +1098,7 @@ function SellForm() {
                     {isForRent && (
                       <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
                         <div className="relative">
-                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-black text-secondary">₾</span>
+                          <LariAdornment className="text-secondary" />
                           <input
                             ref={rentPriceRef}
                             type="number"
@@ -1107,7 +1108,7 @@ function SellForm() {
                             onChange={e => { setRentPrice(e.target.value); if (priceErrors.rent) setPriceErrors(p => ({ ...p, rent: "" })); }}
                             placeholder="0"
                             aria-invalid={!!priceErrors.rent}
-                            className="w-full h-14 rounded-2xl bg-muted border-none pl-10 pr-4 text-2xl font-black text-foreground outline-none focus:ring-2 focus:ring-secondary/25 transition-shadow"
+                            className="w-full h-14 rounded-2xl bg-muted border-none pl-4 pr-14 text-2xl font-black text-foreground outline-none focus:ring-2 focus:ring-secondary/25 transition-shadow"
                           />
                           <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-bold">{t("perDay")}</span>
                         </div>
@@ -1151,16 +1152,16 @@ function SellForm() {
                             Protects you if the costume/props are damaged, lost, or returned in bad condition.
                           </p>
                           <div className="relative mt-1">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-black text-secondary">₾</span>
+                            <LariAdornment className="text-secondary" />
                             <input
                               type="number"
                               min="0"
                               step="1"
                               value={depositAmount}
                               onChange={e => { setDepositAmount(e.target.value); if (rentalErrors.deposit) setRentalErrors(p => ({ ...p, deposit: "" })); }}
-                              placeholder="e.g. 150"
+                              placeholder={t("sl_ph_deposit")}
                               aria-invalid={!!rentalErrors.deposit}
-                              className="w-full h-14 rounded-2xl bg-muted border-none pl-10 pr-4 text-2xl font-black text-foreground outline-none focus:ring-2 focus:ring-secondary/25 transition-shadow"
+                              className="w-full h-14 rounded-2xl bg-muted border-none pl-4 pr-14 text-2xl font-black text-foreground outline-none focus:ring-2 focus:ring-secondary/25 transition-shadow"
                             />
                           </div>
                           {rentalErrors.deposit && (
@@ -1202,7 +1203,7 @@ function SellForm() {
                             <Input
                               value={rentalDurationCustom}
                               onChange={e => { setRentalDurationCustom(e.target.value); if (rentalErrors.duration) setRentalErrors(p => ({ ...p, duration: "" })); }}
-                              placeholder="e.g. 10 days, 2 weeks"
+                              placeholder={t("sl_ph_duration")}
                               className="bg-muted border-none h-12 rounded-xl text-sm font-medium focus-visible:ring-secondary/30"
                             />
                           )}
@@ -1216,10 +1217,10 @@ function SellForm() {
 
                         {/* Size information */}
                         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-4">
-                          <p className="text-sm font-bold text-foreground">Size Information</p>
+                          <p className="text-sm font-bold text-foreground">{t("sl_size_info")}</p>
 
                           <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Size</label>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">{t("sl_size")}</label>
                             <div className="flex flex-wrap gap-2">
                               {SIZE_OPTIONS.map(opt => (
                                 <button
@@ -1232,7 +1233,7 @@ function SellForm() {
                                       : "bg-muted border-transparent text-foreground hover:border-border"
                                   }`}
                                 >
-                                  {opt === "custom" ? "Custom" : opt}
+                                  {opt === "custom" ? t("sl_custom") : opt}
                                 </button>
                               ))}
                             </div>
@@ -1240,18 +1241,18 @@ function SellForm() {
                               <Input
                                 value={sizeCustom}
                                 onChange={e => setSizeCustom(e.target.value)}
-                                placeholder="e.g. EU 38, Kids L"
+                                placeholder={t("sl_ph_size")}
                                 className="bg-muted border-none h-12 rounded-xl text-sm font-medium focus-visible:ring-secondary/30 mt-1"
                               />
                             )}
                           </div>
 
                           <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Height range</label>
+                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">{t("sl_height")}</label>
                             <Input
                               value={heightRange}
                               onChange={e => setHeightRange(e.target.value)}
-                              placeholder="e.g. 160–170 cm"
+                              placeholder={t("sl_ph_height")}
                               className="bg-muted border-none h-12 rounded-xl text-sm font-medium focus-visible:ring-secondary/30"
                             />
                           </div>
@@ -1263,7 +1264,7 @@ function SellForm() {
                             <Input
                               value={measurements}
                               onChange={e => setMeasurements(e.target.value)}
-                              placeholder="e.g. Bust 86cm, Waist 66cm, Hips 90cm"
+                              placeholder={t("sl_ph_measure")}
                               className="bg-muted border-none h-12 rounded-xl text-sm font-medium focus-visible:ring-secondary/30"
                             />
                           </div>
@@ -1275,7 +1276,7 @@ function SellForm() {
                             <Input
                               value={shoeSize}
                               onChange={e => setShoeSize(e.target.value)}
-                              placeholder="e.g. EU 39"
+                              placeholder={t("sl_ph_shoe")}
                               className="bg-muted border-none h-12 rounded-xl text-sm font-medium focus-visible:ring-secondary/30"
                             />
                           </div>
@@ -1283,7 +1284,7 @@ function SellForm() {
 
                         {/* Included items */}
                         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-3">
-                          <p className="text-sm font-bold text-foreground">Included Items</p>
+                          <p className="text-sm font-bold text-foreground">{t("sl_included")}</p>
                           <div className="grid grid-cols-2 gap-2">
                             {INCLUDED_ITEM_OPTIONS.map(opt => {
                               const checked = includedItems.includes(opt.id);
@@ -1310,13 +1311,13 @@ function SellForm() {
 
                         {/* Condition */}
                         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-2">
-                          <label className="text-sm font-bold text-foreground">Condition</label>
+                          <label className="text-sm font-bold text-foreground">{t("sl_condition")}</label>
                           <select
                             value={condition}
                             onChange={e => setCondition(e.target.value)}
                             className="bg-muted border-none h-12 rounded-xl text-sm font-medium px-3.5 outline-none focus:ring-2 focus:ring-secondary/25 text-foreground"
                           >
-                            <option value="">Select condition…</option>
+                            <option value="">{t("sl_select_condition")}</option>
                             {CONDITION_OPTIONS.map(opt => (
                               <option key={opt.id} value={opt.id}>{opt.label}</option>
                             ))}
@@ -1327,12 +1328,12 @@ function SellForm() {
                         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-1.5">
                           <label className="text-sm font-bold text-foreground">
                             Care instructions / rental rules
-                            <span className="text-muted-foreground font-normal ml-2 text-xs">optional</span>
+                            <span className="text-muted-foreground font-normal ml-2 text-xs">{t("sl_optional")}</span>
                           </label>
                           <textarea
                             value={careInstructions}
                             onChange={e => setCareInstructions(e.target.value)}
-                            placeholder="e.g. Hand wash wig only, return in provided garment bag…"
+                            placeholder={t("sl_ph_care")}
                             rows={3}
                             className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-secondary/25 placeholder:text-muted-foreground/50 leading-relaxed"
                           />
@@ -1380,12 +1381,12 @@ function SellForm() {
                         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-1.5">
                           <label className="text-sm font-bold text-foreground">
                             Damage policy
-                            <span className="text-muted-foreground font-normal ml-2 text-xs">optional</span>
+                            <span className="text-muted-foreground font-normal ml-2 text-xs">{t("sl_optional")}</span>
                           </label>
                           <textarea
                             value={damagePolicy}
                             onChange={e => setDamagePolicy(e.target.value)}
-                            placeholder="e.g. Deposit may be partially withheld for damaged parts or missing accessories."
+                            placeholder={t("sl_ph_damage")}
                             rows={3}
                             className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-secondary/25 placeholder:text-muted-foreground/50 leading-relaxed"
                           />
@@ -1428,8 +1429,8 @@ function SellForm() {
                           {city && <><MapPin className="h-3 w-3 inline" />{city}</>}
                         </p>
                         <div className="flex gap-2 mt-1.5">
-                          {isForSale && salePrice && <span className="text-xs font-bold bg-primary/10 text-primary px-2 py-0.5 rounded-full">₾{salePrice}</span>}
-                          {isForRent && rentPrice && <span className="text-xs font-bold bg-secondary/10 text-secondary px-2 py-0.5 rounded-full">₾{rentPrice}{t("perDay")}</span>}
+                          {isForSale && salePrice && <span className="text-xs font-bold bg-primary/10 text-primary px-2 py-0.5 rounded-full"><Price value={salePrice} /></span>}
+                          {isForRent && rentPrice && <span className="text-xs font-bold bg-secondary/10 text-secondary px-2 py-0.5 rounded-full"><Price value={rentPrice} />{t("perDay")}</span>}
                         </div>
                       </div>
                     </div>

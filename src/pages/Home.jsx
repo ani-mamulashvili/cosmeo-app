@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
 import BrandMark from "@/components/BrandMark";
+import Price from "@/components/Price";
 
 const CAT_MAP = {
   costume: "outfit", armor: "prop", wig: "wig",
@@ -500,7 +501,7 @@ export default function Home() {
                   {t("openSafetyGuide")} →
                 </button>
               </div>
-              <button onClick={dismissSafetyCard} className="shrink-0 text-muted-foreground hover:text-foreground transition-colors mt-0.5" aria-label="Dismiss">
+              <button onClick={dismissSafetyCard} className="shrink-0 text-muted-foreground hover:text-foreground transition-colors mt-0.5" aria-label={t("dismiss")}>
                 <X className="h-4 w-4" />
               </button>
             </motion.div>
@@ -541,12 +542,12 @@ export default function Home() {
                               <img src={getThumbUrl(item.images[0])} alt={item.title} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
                               <div className="absolute top-2.5 left-2.5 flex items-center gap-1 bg-gradient-to-r from-amber-400 to-orange-500 text-white text-[10px] font-black px-2 py-1 rounded-full shadow">
-                                <Sparkles className="h-2.5 w-2.5" /> SPOTLIGHT
+                                <Sparkles className="h-2.5 w-2.5" /> {t("home_spotlight")}
                               </div>
                               <div className="absolute bottom-0 left-0 right-0 p-3.5">
                                 <p className="text-white font-bold text-sm leading-snug line-clamp-2">{item.title}</p>
                                 {item.price && (
-                                  <p className="text-white/90 font-black text-base mt-1">₾{Number(item.price).toFixed(0)}</p>
+                                  <p className="text-white/90 font-black text-base mt-1"><Price value={item.price} /></p>
                                 )}
                               </div>
                             </div>

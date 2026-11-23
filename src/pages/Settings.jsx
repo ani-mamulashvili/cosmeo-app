@@ -129,7 +129,7 @@ export default function Settings() {
       setAvatarPreview(URL.createObjectURL(prepared));
       setPendingAvatarFile(prepared);
     } catch (err) {
-      toast({ title: "Cannot upload photo", description: err.message, variant: "destructive" });
+      toast({ title: t("set_photo_failed"), description: err.message, variant: "destructive" });
     } finally {
       setIsConverting(false);
     }
@@ -195,7 +195,7 @@ export default function Settings() {
             onClick={() => avatarInputRef.current?.click()}
             className="relative focus:outline-none group"
             data-testid="button-avatar-upload"
-            aria-label="Change profile photo"
+            aria-label={t("set_change_photo")}
           >
             <Avatar className="h-24 w-24 border-4 border-white shadow-xl">
               <AvatarImage src={avatarPreview || user.avatar_url} />

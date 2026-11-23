@@ -54,13 +54,13 @@ export default function Messages() {
       <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 pb-5 px-4 rounded-b-3xl shadow-sm">
         <div className="md:max-w-4xl md:mx-auto">
           <div className="flex items-center justify-between mb-5">
-            <h1 className="text-3xl font-black text-foreground">Inbox</h1>
+            <h1 className="text-3xl font-black text-foreground">{t("msg_inbox")}</h1>
             <HeaderControls />
           </div>
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-primary pointer-events-none" />
             <Input
-              placeholder="Search messages…"
+              placeholder={t("msg_search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-12 bg-muted border-none h-14 rounded-2xl text-base font-medium placeholder:text-muted-foreground/70"
@@ -93,7 +93,7 @@ export default function Messages() {
             {!search && (
               <Link href="/browse">
                 <button className="mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-sm shadow-md hover:opacity-90 transition-opacity">
-                  Browse Listings
+                  {t("msg_browse")}
                 </button>
               </Link>
             )}
@@ -140,7 +140,7 @@ export default function Messages() {
                         <p className="text-[11px] font-bold text-primary mb-1 truncate">{chat.listing_title}</p>
                       )}
                       <p className={`text-sm line-clamp-1 ${chat.unread_count ? "text-foreground font-bold" : "text-muted-foreground font-medium"}`}>
-                        {chat.last_message || "No messages yet"}
+                        {chat.last_message || t("msg_none_yet")}
                       </p>
                     </div>
 

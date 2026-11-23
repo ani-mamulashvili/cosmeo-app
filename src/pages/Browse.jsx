@@ -9,6 +9,7 @@ import CityPicker from "@/components/CityPicker";
 import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
+import Price, { LariAdornment } from "@/components/Price";
 
 export default function Browse() {
   const { t } = useTranslation();
@@ -230,7 +231,7 @@ export default function Browse() {
                     {t("maxPrice")}
                   </label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-black text-primary">₾</span>
+                    <LariAdornment className="text-primary" />
                     <input
                       type="number"
                       min="0"
@@ -238,7 +239,7 @@ export default function Browse() {
                       value={maxPrice}
                       onChange={e => setMaxPrice(e.target.value)}
                       placeholder="500"
-                      className="w-full h-12 rounded-xl bg-muted border-none pl-10 pr-4 text-base font-bold text-foreground outline-none focus:ring-2 focus:ring-primary/25 placeholder:text-muted-foreground/40 placeholder:font-normal"
+                      className="w-full h-12 rounded-xl bg-muted border-none pl-4 pr-14 text-base font-bold text-foreground outline-none focus:ring-2 focus:ring-primary/25 placeholder:text-muted-foreground/40 placeholder:font-normal"
                     />
                   </div>
                   <div className="flex gap-2 mt-2">
@@ -253,7 +254,7 @@ export default function Browse() {
                             : "bg-primary/10 text-primary hover:bg-primary/20"
                         }`}
                       >
-                        ₾{v}
+                        <Price value={v} />
                       </button>
                     ))}
                   </div>

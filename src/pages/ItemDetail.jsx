@@ -17,6 +17,7 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import ConfirmModal from "@/components/ConfirmModal";
 import { getThumbUrl } from "@/lib/imageUtils";
+import Price from "@/components/Price";
 
 // ── Image Gallery — contained aspect-ratio hero + click-through thumbnails ──
 // Never full page height: the main frame is capped by an aspect ratio, and
@@ -106,6 +107,12 @@ function InfoSection({ icon: Icon, title, hasContent, children }) {
   );
 }
 
+// Listings store condition / included items as codes (see Sell.jsx);
+// show them as translated words.
+const CONDITION_KEYS = { new: "sl_cond_new", like_new: "sl_cond_like_new", good: "sl_cond_good", minor_wear: "sl_cond_minor" };
+const INCLUDED_ITEM_KEYS = { costume: "sl_inc_costume", wig: "sl_inc_wig", shoes: "sl_inc_shoes", props: "sl_inc_props", armor: "sl_inc_armor", accessories: "sl_inc_accessories", other: "sl_inc_other" };
+const labelFor = (t, keys, code) => (keys[code] ? t(keys[code]) : code);
+
 function DetailRow({ label, value }) {
   if (!value) return null;
   return (
@@ -118,6 +125,7 @@ function DetailRow({ label, value }) {
 
 // ── Seller Review Modal — buyer rates the seller from a sold listing ──────────
 function SellerReviewModal({ listing, onClose, onSubmitted }) {
+  const { t } = useTranslation();
   const [rating, setRating] = useState(0);
   const [hovered, setHovered] = useState(0);
   const [comment, setComment] = useState("");
@@ -126,7 +134,7 @@ function SellerReviewModal({ listing, onClose, onSubmitted }) {
   const { toast } = useToast();
 
   async function submit() {
-    if (rating === 0) { toast({ title: "Pick a star rating", variant: "destructive" }); return; }
+    if (rating === 0) { toast({ title: t("rv_pick_star"), variant: "destructive" }); return; }
     setLoading(true);
     try {
       await api.reviews.submit({
@@ -139,7 +147,7 @@ function SellerReviewModal({ listing, onClose, onSubmitted }) {
       setDone(true);
       if (onSubmitted) onSubmitted(rating);
     } catch (err) {
-      toast({ title: "Failed to submit", description: err.message, variant: "destructive" });
+      toast({ title: t("rv_submit_failed"), description: err.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -167,9 +175,9 @@ function SellerReviewModal({ listing, onClose, onSubmitted }) {
                 <div className="h-20 w-20 rounded-full bg-amber-50 flex items-center justify-center mb-4">
                   <Star className="h-10 w-10 text-amber-400 fill-amber-400" />
                 </div>
-                <h3 className="text-2xl font-black text-foreground mb-2">Review Submitted!</h3>
+                <h3 className="text-2xl font-black text-foreground mb-2">{t("rv_submitted")}</h3>
                 <p className="text-muted-foreground font-medium">
-                  You rated <span className="text-foreground font-extrabold">@{listing.seller_username}</span> {rating}/5 ★
+                  {t("rv_you_rated")} <span className="text-foreground font-extrabold">@{listing.seller_username}</span> {rating}/5 ★
                 </p>
                 <Button onClick={onClose}
                   className="mt-8 w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-base">
@@ -180,7 +188,7 @@ function SellerReviewModal({ listing, onClose, onSubmitted }) {
               <motion.div key="sr-form" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                 <div className="flex items-start justify-between mb-5">
                   <div>
-                    <h3 className="text-2xl font-black text-foreground">Rate the Seller</h3>
+                    <h3 className="text-2xl font-black text-foreground">{t("rv_rate_seller")}</h3>
                     <p className="text-sm text-muted-foreground font-medium mt-0.5">@{listing.seller_username}</p>
                   </div>
                   <button onClick={onClose} className="h-9 w-9 rounded-full bg-muted flex items-center justify-center shrink-0">
@@ -214,14 +222,14 @@ function SellerReviewModal({ listing, onClose, onSubmitted }) {
                   <textarea
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
-                    placeholder="Item as described? Fast handoff? Good communication…"
+                    placeholder={t("rv_placeholder_seller")}
                     rows={3}
                     className="w-full px-4 py-3 rounded-2xl bg-muted text-sm font-medium text-foreground outline-none focus:ring-2 focus:ring-primary/30 transition-shadow placeholder:text-muted-foreground/50 placeholder:font-normal resize-none"
                   />
                 </div>
                 <Button onClick={submit} disabled={loading || rating === 0}
                   className="w-full h-14 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-white font-bold text-base shadow-md hover:opacity-90 disabled:opacity-40">
-                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><Star className="h-4 w-4 mr-1.5" />Submit Review</>}
+                  {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><Star className="h-4 w-4 mr-1.5" />{t("rv_submit")}</>}
                 </Button>
               </motion.div>
             )}
@@ -334,7 +342,7 @@ export default function ItemDetail() {
       setDeleteConfirmOpen(false);
       setLocation("/profile");
     } catch (err) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
       setIsDeleting(false);
     }
   };
@@ -363,7 +371,7 @@ export default function ItemDetail() {
 
   const handleLikeToggle = async () => {
     if (!user) {
-      toast({ title: "Sign in to save items", description: "You need an account to save to wishlist." });
+      toast({ title: t("id_sign_in_to_save"), description: t("id_need_account_wishlist") });
       setLocation("/login");
       return;
     }
@@ -372,26 +380,26 @@ export default function ItemDetail() {
     try {
       if (newLiked) {
         await api.favorites.add(listing.id);
-        toast({ title: "Saved to Wishlist", description: listing.title });
+        toast({ title: t("id_saved"), description: listing.title });
       } else {
         await api.favorites.remove(listing.id);
-        toast({ title: "Removed from Wishlist", description: listing.title });
+        toast({ title: t("id_removed"), description: listing.title });
       }
     } catch (err) {
       setIsLiked(!newLiked);
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
     }
   };
 
 
   const openChat = async () => {
     if (!user) {
-      toast({ title: "Sign in to chat", description: "You need an account to message sellers." });
+      toast({ title: t("id_sign_in_to_chat"), description: t("id_need_account_chat") });
       setLocation("/login");
       return;
     }
     if (listing.seller_id === user.id) {
-      toast({ title: "This is your listing", description: "You can't message yourself." });
+      toast({ title: t("id_your_listing"), description: t("id_cant_message_self") });
       return;
     }
     setChatOpen(true);
@@ -422,14 +430,14 @@ export default function ItemDetail() {
         const res = await api.messages.startConversation(listing.id, text);
         setConvId(res.conversation_id);
         setChatMessages([res.message]);
-        toast({ title: "Message sent!", description: `Your message to ${listing.seller_username} was delivered.` });
+        toast({ title: t("id_message_sent"), description: t("id_message_delivered", { name: listing.seller_username }) });
       } else {
         const msg = await api.messages.sendMessage(convId, text);
         setChatMessages((prev) => [...prev, msg]);
       }
       setMessageText("");
     } catch (err) {
-      toast({ title: "Failed to send", description: err.message, variant: "destructive" });
+      toast({ title: t("id_send_failed"), description: err.message, variant: "destructive" });
     } finally {
       setSending(false);
     }
@@ -444,7 +452,6 @@ export default function ItemDetail() {
 
   const images = listing.images && listing.images.length > 0 ? listing.images : [];
   const sellerInitial = listing.seller_username ? listing.seller_username.slice(0, 2).toUpperCase() : "U";
-  const formatGEL = (n) => n != null ? `₾${Number(n).toFixed(0)}` : null;
   const isSold = listing.status === "sold";
   const memberSinceYear = listing.seller_created_at ? new Date(listing.seller_created_at).getFullYear() : null;
   const description = listing.description || "";
@@ -509,7 +516,7 @@ export default function ItemDetail() {
         >
           <div className="flex flex-col items-center">
             <span className="text-[11px] font-bold opacity-80 uppercase tracking-wide">{t("rentDay")}</span>
-            <span className="font-black text-base">{formatGEL(listing.rent_price)}<span className="text-xs font-bold opacity-70">/d</span></span>
+            <span className="font-black text-base"><Price value={listing.rent_price} /><span className="text-xs font-bold opacity-70">{t("perDay")}</span></span>
           </div>
         </Button>
       )}
@@ -594,7 +601,7 @@ export default function ItemDetail() {
                 )}
                 {listing.condition && (
                   <Badge variant="outline" className="border-border text-muted-foreground font-bold px-3 py-1 rounded-full text-xs">
-                    {listing.condition}
+                    {labelFor(t, CONDITION_KEYS, listing.condition)}
                   </Badge>
                 )}
               </div>
@@ -649,13 +656,13 @@ export default function ItemDetail() {
                 {listing.is_for_sale && listing.price && (
                   <div className="flex flex-col">
                     <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">{t("priceLabel")}</span>
-                    <span className="text-3xl font-black text-primary">{formatGEL(listing.price)}</span>
+                    <span className="text-3xl font-black text-primary"><Price value={listing.price} /></span>
                   </div>
                 )}
                 {listing.is_for_rent && listing.rent_price && (
                   <div className={`flex flex-col ${listing.is_for_sale ? "ml-2 pl-4 border-l border-border" : ""}`}>
                     <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">{t("rentDay")}</span>
-                    <span className="text-2xl font-black text-secondary">{formatGEL(listing.rent_price)}</span>
+                    <span className="text-2xl font-black text-secondary"><Price value={listing.rent_price} /></span>
                   </div>
                 )}
               </div>
@@ -750,7 +757,7 @@ export default function ItemDetail() {
               {(listing.included_items || []).map((item, i) => (
                 <li key={i} className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
-                  {item}
+                  {labelFor(t, INCLUDED_ITEM_KEYS, item)}
                 </li>
               ))}
             </ul>
@@ -766,12 +773,12 @@ export default function ItemDetail() {
           </InfoSection>
 
           <InfoSection icon={ShieldCheck} title={t("conditionSection")} hasContent={!!listing.condition}>
-            <p className="text-sm font-extrabold text-foreground">{listing.condition}</p>
+            <p className="text-sm font-extrabold text-foreground">{labelFor(t, CONDITION_KEYS, listing.condition)}</p>
           </InfoSection>
 
           <InfoSection icon={Calendar} title={t("rentalRulesSection")} hasContent={hasRentalRules}>
             <div className="space-y-0.5">
-              <DetailRow label={t("depositLabel")} value={formatGEL(listing.deposit_amount)} />
+              <DetailRow label={t("depositLabel")} value={listing.deposit_amount != null ? <Price value={listing.deposit_amount} /> : null} />
               <DetailRow label={t("rentalDurationLabel")} value={rentalDurationText} />
               <DetailRow label={t("careInstructionsLabel")} value={listing.care_instructions} />
               <DetailRow label={t("damagePolicyLabel")} value={listing.damage_policy} />
@@ -915,7 +922,7 @@ export default function ItemDetail() {
                     value={messageText}
                     onChange={(e) => setMessageText(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder={`Message ${listing.seller_username}…`}
+                    placeholder={t("id_message_placeholder", { name: listing.seller_username })}
                     className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-muted-foreground/60"
                     disabled={sending}
                   />

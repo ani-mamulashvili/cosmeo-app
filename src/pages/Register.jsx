@@ -65,7 +65,7 @@ export default function Register() {
         setEmailTaken(true);
         setFieldErrors((prev) => ({ ...prev, email: t("emailTaken") }));
       } else if (raw === "username_taken") {
-        setFieldErrors((prev) => ({ ...prev, username: "This username is already taken." }));
+        setFieldErrors((prev) => ({ ...prev, username: t("reg_username_taken") }));
       } else if (raw.toLowerCase().includes("failed to fetch") || raw.toLowerCase().includes("networkerror")) {
         setFieldErrors((prev) => ({ ...prev, general: t("networkError") }));
       } else {
@@ -82,7 +82,7 @@ export default function Register() {
       await api.auth.resendVerification();
       toast({ title: t("verificationEmailSent"), description: t("checkYourInboxLink") });
     } catch (err) {
-      toast({ title: "Failed to resend", description: err.message, variant: "destructive" });
+      toast({ title: t("reg_resend_failed"), description: err.message, variant: "destructive" });
     } finally {
       setResending(false);
     }

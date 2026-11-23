@@ -67,7 +67,7 @@ function SafetyBanner({ warnKey, onDismiss }) {
           <button
             onClick={onDismiss}
             className="shrink-0 text-amber-400 hover:text-amber-600 transition-colors"
-            aria-label="Dismiss"
+            aria-label={t("dismiss")}
           >
             <X size={13} />
           </button>

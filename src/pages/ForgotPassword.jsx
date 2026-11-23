@@ -25,7 +25,7 @@ export default function ForgotPassword() {
       await api.auth.forgotPassword(email);
       setSent(true);
     } catch (err) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+      toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }

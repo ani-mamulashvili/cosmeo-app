@@ -56,7 +56,7 @@ export default function AdminLogin() {
       setPassword("");
     } catch (err) {
       // Every refusal is the same generic message from the server.
-      toast({ title: "Access denied", description: err.message || "Invalid email or password", variant: "destructive" });
+      toast({ title: t("al_access_denied"), description: err.message || t("al_invalid_credentials"), variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -161,7 +161,7 @@ export default function AdminLogin() {
               className="text-[11px] font-bold tracking-widest uppercase"
               style={{ color: isDark ? "#d8b4fe" : "#7c3aed" }}
             >
-              Admin Access
+              {t("al_badge")}
             </span>
           </motion.div>
 
@@ -186,7 +186,7 @@ export default function AdminLogin() {
             className="mb-8 text-[13px] text-center font-medium"
             style={{ color: isDark ? "rgba(255,255,255,0.45)" : "rgba(109,40,217,0.55)" }}
           >
-            Restricted — authorized personnel only
+            {t("al_restricted")}
           </motion.p>
 
           {/* Form card */}
@@ -309,7 +309,7 @@ export default function AdminLogin() {
               className="text-center text-[12px] font-semibold hover:underline"
               style={{ color: isDark ? "rgba(255,255,255,0.45)" : "rgba(109,40,217,0.55)" }}
             >
-              Forgot password?
+              {t("al_forgot")}
             </Link>
           </motion.div>
 

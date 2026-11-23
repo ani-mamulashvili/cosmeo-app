@@ -5,8 +5,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
 import { Link, useLocation } from "wouter";
 import HeaderControls from "@/components/HeaderControls";
+import { useTranslation } from "react-i18next";
 
 export default function Wishlist() {
+  const { t } = useTranslation();
   const [wishlist, setWishlist] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -39,14 +41,14 @@ export default function Wishlist() {
             type="button"
             onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/")}
             className="h-11 w-11 max-[399px]:h-9 max-[399px]:w-9 max-[379px]:hidden rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
-            aria-label="Back"
+            aria-label={t("wl_back")}
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
           <div className="flex-1 min-w-0">
-            <h1 className="text-3xl max-[439px]:text-2xl max-[339px]:text-xl font-black text-foreground truncate">Wishlist</h1>
+            <h1 className="text-3xl max-[439px]:text-2xl max-[339px]:text-xl font-black text-foreground truncate">{t("wl_title")}</h1>
             <p className="text-sm max-[399px]:text-xs font-bold text-primary mt-0.5 truncate">
-              {loading ? "…" : `${wishlist.length} saved item${wishlist.length !== 1 ? "s" : ""}`}
+              {loading ? "…" : t("wl_count", { count: wishlist.length })}
             </p>
           </div>
           <HeaderControls />
@@ -60,7 +62,7 @@ export default function Wishlist() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter saved items…"
+              placeholder={t("wl_filter")}
               className="w-full pl-11 pr-10 h-12 rounded-2xl bg-muted text-sm font-medium placeholder:text-muted-foreground/60 border-none outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
             />
             <AnimatePresence>
@@ -101,9 +103,9 @@ export default function Wishlist() {
             >
               <Heart className="h-10 w-10 text-secondary" />
             </motion.div>
-            <h2 className="text-2xl font-black text-foreground mb-2">Nothing saved yet</h2>
+            <h2 className="text-2xl font-black text-foreground mb-2">{t("wl_empty_title")}</h2>
             <p className="text-muted-foreground font-medium max-w-[210px] leading-relaxed">
-              Tap the ♥ on any listing to save it here for later.
+              {t("wl_empty_body")}
             </p>
             <Link href="/browse">
               <button className="mt-6 px-6 py-3 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-sm shadow-md hover:opacity-90 transition-opacity">
@@ -118,8 +120,8 @@ export default function Wishlist() {
             className="flex flex-col items-center justify-center py-16 text-center"
           >
             <Search className="h-10 w-10 text-muted-foreground/25 mb-3" />
-            <p className="font-bold text-foreground mb-1">No matches</p>
-            <p className="text-sm text-muted-foreground">Try a different keyword</p>
+            <p className="font-bold text-foreground mb-1">{t("wl_no_matches")}</p>
+            <p className="text-sm text-muted-foreground">{t("wl_try_other")}</p>
             <button
               onClick={() => setSearch("")}
               className="mt-4 px-5 py-2 rounded-xl bg-primary/10 text-primary text-sm font-bold hover:bg-primary/20 transition-colors"

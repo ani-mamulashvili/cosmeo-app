@@ -28,7 +28,7 @@ export default function Login() {
       await login(email, password);
       setLocation("/");
     } catch (err) {
-      toast({ title: "Login failed", description: err.message, variant: "destructive" });
+      toast({ title: t("login_failed"), description: err.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }

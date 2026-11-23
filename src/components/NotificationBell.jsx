@@ -177,7 +177,7 @@ export default function NotificationBell() {
                     {/* Dismiss (X) button — top-right, revealed on group hover */}
                     <button
                       type="button"
-                      aria-label="Dismiss notification"
+                      aria-label={t("dismiss_notification")}
                       onClick={(e) => handleDismiss(e, n.id)}
                       className={[
                         "absolute top-2 right-2 z-10",

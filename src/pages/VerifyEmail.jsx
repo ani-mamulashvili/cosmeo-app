@@ -33,19 +33,19 @@ export default function VerifyEmail() {
 
   const configs = {
     loading: {
-      title: "Verifying your email…",
-      subtitle: "Just a moment.",
-      badge: "Email verification",
+      title: t("ve_loading_title"),
+      subtitle: t("ve_loading_sub"),
+      badge: t("ve_loading_badge"),
     },
     success: {
-      title: "Email verified",
-      subtitle: "Your account is fully set up. Welcome to cosmeo!",
-      badge: "All done ✨",
+      title: t("ve_success_title"),
+      subtitle: t("ve_success_sub"),
+      badge: t("ve_success_badge"),
     },
     error: {
-      title: "Link not valid",
-      subtitle: "This verification link has expired or already been used.",
-      badge: "Verification failed",
+      title: t("ve_error_title"),
+      subtitle: t("ve_error_sub"),
+      badge: t("ve_error_badge"),
     },
   };
 
@@ -84,7 +84,7 @@ export default function VerifyEmail() {
               <CheckCircle2 className="h-8 w-8 text-green-500" strokeWidth={1.5} />
             </motion.div>
             <p className="text-[12px] font-medium text-center" style={s.mutedStyle}>
-              Taking you home…
+              {t("ve_taking_home")}
             </p>
           </>
         )}
@@ -115,7 +115,7 @@ export default function VerifyEmail() {
                   animation: "ag-shimmer 2.4s ease-in-out infinite",
                 }}
               />
-              Go to cosmeo
+              {t("ve_go_home")}
             </button>
           </>
         )}

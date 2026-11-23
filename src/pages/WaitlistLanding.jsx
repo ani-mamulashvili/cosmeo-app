@@ -401,7 +401,7 @@ export default function WaitlistLanding() {
             className="mt-6 text-[11px] font-medium"
             style={{ color: "rgba(255,255,255,0.55)" }}
           >
-            No spam. Unsubscribe anytime.
+            {t("wl_no_spam")}
           </motion.p>
 
           {/* Returning members need a way back in — /login is public. */}
