@@ -1,0 +1,70 @@
+// Cloudflare Worker configuration for Cosmeo (production: www.cosmeo.shop).
+// Nothing here deploys anything by itself. No secrets belong in this file:
+// JWT_SECRET and RESEND_API_KEY are added in Cloudflare (or in a local,
+// git-ignored .dev.vars file for development).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cosmeo",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Never send usage data to Cloudflare from this project's wrangler runs.
+  "send_metrics": false,
+
+  // Public address: cosmeo.<subdomain>.workers.dev stays on. Preview URLs stay
+  // OFF, so versions that are not live are never publicly reachable (without
+  // this line a deploy would switch them back on).
+  "workers_dev": true,
+  "preview_urls": false,
+
+  // The site's own domain (zone cosmeo.shop on Cloudflare, nameservers moved
+  // from GoDaddy on 2026-11-23). Both hosts are served by this Worker;
+  // cosmeo.shop is redirected to www.cosmeo.shop by a Cloudflare Redirect
+  // Rule on the zone (it runs before the Worker and the static assets).
+  "routes": [
+    { "pattern": "www.cosmeo.shop", "custom_domain": true },
+    { "pattern": "cosmeo.shop", "custom_domain": true }
+  ],
+
+  // The built frontend (npm run build → dist/). Unknown paths get index.html
+  // (single-page app); /api/* always goes to the Worker first.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // D1 database "cosmeo" (production, region WEUR). Local development uses
+  // a separate local copy; only --remote commands touch this database.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cosmeo",
+      "database_id": "ca1f3545-a464-4b08-9b6c-0f8984fd5dff",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // R2 bucket for listing photos, avatars and chat images. Locally this is
+  // simulated on disk; the real bucket is only used after deployment.
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "cosmeo-media-prod"
+    }
+  ],
+
+  // Plain (non-secret) settings. These are the PRODUCTION-SAFE defaults:
+  // APP_ENV is deliberately not set here, so the Worker always runs with the
+  // strict production behaviour unless a developer opts in locally, e.g.
+  //   wrangler dev --var APP_ENV:development --var CLIENT_URL:http://localhost:8787
+  // or with the same values in a git-ignored .dev.vars file.
+  // GOOGLE_CLIENT_ID is added when Google sign-in (for ordinary users) is set up.
+  // Admins use email + password only; no admin setting is needed here.
+  "vars": {
+    "CLIENT_URL": "https://www.cosmeo.shop",
+    "PUBLIC_LAUNCH": "false"
+  }
+}

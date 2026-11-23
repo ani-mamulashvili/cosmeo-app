@@ -1,0 +1,374 @@
+import { Switch, Route, useLocation, Link } from "wouter";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { Toaster } from "@/components/ui/toaster";
+import BottomNav from "@/components/BottomNav";
+import Home from "@/pages/Home";
+import WaitlistLanding from "@/pages/WaitlistLanding";
+import Browse from "@/pages/Browse";
+import ItemDetail from "@/pages/ItemDetail";
+import Sell from "@/pages/Sell";
+import Messages from "@/pages/Messages";
+import Profile from "@/pages/Profile";
+import Wishlist from "@/pages/Wishlist";
+import Login from "@/pages/Login";
+import AdminLogin from "@/pages/AdminLogin";
+import Register from "@/pages/Register";
+import Onboarding from "@/pages/Onboarding";
+import ForgotPassword from "@/pages/ForgotPassword";
+import ResetPassword from "@/pages/ResetPassword";
+import VerifyEmail from "@/pages/VerifyEmail";
+import Settings from "@/pages/Settings";
+import Chat from "@/pages/Chat";
+import TermsAndSafety from "@/pages/TermsAndSafety";
+import AdminDashboard from "@/pages/AdminDashboard";
+import NewDashboard from "@/pages/NewDashboard";
+import Invite, { INVITE_CODE_KEY } from "@/pages/Invite";
+import { AuthProvider } from "@/context/AuthContext";
+import { useAuth } from "@/hooks/useAuth";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import NotificationBell from "@/components/NotificationBell";
+import RestrictedScreen from "@/components/RestrictedScreen";
+import ThemeToggle from "@/components/ThemeToggle";
+import BrandMark from "@/components/BrandMark";
+
+// Secret admin login path — not linked anywhere public.
+export const ADMIN_LOGIN_PATH = "/secret-admin-gate";
+
+// Routes that hide everything (login / register / etc.), including the
+// secret admin login gate — it reuses the same <Login> page and must get
+// the same chrome-free treatment (no DesktopNav/BottomNav/header).
+const AUTH_ROUTES = ["/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/invite", ADMIN_LOGIN_PATH];
+
+// Routes that unauthenticated visitors may access without being bounced to the
+// waitlist landing. Authenticated users (any role) bypass this list entirely.
+// NOTE: "/login" and "/register" are intentionally NOT in this list — the
+// site must feel completely closed until someone has come through a valid
+// invite link. See isAuthRoutePublic() below for how those two are gated.
+const WAITLIST_PUBLIC = [
+  "/",
+  // Existing members must always be able to sign back in (sessions expire
+  // after 30 days, and logging out lands here). Only /register stays
+  // invite-gated — an account still needs an invite to get VIP access.
+  "/login",
+  ADMIN_LOGIN_PATH,
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
+  "/terms",
+  "/invite",   // reusable invite link (/invite/COSMEOBETA) — grants VIP on signup
+];
+
+// /login and /register are only reachable by visitors who landed via a valid
+// /invite/:code link (Invite.jsx stashes INVITE_CODE_KEY in sessionStorage
+// only when the backend confirms the code is active). Anyone else hitting
+// these URLs directly — the whole point of this gate — gets bounced to the
+// waitlist landing instead of seeing a real sign-in/sign-up form.
+function hasInviteSession() {
+  try {
+    return !!sessionStorage.getItem(INVITE_CODE_KEY);
+  } catch {
+    return false;
+  }
+}
+
+function isAuthRoutePublic(location) {
+  const isRegister = location === "/register" || location.startsWith("/register/");
+  return isRegister && hasInviteSession();
+}
+
+// Onboarding gets its own full-screen desktop layout — no DesktopNav, but
+// the shell should expand to full width on desktop (not stay phone-framed).
+const ONBOARDING_ROUTES = ["/onboarding"];
+
+// Routes that additionally hide the bottom tab bar (but NOT the desktop nav)
+// "/" is the waitlist landing — it's a standalone pre-auth page, no bottom nav.
+const HIDE_BOTTOM_NAV_EXTRA = ["/chat/", "/terms", "/item/", "/admin", "/"];
+
+// Routes where the page renders its own LanguageSwitcher — suppress the
+// floating mobile one to avoid duplication.  Prefix-matched for /settings/*.
+// /chat is also listed here so the floating switcher is never shown inside chat.
+// "/home" owns a lang switcher the same way "/" did before the waitlist split.
+const OWN_LANG_ROUTES = ["/", "/home", "/sell", "/browse", "/messages", "/profile", "/wishlist", "/settings", "/terms", "/item", "/chat", "/admin"];
+
+// Routes that render a fully standalone page (own header/chrome) — the
+// global desktop nav and phone-frame shell must not wrap these.
+const STANDALONE_ROUTES = ["/new-dashboard"];
+
+function ownsLangSwitcher(location) {
+  return OWN_LANG_ROUTES.some((r) => {
+    if (r === "/") return location === "/";
+    return location === r || location.startsWith(r + "/");
+  });
+}
+
+// True once a visitor is allowed to use the real app instead of the
+// waitlist landing page: either the invite-only gate has been lifted
+// globally (PUBLIC_LAUNCH=true → waitlistEnabled=false), or the signed-in
+// user is VIP/ADMIN. A plain WAITLIST account (default for every normal
+// signup) does not have full access, even while logged in.
+function hasFullAccess(user, waitlistEnabled) {
+  if (!waitlistEnabled) return true;
+  return user?.access_status === "VIP" || user?.access_status === "ADMIN";
+}
+
+function ProtectedRoute({ component: Component, ...rest }) {
+  const { user, loading, waitlistEnabled } = useAuth();
+  const [, setLocation] = useLocation();
+  const fullAccess = hasFullAccess(user, waitlistEnabled);
+
+  useEffect(() => {
+    // Unauthenticated or still-on-the-waitlist → back to waitlist landing, not /login
+    if (!loading && !fullAccess) setLocation("/");
+  }, [loading, fullAccess]);
+
+  if (loading) return null;
+  if (!fullAccess) return null;
+  return <Component {...rest} />;
+}
+
+// /admin needs an admin account signed in through the admin gate (an
+// admin-scoped session). Anyone else goes to the gate — not to "/", which
+// would forward full-access users on to /home. The server re-checks admin
+// rights on every /api/admin request; this only picks the right screen.
+function AdminRoute({ component: Component, ...rest }) {
+  const { user, loading, isAdminSession } = useAuth();
+  const [, setLocation] = useLocation();
+  const allowed = Boolean(user?.is_admin && isAdminSession);
+
+  useEffect(() => {
+    if (!loading && !allowed) setLocation(ADMIN_LOGIN_PATH);
+  }, [loading, allowed]);
+
+  if (loading || !allowed) return null;
+  return <Component {...rest} />;
+}
+
+function OnboardingGuard() {
+  // OnboardingGuard no longer redirects from "/" — that route now shows the
+  // waitlist landing page for unauthenticated visitors. Onboarding is still
+  // reachable directly at "/onboarding" (e.g. from the Register flow).
+  return null;
+}
+
+// Gate: redirect visitors without full access away from private routes.
+// VIP/ADMIN users pass through freely. WAITLIST users (default for every
+// normal signup) are bounced back to the landing page just like guests —
+// only an invite link (or an admin flipping their status) lifts that.
+// The secret admin path stays whitelisted unconditionally; /login and
+// /register are only reachable after a valid /invite/:code visit this
+// session (see isAuthRoutePublic) so the site stays closed until invited.
+function WaitlistGate() {
+  const { user, loading, waitlistEnabled, configLoaded } = useAuth();
+  const [location, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (loading || !configLoaded || hasFullAccess(user, waitlistEnabled)) return;
+    const isPublic = WAITLIST_PUBLIC.some(r =>
+      r === "/" ? location === "/" : location === r || location.startsWith(r + "/")
+    ) || isAuthRoutePublic(location);
+    if (!isPublic) setLocation("/");
+  }, [loading, user, waitlistEnabled, location]);
+
+  return null;
+}
+
+// "/" — show WaitlistLanding immediately (prevents blank-screen flash).
+// If auth resolves to a user with full access, redirect them to /home right away.
+// A logged-in WAITLIST user simply sees the same landing page as a guest.
+function RootRoute() {
+  const { user, loading, waitlistEnabled } = useAuth();
+  const [, setLocation] = useLocation();
+  const fullAccess = hasFullAccess(user, waitlistEnabled);
+
+  useEffect(() => {
+    if (!loading && fullAccess) setLocation("/home");
+  }, [loading, fullAccess]);
+
+  // Render the landing page straight away — it's the correct default for
+  // guests and WAITLIST users alike. The effect above redirects VIP/ADMIN
+  // sessions with no visible flash.
+  if (fullAccess) return null;
+  return <WaitlistLanding />;
+}
+
+// ── Desktop top navigation bar ────────────────────────────────────────────────
+// Visible on md+ screens for every non-auth route (including /terms).
+function DesktopNav() {
+  const [location] = useLocation();
+  const { user } = useAuth();
+  const { t } = useTranslation();
+
+  const links = [
+    { href: "/home",     labelKey: "home"     },
+    { href: "/browse",   labelKey: "browse"   },
+    { href: "/sell",     labelKey: "sell"     },
+    { href: "/messages", labelKey: "messages" },
+    ...(user?.is_admin ? [{ href: "/admin", labelKey: "adminPanel", testId: "nav-admin" }] : []),
+  ];
+
+  return (
+    <header className="hidden md:flex fixed top-0 left-0 right-0 z-[80] h-16 items-center gap-8 px-8 bg-card/95 backdrop-blur-xl border-b border-border/20"
+      style={{ boxShadow: "0 2px 16px rgba(124,58,237,0.07)" }}
+    >
+      <Link href="/home" className="flex items-center gap-2 shrink-0">
+        <BrandMark className="h-12 w-12 shrink-0" />
+        <span className="font-black text-xl bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          cosmeo
+        </span>
+      </Link>
+
+      <nav className="flex items-center gap-6 flex-1">
+        {links.map(l => {
+          const isActive = location === l.href || (l.href !== "/" && location.startsWith(l.href));
+          return (
+            <Link
+              key={l.href}
+              href={l.href}
+              data-testid={l.testId}
+              className={`text-sm font-bold transition-colors ${
+                isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t(l.labelKey)}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="flex items-center gap-4 shrink-0">
+        <LanguageSwitcher />
+        <ThemeToggle />
+        {user && <NotificationBell />}
+        {user ? (
+          <Link href="/profile">
+            <div className="h-9 w-9 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-black text-sm cursor-pointer hover:opacity-90 transition-opacity">
+              {user.username?.charAt(0).toUpperCase()}
+            </div>
+          </Link>
+        ) : (
+          <Link href="/login">
+            <button className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors">
+              {t("signIn")}
+            </button>
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function AppShell() {
+  const [location] = useLocation();
+  const { user } = useAuth();
+
+  // Auth routes hide everything (desktop nav, bottom nav, floating lang switcher).
+  const isAuthRoute = AUTH_ROUTES.some(r => location.startsWith(r));
+  const isOnboardingRoute = ONBOARDING_ROUTES.some(r => location.startsWith(r));
+  // "/" is the waitlist landing — full-bleed standalone page, suppress all chrome.
+  const isWaitlist = location === "/";
+
+  // Some non-auth routes also hide the bottom nav (chat, terms).
+  const hideBottomNav = isAuthRoute || isOnboardingRoute || HIDE_BOTTOM_NAV_EXTRA.some(r => location.startsWith(r));
+
+  // Show the floating mobile LanguageSwitcher only when the current page does
+  // NOT provide its own (and we're not on an auth/onboarding page).
+  const isStandaloneRoute = STANDALONE_ROUTES.some(r => location.startsWith(r));
+
+  const showMobileFloatLang = !isAuthRoute && !isOnboardingRoute && !isStandaloneRoute && !ownsLangSwitcher(location);
+
+  // Reset the mobile scroll container to the top on every route change.
+  const scrollRef = useRef(null);
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [location]);
+
+  // Banned/suspended accounts are locked out of the entire app, on every
+  // route, the instant their session reports is_banned — no partial browsing.
+  // This check runs after all hooks above so hook order stays stable across
+  // the user object changing from null -> banned -> unbanned.
+  if (user?.is_banned) return <RestrictedScreen />;
+
+  return (
+    <div className="flex justify-center bg-background min-h-[100dvh] w-full">
+      {/* Desktop nav — hidden on auth/onboarding/standalone/waitlist routes */}
+      {!isAuthRoute && !isOnboardingRoute && !isStandaloneRoute && !isWaitlist && <DesktopNav />}
+
+      <div className={[
+        "flex flex-col w-full relative bg-background",
+        !isStandaloneRoute && !isWaitlist && "max-w-[430px] h-[100dvh] overflow-hidden border-x border-border/30 shadow-2xl",
+        // Non-auth app pages: expand + add top padding for the fixed DesktopNav
+        !isAuthRoute && !isOnboardingRoute && !isStandaloneRoute && !isWaitlist && "md:max-w-none md:h-auto md:min-h-[100dvh] md:overflow-visible md:border-x-0 md:shadow-none md:pt-16",
+        // Auth + onboarding pages: expand but no top padding (they own their layout)
+        (isAuthRoute || isOnboardingRoute) && !isStandaloneRoute && "md:max-w-none md:h-auto md:min-h-[100dvh] md:overflow-visible md:border-x-0 md:shadow-none",
+        // Waitlist landing: full-bleed, no phone frame, no chrome
+        isWaitlist && "w-full h-[100dvh] overflow-hidden md:max-w-none md:border-x-0 md:shadow-none",
+        // Standalone pages (own full-bleed layout/header) — no phone frame, no padding at any size
+        isStandaloneRoute && "w-full h-auto min-h-[100dvh] overflow-visible",
+      ].filter(Boolean).join(" ")}>
+        <OnboardingGuard />
+        <WaitlistGate />
+
+        {showMobileFloatLang && (
+          <div className="md:hidden absolute top-3 right-3 z-[60] min-h-[44px] flex items-center">
+            <LanguageSwitcher />
+          </div>
+        )}
+
+        {/* data-scroll-container is used by pages (e.g. TermsAndSafety) that
+            need to read or restore the mobile scroll position. */}
+        <div
+          ref={scrollRef}
+          data-scroll-container
+          className={[
+            "flex-1 overflow-y-auto no-scrollbar relative z-0",
+            !hideBottomNav && "pb-20",
+            !isAuthRoute && !isStandaloneRoute && "md:overflow-visible md:pb-0",
+            isStandaloneRoute && "overflow-visible pb-0",
+          ].filter(Boolean).join(" ")}
+        >
+          <Switch>
+            <Route path="/" component={RootRoute} />
+            <Route path="/home" component={Home} />
+            <Route path="/browse" component={Browse} />
+            <Route path="/item/:id" component={ItemDetail} />
+            <Route path="/login" component={Login} />
+            <Route path="/register" component={Register} />
+            {/* Secret admin login — not listed anywhere public */}
+            <Route path={ADMIN_LOGIN_PATH} component={AdminLogin} />
+            <Route path="/onboarding" component={Onboarding} />
+            <Route path="/forgot-password" component={ForgotPassword} />
+            <Route path="/reset-password" component={ResetPassword} />
+            <Route path="/verify-email" component={VerifyEmail} />
+            <Route path="/settings"><ProtectedRoute component={Settings} /></Route>
+            <Route path="/sell"><ProtectedRoute component={Sell} /></Route>
+            <Route path="/messages"><ProtectedRoute component={Messages} /></Route>
+            <Route path="/chat/:id"><ProtectedRoute component={Chat} /></Route>
+            <Route path="/profile"><ProtectedRoute component={Profile} /></Route>
+            <Route path="/wishlist"><ProtectedRoute component={Wishlist} /></Route>
+            <Route path="/invite/:code" component={Invite} />
+            <Route path="/terms" component={TermsAndSafety} />
+            <Route path="/admin"><AdminRoute component={AdminDashboard} /></Route>
+            <Route path="/new-dashboard" component={NewDashboard} />
+            <Route>
+              <div className="flex h-full items-center justify-center p-8 text-center text-muted-foreground">
+                404 - Lost in the multiverse
+              </div>
+            </Route>
+          </Switch>
+        </div>
+
+        {!hideBottomNav && <BottomNav />}
+        <Toaster />
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  );
+}

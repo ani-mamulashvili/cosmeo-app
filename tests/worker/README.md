@@ -1,0 +1,25 @@
+# Worker tests (Cloudflare Workers + D1 + R2)
+
+Local-only tests for the new backend in `worker/`. They run the real Worker
+app against a real local D1 database (all `migrations/` applied by wrangler)
+and a local R2 bucket, in a temporary folder outside the repository. Nothing
+is sent to Cloudflare; Resend email calls are intercepted.
+
+```powershell
+npm.cmd run build
+npm.cmd run test:worker
+```
+
+| Suite | What it covers |
+|---|---|
+| `d1-schema.test.mjs` | Migrations apply cleanly and idempotently; schema matches the old PostgreSQL schema plus the intentional D1 changes (0002–0004); constraints, cascades, timestamps |
+| `auth.test.mjs` | Register/login, admin gate (`/api/auth/admin/login`), session versions and revocation, hashed one-time tokens, rate limits, API gate, profile, avatar, account deletion, email |
+| `admin-routes.test.mjs` | Public `POST /api/waitlist`; all 17 `/api/admin` routes, the admin action log, and the moderation safety rules |
+| `marketplace.test.mjs` | Uploads (header verification, limits, ownership metadata, rate limit), listings (create/validation/photo ownership/beta limit, browse, detail, seller actions) and favorites. Uses `sharp` (dev only) to generate test images |
+| `bootstrap-admin.test.mjs` | `scripts/bootstrap-admin.mjs` (first admin only, never promotes, refuses squatted emails) |
+| `runtime-smoke.test.mjs` | `wrangler dev` on the real Workers runtime: static assets, SPA fallback, register → login → `/me`, D1/R2 behaviour |
+
+Run a single suite with `node tests/worker/<suite>`. Test passwords and
+secrets in these files are fixed test values, never real credentials.
+`d1-schema.test.mjs` reads the old `server/schema.sql` as its reference; if
+`server/` is removed, keep a copy of that file for the test.

@@ -1,0 +1,457 @@
+// Auth v3 tests (password-only admin gate, session versions, hashed one-time
+// tokens, no Google): the REAL Worker app (worker/app.js) against a REAL local
+// D1 (all migrations applied with wrangler) and local R2 via getPlatformProxy.
+// Emails are captured by intercepting the Resend HTTPS call (no network).
+// Usage: node tests/worker/auth.test.mjs  (or npm run test:worker)
+import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import path from "node:path";
+import fs from "node:fs";
+import os from "node:os";
+import assert from "node:assert/strict";
+
+const REPO = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".."));
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const STATE = fs.mkdtempSync(path.join(os.tmpdir(), "cosmeo-test-"));
+process.on("exit", () => { try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { /* best effort */ } });
+fs.rmSync(STATE, { recursive: true, force: true });
+const wenv = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" };
+const mig = spawnSync(process.execPath, [path.join(REPO, "node_modules/wrangler/bin/wrangler.js"), "d1", "migrations", "apply", "DB", "--local", "--persist-to", STATE], { cwd: REPO, env: wenv, encoding: "utf8" });
+if (mig.status !== 0) { console.log(mig.stdout + mig.stderr); process.exit(1); }
+
+const req = createRequire(path.join(REPO, "package.json"));
+const imp = (p) => import(pathToFileURL(path.join(REPO, p)).href);
+const { getPlatformProxy } = await import(pathToFileURL(req.resolve("wrangler")).href);
+const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), persist: { path: path.join(STATE, "v3") } });
+const { DB, MEDIA } = proxy.env;
+const { createApp } = await imp("worker/app.js");
+const { hashPassword } = await imp("worker/lib/passwords.js");
+const { sign } = await import(pathToFileURL(req.resolve("hono/jwt")).href);
+
+const app = createApp();
+const SECRET = "test-only-jwt-secret-0123456789abcdef-xyz"; // test value only
+const baseEnv = () => ({ DB, MEDIA, JWT_SECRET: SECRET, CLIENT_URL: "https://www.cosmeo.shop", PUBLIC_LAUNCH: "false" });
+const mailEnv = () => ({ ...baseEnv(), RESEND_API_KEY: "re_test_not_a_real_key" });
+const pending = [];
+const ctx = { waitUntil: (p) => pending.push(p), passThroughOnException() {} };
+let ipN = 1;
+async function call(method, p, body, token, opts = {}) {
+  const headers = { "CF-Connecting-IP": opts.ip || `10.2.${Math.floor(ipN / 250)}.${(ipN++ % 250) + 1}`, "User-Agent": "auth-v3-test" };
+  let reqBody;
+  if (body instanceof FormData) reqBody = body;
+  else if (body !== undefined) { headers["Content-Type"] = "application/json"; reqBody = JSON.stringify(body); }
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await app.fetch(new Request("http://localhost" + p, { method, headers, body: reqBody }), opts.env || baseEnv(), ctx);
+  await Promise.allSettled(pending.splice(0));
+  const text = await res.text();
+  let json; try { json = JSON.parse(text); } catch { json = undefined; }
+  return { status: res.status, body: json, text, headers: res.headers };
+}
+// Runs fn with the Resend call intercepted; returns the emails "sent".
+async function withMail(fn) {
+  const realFetch = globalThis.fetch; const sent = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith("https://api.resend.com/")) {
+      sent.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ id: "email_test" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return realFetch(url, init);
+  };
+  try { await fn(); } finally { globalThis.fetch = realFetch; }
+  return sent;
+}
+const tokenFrom = (mail) => mail.text.match(/token=([0-9a-f]+)/)[1];
+const payloadOf = (jwt) => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString("utf8"));
+const one = (sql, ...b) => DB.prepare(sql).bind(...b).first();
+const exec = (sql, ...b) => DB.prepare(sql).bind(...b).run();
+async function resetDb() {
+  for (const t of ["message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "admin_auth_log", "users"]) await exec(`DELETE FROM ${t}`);
+}
+async function newUser(f) {
+  const cols = Object.keys(f); const vals = Object.values(f);
+  return one(`INSERT INTO users (${cols.join(",")}) VALUES (${cols.map((_, i) => "?" + (i + 1)).join(",")}) RETURNING *`, ...vals);
+}
+const byId = (id) => one("SELECT * FROM users WHERE id = ?1", id);
+const ADMIN_EMAIL = "admin@example.com";
+const STRONG = "admin-strong-pw-42"; // 18 chars, test value
+const GENERIC = { error: "Invalid email or password" };
+async function makeAdmin(fields = {}) {
+  return newUser({ username: "boss", email: ADMIN_EMAIL, password_hash: await hashPassword(STRONG), email_verified: 1, is_admin: 1, access_status: "ADMIN", ...fields });
+}
+const gate = (email, password, opts) => call("POST", "/api/auth/admin/login", { email, password }, undefined, opts);
+const stats = (token) => call("GET", "/api/admin/stats", undefined, token);
+const lastAudit = () => one("SELECT * FROM admin_auth_log ORDER BY id DESC LIMIT 1");
+
+const results = [];
+async function test(id, name, fn) {
+  try { await fn(); results.push(true); console.log(`PASS ${id} ${name}`); }
+  catch (e) { results.push(false); console.log(`FAIL ${id} ${name}\n     ${String(e.message || e).split("\n").slice(0, 6).join("\n     ")}`); }
+}
+
+// ═══ Admin gate ═════════════════════════════════════════════════════════════
+await test("A1", "full admin signs in at the gate → 8-hour ADMIN-scoped token; /api/admin/stats works and counts correctly; audit row", async () => {
+  await resetDb();
+  const a = await makeAdmin();
+  const r = await gate("ADMIN@Example.com", STRONG);
+  assert.equal(r.status, 200, r.text); assert.equal(r.body.user.id, a.id); assert.equal(r.body.user.is_admin, true);
+  for (const k of ["password_hash", "session_version", "google_id"]) assert.equal(r.body.user[k], undefined, k + " not exposed");
+  const p = payloadOf(r.body.token);
+  assert.equal(p.scope, "admin"); assert.equal(p.userId, a.id); assert.equal(p.sv, 0);
+  assert.ok(p.exp - p.iat === 8 * 3600, "admin session lasts exactly 8 hours");
+  // data for the counters
+  const u2 = await newUser({ username: "seller", email: "s@example.com" });
+  await newUser({ username: "gone", email: "g@example.com", deleted_at: new Date().toISOString() });
+  await exec("INSERT INTO listings (seller_id, title) VALUES (?1, 'A'), (?1, 'B')", u2.id);
+  await exec("INSERT INTO listings (seller_id, title, status, is_active) VALUES (?1, 'Sold', 'sold', 0), (?1, 'Del', 'deleted', 0)", u2.id);
+  await exec("INSERT INTO reports (reporter_id, reason) VALUES (?1, 'spam'), (?1, 'fake')", u2.id);
+  await exec("INSERT INTO reports (reporter_id, reason, status) VALUES (?1, 'old', 'resolved')", u2.id);
+  await exec("INSERT INTO waitlist (email) VALUES ('w1@example.com'), ('w2@example.com'), ('w3@example.com')");
+  const s = await stats(r.body.token);
+  assert.equal(s.status, 200, s.text);
+  assert.deepEqual(s.body, { totalUsers: 2, totalListings: 3, activeListings: 2, openReports: 2, waitlistCount: 3 });
+  const log = await lastAudit();
+  assert.equal(log.event, "login_success"); assert.equal(log.user_id, a.id); assert.equal(log.email, ADMIN_EMAIL); assert.equal(log.user_agent, "auth-v3-test"); assert.ok(log.ip);
+});
+await test("A2", "ordinary /login with an admin account → USER-scoped 30-day token, which /api/admin refuses (403)", async () => {
+  await resetDb(); await makeAdmin();
+  const r = await call("POST", "/api/auth/login", { email: ADMIN_EMAIL, password: STRONG });
+  assert.equal(r.status, 200); const p = payloadOf(r.body.token);
+  assert.equal(p.scope, "user"); assert.equal(p.exp - p.iat, 30 * 24 * 3600);
+  assert.deepEqual((await stats(r.body.token)).body, { error: "Forbidden" });
+  assert.equal((await stats(r.body.token)).status, 403);
+});
+await test("A3", "EVERY gate refusal is the same 401 with no token; the real reason goes only to admin_auth_log", async () => {
+  const cases = [
+    ["unknown account", async () => {}, "nobody@example.com", STRONG, "no_account"],
+    ["wrong password", () => makeAdmin(), ADMIN_EMAIL, "wrong-password-xyz", "bad_password"],
+    ["ordinary user, right password", () => newUser({ username: "joe", email: "joe@example.com", password_hash: null }).then(async (u) => exec("UPDATE users SET password_hash = ?2, access_status = 'VIP', email_verified = 1 WHERE id = ?1", u.id, await hashPassword(STRONG))), "joe@example.com", STRONG, "not_admin"],
+    ["is_admin=1 but access_status VIP", () => makeAdmin({ access_status: "VIP" }), ADMIN_EMAIL, STRONG, "not_admin"],
+    ["access_status ADMIN but is_admin=0", () => makeAdmin({ is_admin: 0 }), ADMIN_EMAIL, STRONG, "not_admin"],
+    ["unverified admin", () => makeAdmin({ email_verified: 0 }), ADMIN_EMAIL, STRONG, "unverified"],
+    ["banned admin", () => makeAdmin({ is_banned: 1 }), ADMIN_EMAIL, STRONG, "banned"],
+    ["deleted admin", () => makeAdmin({ deleted_at: new Date().toISOString() }), ADMIN_EMAIL, STRONG, "deleted"],
+    ["admin without a password", () => makeAdmin({ password_hash: null }), ADMIN_EMAIL, STRONG, "no_password"],
+    ["admin with a short (<12) password", async () => makeAdmin({ password_hash: await hashPassword("short-pw11") }), ADMIN_EMAIL, "short-pw11", "short_password"],
+  ];
+  for (const [label, setup, email, pw, reason] of cases) {
+    await resetDb(); await setup();
+    const r = await gate(email, pw);
+    assert.equal(r.status, 401, label); assert.deepEqual(r.body, GENERIC, label);
+    assert.equal((await lastAudit())?.reason, reason, label + " → audit reason");
+    assert.equal((await lastAudit()).event, "login_failure", label);
+  }
+});
+await test("A4", "gate limits: 5 per ACCOUNT per 15 min (even from new IPs, even with the right password) and 10 per IP; refusals audited as rate_limited", async () => {
+  await resetDb(); await makeAdmin();
+  for (let i = 0; i < 5; i++) assert.equal((await gate(ADMIN_EMAIL, "guess-" + i + "-xxxxxx", { ip: `192.0.2.${i + 1}` })).status, 401);
+  const locked = await gate(ADMIN_EMAIL, STRONG, { ip: "192.0.2.99" });
+  assert.equal(locked.status, 429); assert.equal(locked.body.token, undefined); assert.ok(Number(locked.headers.get("Retry-After")) > 0);
+  assert.equal((await lastAudit()).reason, "rate_limited");
+  await exec("UPDATE rate_limits SET window_start = window_start - ?1", 16 * 60 * 1000);
+  assert.equal((await gate(ADMIN_EMAIL, STRONG, { ip: "192.0.2.100" })).status, 200, "works again after the window");
+  await resetDb(); await makeAdmin();
+  for (let i = 0; i < 10; i++) await gate(`probe${i}@example.com`, "whatever-123456", { ip: "198.51.100.50" });
+  assert.equal((await gate(ADMIN_EMAIL, STRONG, { ip: "198.51.100.50" })).status, 429, "11th request from one IP refused");
+  assert.equal((await gate(ADMIN_EMAIL, STRONG, { ip: "198.51.100.51" })).status, 200, "other IP unaffected");
+});
+await test("A5", "admin logout revokes the admin token AND the account's other sessions; user-scoped token cannot call it", async () => {
+  await resetDb(); const a = await makeAdmin();
+  const adminTok = (await gate(ADMIN_EMAIL, STRONG)).body.token;
+  const userTok = (await call("POST", "/api/auth/login", { email: ADMIN_EMAIL, password: STRONG })).body.token;
+  assert.equal((await call("POST", "/api/auth/admin/logout", undefined, userTok)).status, 403, "user scope may not use admin logout");
+  const out = await call("POST", "/api/auth/admin/logout", undefined, adminTok);
+  assert.equal(out.status, 200); assert.deepEqual(out.body, { success: true });
+  assert.equal((await byId(a.id)).session_version, 1);
+  assert.equal((await stats(adminTok)).status, 401); assert.equal((await call("GET", "/api/auth/me", undefined, userTok)).status, 401);
+  assert.equal((await lastAudit()).event, "logout");
+  const again = await gate(ADMIN_EMAIL, STRONG); assert.equal(payloadOf(again.body.token).sv, 1);
+  assert.equal((await stats(again.body.token)).status, 200, "a fresh admin login works");
+});
+await test("A6", "DB trigger: ban / demotion (is_admin or access_status) / un-verify / delete / password change each revoke admin tokens; reversing does NOT revive them", async () => {
+  const changes = [
+    ["ban", "UPDATE users SET is_banned = 1 WHERE id = ?1", "UPDATE users SET is_banned = 0 WHERE id = ?1"],
+    ["is_admin → 0", "UPDATE users SET is_admin = 0 WHERE id = ?1", "UPDATE users SET is_admin = 1 WHERE id = ?1"],
+    ["access_status → VIP", "UPDATE users SET access_status = 'VIP' WHERE id = ?1", "UPDATE users SET access_status = 'ADMIN' WHERE id = ?1"],
+    ["un-verify email", "UPDATE users SET email_verified = 0 WHERE id = ?1", "UPDATE users SET email_verified = 1 WHERE id = ?1"],
+    ["delete", "UPDATE users SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE id = ?1", "UPDATE users SET deleted_at = NULL WHERE id = ?1"],
+    ["password change", "UPDATE users SET password_hash = password_hash || '' WHERE id = ?1 AND 0", null],
+  ];
+  for (const [label, doIt, undo] of changes) {
+    await resetDb(); const a = await makeAdmin();
+    const tok = (await gate(ADMIN_EMAIL, STRONG)).body.token;
+    assert.equal((await stats(tok)).status, 200, label + ": before");
+    if (label === "password change") await exec("UPDATE users SET password_hash = ?2 WHERE id = ?1", a.id, await hashPassword("another-strong-pw-1"));
+    else await exec(doIt, a.id);
+    assert.equal((await stats(tok)).status, 401, label + ": revoked");
+    if (undo) { await exec(undo, a.id); assert.equal((await stats(tok)).status, 401, label + ": still revoked after reversing"); }
+  }
+  // unrelated updates do NOT revoke
+  await resetDb(); const b = await makeAdmin();
+  const tok = (await gate(ADMIN_EMAIL, STRONG)).body.token;
+  await exec("UPDATE users SET bio = 'hello', location = 'Tbilisi', avatar_url = '/api/media/x.png' WHERE id = ?1", b.id);
+  assert.equal((await stats(tok)).status, 200, "profile edits keep the session");
+});
+await test("A7", "/api/admin access matrix: no token 401; bad token 401; user token 403 (also on unknown paths — no route map leak); admin token → unknown path JSON 404", async () => {
+  await resetDb(); await makeAdmin();
+  await call("POST", "/api/auth/register", { username: "plainvip", email: "vip@example.com", password: "pw123456" });
+  await exec("UPDATE users SET access_status = 'VIP' WHERE email = 'vip@example.com'");
+  const vipTok = (await call("POST", "/api/auth/login", { email: "vip@example.com", password: "pw123456" })).body.token;
+  const adminTok = (await gate(ADMIN_EMAIL, STRONG)).body.token;
+  assert.equal((await stats()).status, 401);
+  assert.equal((await stats("not.a.token")).status, 401);
+  assert.equal((await stats(vipTok)).status, 403);
+  assert.equal((await call("GET", "/api/admin/users", undefined, vipTok)).status, 403);
+  assert.equal((await call("DELETE", "/api/admin/listings/1", undefined, vipTok)).status, 403);
+  const nf = await call("GET", "/api/admin/no-such-route", undefined, adminTok);
+  assert.equal(nf.status, 404); assert.deepEqual(nf.body, { error: "Not found" });
+});
+await test("A8", "forged admin claims: right secret but non-admin user → 403; wrong sv / missing sv / missing exp / bad scope → 401", async () => {
+  await resetDb(); await makeAdmin();
+  const u = await newUser({ username: "joe", email: "joe@example.com", access_status: "VIP", email_verified: 1 });
+  const now = Math.floor(Date.now() / 1000);
+  const forged = await sign({ userId: u.id, sv: 0, scope: "admin", iat: now, exp: now + 3600 }, SECRET, "HS256");
+  assert.equal((await stats(forged)).status, 403, "admin scope alone is not enough");
+  const admin = await one("SELECT id FROM users WHERE email = ?1", ADMIN_EMAIL);
+  for (const [label, claims] of [
+    ["wrong sv", { userId: admin.id, sv: 5, scope: "admin", iat: now, exp: now + 3600 }],
+    ["missing sv", { userId: admin.id, scope: "admin", iat: now, exp: now + 3600 }],
+    ["missing exp", { userId: admin.id, sv: 0, scope: "admin", iat: now }],
+    ["scope superadmin", { userId: admin.id, sv: 0, scope: "superadmin", iat: now, exp: now + 3600 }],
+    ["no scope", { userId: admin.id, sv: 0, iat: now, exp: now + 3600 }],
+  ]) assert.equal((await stats(await sign(claims, SECRET, "HS256"))).status, 401, label);
+});
+await test("A9", "Google is gone: /api/auth/google and /api/auth/admin-google → 404 JSON; /api/config has no googleClientId", async () => {
+  await resetDb();
+  for (const p of ["/api/auth/google", "/api/auth/admin-google"]) {
+    const r = await call("POST", p, { credential: "x" }); assert.equal(r.status, 404, p); assert.deepEqual(r.body, { error: "Not found" });
+  }
+  const cfg = await call("GET", "/api/config");
+  assert.deepEqual(cfg.body, { waitlistEnabled: true });
+});
+await test("A10", "ATTACK: registering the admin's email gives nothing — WAITLIST, user scope, gate refuses (not_admin), nothing promoted", async () => {
+  await resetDb();
+  const reg = await call("POST", "/api/auth/register", { username: "attacker", email: ADMIN_EMAIL, password: "attacker-long-pw-1" });
+  assert.equal(reg.status, 201); assert.equal(reg.body.user.access_status, "WAITLIST"); assert.notEqual(reg.body.user.is_admin, true);
+  const g = await gate(ADMIN_EMAIL, "attacker-long-pw-1");
+  assert.equal(g.status, 401); assert.equal((await lastAudit()).reason, "not_admin");
+  assert.equal((await one("SELECT count(*) AS n FROM users WHERE is_admin = 1 OR access_status = 'ADMIN'")).n, 0);
+  assert.equal((await call("PATCH", "/api/auth/me", { is_admin: true, access_status: "ADMIN" }, reg.body.token)).status, 400, "no self-promotion via profile update");
+  assert.equal((await byId(reg.body.user.id)).is_admin, 0);
+});
+await test("A11", "audit log and console never contain the password; console never contains the IP", async () => {
+  await resetDb(); await makeAdmin();
+  const logs = []; const orig = { log: console.log, warn: console.warn, error: console.error };
+  for (const k of ["log", "warn", "error"]) console[k] = (...a) => logs.push(a.join(" "));
+  try {
+    await gate(ADMIN_EMAIL, "secret-guess-123456", { ip: "203.0.113.77" });
+    await gate(ADMIN_EMAIL, STRONG, { ip: "203.0.113.77" });
+  } finally { Object.assign(console, orig); }
+  const rows = JSON.stringify((await DB.prepare("SELECT * FROM admin_auth_log").all()).results);
+  for (const s of ["secret-guess-123456", STRONG]) { assert.ok(!rows.includes(s), "password in audit log"); assert.ok(!logs.join("|").includes(s), "password in console"); }
+  assert.ok(!logs.join("|").includes("203.0.113.77"), "IP in console: " + logs.join(" | "));
+  assert.ok(rows.includes("203.0.113.77"), "IP is kept in the audit table");
+});
+await test("A12", "admin password reset by email: new password <12 → 400; ≥12 → works at the gate; old sessions revoked", async () => {
+  await resetDb(); await makeAdmin();
+  const oldTok = (await gate(ADMIN_EMAIL, STRONG)).body.token;
+  const mail = await withMail(() => call("POST", "/api/auth/forgot-password", { email: ADMIN_EMAIL }, undefined, { env: mailEnv() }));
+  assert.equal(mail.length, 1); const t = tokenFrom(mail[0]);
+  const weak = await call("POST", "/api/auth/reset-password", { token: t, password: "eleven-char" });
+  assert.equal(weak.status, 400); assert.match(weak.body.error, /at least 12 characters/);
+  const ok = await call("POST", "/api/auth/reset-password", { token: t, password: "brand-new-admin-pw" });
+  assert.equal(ok.status, 200); assert.equal(payloadOf(ok.body.token).scope, "user", "reset never hands out an admin session");
+  assert.equal((await call("GET", "/api/auth/me", undefined, ok.body.token)).status, 200, "the token returned by reset is current");
+  assert.equal((await stats(oldTok)).status, 401, "old admin session revoked");
+  assert.equal((await gate(ADMIN_EMAIL, "brand-new-admin-pw")).status, 200);
+  assert.equal((await gate(ADMIN_EMAIL, STRONG)).status, 401);
+});
+
+// ═══ One-time tokens are stored hashed ═══════════════════════════════════════
+await test("H1", "verification + reset tokens: DB holds only a SHA-256 hash; the emailed token works once; the stored hash itself is useless", async () => {
+  await resetDb();
+  const mails = await withMail(() => call("POST", "/api/auth/register", { username: "hashy", email: "hashy@example.com", password: "pw123456" }, undefined, { env: mailEnv() }));
+  const vt = tokenFrom(mails[0]);
+  const row = await one("SELECT * FROM auth_tokens WHERE type = 'email_verification'");
+  assert.equal(row.token, undefined, "no plaintext column"); assert.match(row.token_hash, /^[0-9a-f]{64}$/); assert.notEqual(row.token_hash, vt);
+  const expected = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(vt))).toString("hex");
+  assert.equal(row.token_hash, expected);
+  assert.equal((await call("POST", "/api/auth/verify-email", { token: row.token_hash })).status, 400, "the hash is not a usable token");
+  const v = await call("POST", "/api/auth/verify-email", { token: vt });
+  assert.equal(v.status, 200); assert.equal(v.body.user.email_verified, true);
+  assert.equal((await call("POST", "/api/auth/verify-email", { token: vt })).status, 400, "single use");
+  const r = await withMail(() => call("POST", "/api/auth/forgot-password", { email: "hashy@example.com" }, undefined, { env: mailEnv() }));
+  const rt = tokenFrom(r[0]);
+  assert.equal((await call("POST", "/api/auth/validate-reset-token", { token: rt })).body.valid, true);
+  assert.equal((await call("POST", "/api/auth/validate-reset-token", { token: (await one("SELECT token_hash FROM auth_tokens WHERE type = 'password_reset'")).token_hash })).body.valid, false);
+  await exec("UPDATE auth_tokens SET expires_at = '2000-01-01T00:00:00.000Z' WHERE type = 'password_reset'");
+  assert.equal((await call("POST", "/api/auth/reset-password", { token: rt, password: "newpass123" })).status, 400, "expired");
+});
+await test("H2", "password reset revokes every older session; a token for a deleted account's reset link is refused", async () => {
+  await resetDb();
+  const reg = await call("POST", "/api/auth/register", { username: "resetter", email: "r@example.com", password: "oldpass1" });
+  const t1 = reg.body.token;
+  const mail = await withMail(() => call("POST", "/api/auth/forgot-password", { email: "r@example.com" }, undefined, { env: mailEnv() }));
+  const ok = await call("POST", "/api/auth/reset-password", { token: tokenFrom(mail[0]), password: "newpass1" });
+  assert.equal(ok.status, 200);
+  assert.equal((await call("GET", "/api/auth/me", undefined, t1)).status, 401, "old session revoked");
+  assert.equal((await call("GET", "/api/auth/me", undefined, ok.body.token)).status, 200);
+  assert.equal((await call("POST", "/api/auth/login", { email: "r@example.com", password: "oldpass1" })).status, 401);
+  const m2 = await withMail(() => call("POST", "/api/auth/forgot-password", { email: "r@example.com" }, undefined, { env: mailEnv() }));
+  await exec("UPDATE users SET deleted_at = '2026-01-01T00:00:00.000Z' WHERE email = 'r@example.com'");
+  assert.equal((await call("POST", "/api/auth/reset-password", { token: tokenFrom(m2[0]), password: "hijack123" })).status, 400);
+});
+
+// ═══ Regressions: register / login / sessions / limits / gate ════════════════
+await test("R1", "register: WAITLIST/unverified, session_version in token; active code → VIP; duplicates → 409; PBKDF2 hash stored", async () => {
+  await resetDb(); await exec("INSERT INTO invite_codes (code) VALUES ('PRIVATE1')");
+  const a = await call("POST", "/api/auth/register", { username: "plain", email: "Plain@Example.com", password: "plainpw1" });
+  assert.equal(a.status, 201); assert.equal(a.body.user.access_status, "WAITLIST"); assert.equal(a.body.user.email_verified, false); assert.equal(a.body.user.email, "plain@example.com");
+  assert.equal(a.body.user.session_version, undefined); assert.deepEqual([payloadOf(a.body.token).sv, payloadOf(a.body.token).scope], [0, "user"]);
+  assert.equal((await call("POST", "/api/auth/register", { username: "invited", email: "invited@example.com", password: "invitedpw1", inviteCode: "PRIVATE1" })).body.user.access_status, "VIP");
+  assert.deepEqual((await call("POST", "/api/auth/register", { username: "plain2", email: "PLAIN@example.com", password: "plainpw1" })).body, { error: "email_taken" });
+  assert.deepEqual((await call("POST", "/api/auth/register", { username: "plain", email: "new@example.com", password: "plainpw1" })).body, { error: "username_taken" });
+  assert.match((await one("SELECT password_hash FROM users WHERE username = 'plain'")).password_hash, /^pbkdf2_sha256\$100000\$/);
+});
+await test("R2", "login: generic 401 for wrong password, unknown, deleted, no-password (old Google) accounts; banned → 403 only after the right password; malformed hash → 401", async () => {
+  await resetDb();
+  await call("POST", "/api/auth/register", { username: "loginuser", email: "login@example.com", password: "loginpw1" });
+  assert.equal((await call("POST", "/api/auth/login", { email: "LOGIN@example.com", password: "loginpw1" })).status, 200);
+  for (const [email, pw] of [["login@example.com", "nope1234"], ["ghost@example.com", "nope1234"]]) assert.deepEqual((await call("POST", "/api/auth/login", { email, password: pw })).body, GENERIC);
+  await newUser({ username: "nopw", email: "nopw@example.com", email_verified: 1 });
+  assert.deepEqual((await call("POST", "/api/auth/login", { email: "nopw@example.com", password: "whatever1" })).body, GENERIC, "no Google hint any more");
+  await newUser({ username: "gone", email: "gone@example.com", password_hash: await hashPassword("gonepw12"), deleted_at: new Date().toISOString() });
+  assert.deepEqual((await call("POST", "/api/auth/login", { email: "gone@example.com", password: "gonepw12" })).body, GENERIC, "deleted not revealed");
+  await newUser({ username: "banned", email: "banned@example.com", password_hash: await hashPassword("bannedpw1"), is_banned: 1 });
+  assert.deepEqual((await call("POST", "/api/auth/login", { email: "banned@example.com", password: "wrongpw1" })).body, GENERIC);
+  assert.equal((await call("POST", "/api/auth/login", { email: "banned@example.com", password: "bannedpw1" })).status, 403);
+  await newUser({ username: "weird", email: "weird@example.com", password_hash: "$2b$10$notpbkdf2" });
+  assert.equal((await call("POST", "/api/auth/login", { email: "weird@example.com", password: "whatever1" })).status, 401);
+});
+await test("R3", "per-ACCOUNT /login limit: 10 tries from 10 IPs, 11th from a new IP → 429", async () => {
+  await resetDb();
+  await call("POST", "/api/auth/register", { username: "target", email: "t@example.com", password: "targetpw1" });
+  for (let i = 0; i < 10; i++) assert.equal((await call("POST", "/api/auth/login", { email: "t@example.com", password: "x" + i + "-guess" }, undefined, { ip: `192.0.2.${i + 1}` })).status, 401);
+  assert.equal((await call("POST", "/api/auth/login", { email: "t@example.com", password: "targetpw1" }, undefined, { ip: "192.0.2.200" })).status, 429);
+});
+await test("S1", "production without JWT_SECRET → 500 before any change; short secret → 500; development without secret works", async () => {
+  await resetDb();
+  const env = { ...baseEnv(), JWT_SECRET: undefined };
+  const r = await call("POST", "/api/auth/register", { username: "nosecret", email: "ns@example.com", password: "pw123456" }, undefined, { env });
+  assert.equal(r.status, 500); assert.deepEqual(r.body, { error: "Server is not configured correctly." });
+  assert.equal((await gate(ADMIN_EMAIL, STRONG, { env })).status, 500);
+  assert.equal((await one("SELECT count(*) AS n FROM users")).n, 0);
+  assert.equal((await call("GET", "/api/health", undefined, undefined, { env })).status, 200);
+  assert.equal((await call("POST", "/api/auth/login", { email: "a@example.com", password: "x123456" }, undefined, { env: { ...baseEnv(), JWT_SECRET: "short" } })).status, 500);
+  const dev = { ...baseEnv(), JWT_SECRET: undefined, APP_ENV: "development" };
+  const d = await call("POST", "/api/auth/register", { username: "devuser", email: "dev@example.com", password: "pw123456" }, undefined, { env: dev });
+  assert.equal(d.status, 201); assert.equal((await call("GET", "/api/auth/me", undefined, d.body.token, { env: dev })).status, 200);
+});
+await test("S2", "tokens: tampered, other secret, expired, alg none, string userId → 401; valid → 200", async () => {
+  await resetDb();
+  const reg = await call("POST", "/api/auth/register", { username: "tok", email: "tok@example.com", password: "pw123456" });
+  const id = reg.body.user.id; const now = Math.floor(Date.now() / 1000);
+  assert.equal((await call("GET", "/api/auth/me", undefined, reg.body.token)).status, 200);
+  const parts = reg.body.token.split("."); const tampered = parts[0] + "." + parts[1].slice(0, -2) + "AA." + parts[2];
+  const base = { userId: id, sv: 0, scope: "user", iat: now, exp: now + 3600 };
+  const toks = [
+    ["tampered", tampered],
+    ["other secret", await sign(base, "a-completely-different-secret-1234567890", "HS256")],
+    ["expired", await sign({ ...base, iat: now - 7200, exp: now - 3600 }, SECRET, "HS256")],
+    ["alg none", Buffer.from('{"alg":"none","typ":"JWT"}').toString("base64url") + "." + Buffer.from(JSON.stringify(base)).toString("base64url") + "."],
+    ["string userId", await sign({ ...base, userId: String(id) }, SECRET, "HS256")],
+  ];
+  for (const [label, t] of toks) assert.equal((await call("GET", "/api/auth/me", undefined, t)).status, 401, label);
+  assert.equal((await call("GET", "/api/auth/me", undefined, await sign(base, SECRET, "HS256"))).status, 200, "valid control");
+});
+await test("L1", "login IP limiter 10/15 min; register IP limiter 5/hour", async () => {
+  await resetDb();
+  for (let i = 0; i < 10; i++) await call("POST", "/api/auth/login", { email: `u${i}@example.com`, password: "nope1234" }, undefined, { ip: "203.0.113.9" });
+  const blocked = await call("POST", "/api/auth/login", { email: "z@example.com", password: "nope1234" }, undefined, { ip: "203.0.113.9" });
+  assert.equal(blocked.status, 429); assert.ok(Number(blocked.headers.get("Retry-After")) > 0);
+  for (let i = 0; i < 5; i++) assert.equal((await call("POST", "/api/auth/register", { username: "r" + i, email: `r${i}@example.com`, password: "pw123456" }, undefined, { ip: "198.51.100.7" })).status, 201);
+  assert.equal((await call("POST", "/api/auth/register", { username: "r6", email: "r6@example.com", password: "pw123456" }, undefined, { ip: "198.51.100.7" })).status, 429);
+});
+await test("G1", "API gate: no token 401; WAITLIST 403; VIP passes; PUBLIC_LAUNCH lets WAITLIST through; ban/delete revoke the token; a current token of a banned account → account_suspended", async () => {
+  await resetDb(); await exec("INSERT INTO invite_codes (code) VALUES ('PRIVATE1')");
+  const w = await call("POST", "/api/auth/register", { username: "wl", email: "wl@example.com", password: "pw123456" });
+  const v = await call("POST", "/api/auth/register", { username: "vip", email: "vip@example.com", password: "pw123456", inviteCode: "PRIVATE1" });
+  assert.equal((await call("GET", "/api/listings")).status, 401);
+  assert.deepEqual((await call("GET", "/api/listings", undefined, w.body.token)).body, { error: "waitlist_pending" });
+  assert.equal((await call("GET", "/api/listings", undefined, v.body.token)).status, 200);
+  assert.equal((await call("GET", "/api/listings", undefined, w.body.token, { env: { ...baseEnv(), PUBLIC_LAUNCH: "true" } })).status, 200);
+  await exec("UPDATE users SET is_banned = 1 WHERE id = ?1", v.body.user.id);
+  assert.equal((await call("GET", "/api/listings", undefined, v.body.token)).status, 401, "ban revoked the session");
+  const sv = (await byId(v.body.user.id)).session_version; const now = Math.floor(Date.now() / 1000);
+  const current = await sign({ userId: v.body.user.id, sv, scope: "user", iat: now, exp: now + 600 }, SECRET, "HS256");
+  assert.deepEqual((await call("GET", "/api/listings", undefined, current)).body, { error: "account_suspended" });
+  await exec("UPDATE users SET deleted_at = ?2 WHERE id = ?1", w.body.user.id, new Date().toISOString());
+  assert.equal((await call("GET", "/api/listings", undefined, w.body.token)).status, 401);
+  for (const p of ["/api/auth/invite/NOPE", "/api/health", "/api/config", "/api/media/none.webp"]) assert.notEqual((await call("GET", p)).status, 401, p + " is public");
+});
+await test("P1", "/me shape and PATCH /me validation", async () => {
+  await resetDb();
+  const r = await call("POST", "/api/auth/register", { username: "prof", email: "prof@example.com", password: "pw123456" });
+  const me = await call("GET", "/api/auth/me", undefined, r.body.token);
+  assert.equal(me.status, 200); assert.equal(me.body.password_hash, undefined); assert.equal(me.body.session_version, undefined);
+  for (const k of ["email_verified", "is_admin", "is_verified", "is_banned"]) assert.equal(typeof me.body[k], "boolean", k);
+  for (const [b, msg] of [[{ username: "a" }, /at least 2/], [{ username: "bad name!" }, /letters, numbers/], [{}, /No fields/]]) {
+    const p = await call("PATCH", "/api/auth/me", b, r.body.token); assert.equal(p.status, 400); assert.match(p.body.error, msg);
+  }
+  const ok = await call("PATCH", "/api/auth/me", { username: "new.name", bio: "hi", location: "Tbilisi" }, r.body.token);
+  assert.equal(ok.status, 200); assert.equal(ok.body.username, "new.name");
+});
+await test("P2", "avatar upload to R2 and media serving", async () => {
+  await resetDb();
+  const r = await call("POST", "/api/auth/register", { username: "ava", email: "ava@example.com", password: "pw123456" });
+  const f = new FormData(); f.append("avatar", new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2])], { type: "image/png" }), "me.png");
+  const up = await call("POST", "/api/auth/avatar", f, r.body.token);
+  assert.equal(up.status, 200, up.text);
+  const got = await call("GET", up.body.avatar_url);
+  assert.equal(got.status, 200); assert.equal(got.headers.get("X-Content-Type-Options"), "nosniff");
+  await MEDIA.delete(up.body.avatar_url.replace("/api/media/", ""));
+});
+await test("D1", "delete-account: scrubbed, audit row, sessions revoked, email free again", async () => {
+  await resetDb();
+  const r = await call("POST", "/api/auth/register", { username: "leaver", email: "leaver@example.com", password: "pw123456" });
+  const d = await call("POST", "/api/auth/delete-account", { confirmation: "DELETE" }, r.body.token);
+  assert.equal(d.status, 200, d.text);
+  const u = await byId(r.body.user.id);
+  assert.equal(u.password_hash, null); assert.ok(u.deleted_at); assert.equal(u.session_version, 1);
+  assert.equal((await call("GET", "/api/auth/me", undefined, r.body.token)).status, 401);
+  assert.equal((await one("SELECT count(*) AS n FROM account_deletion_log")).n, 1);
+  const twice = await call("POST", "/api/auth/delete-account", { confirmation: "DELETE" }, r.body.token);
+  assert.equal(twice.status, 401, "revoked token cannot delete again");
+  assert.equal((await one("SELECT count(*) AS n FROM account_deletion_log")).n, 1, "audit row written once");
+  assert.equal((await call("POST", "/api/auth/register", { username: "leaver", email: "leaver@example.com", password: "pw123456" })).status, 201);
+});
+await test("D2", "admin account deletion needs the email typed; afterwards the admin gate refuses", async () => {
+  await resetDb(); await makeAdmin();
+  const a = await gate(ADMIN_EMAIL, STRONG);
+  const r = await call("POST", "/api/auth/delete-account", { confirmation: "DELETE" }, a.body.token);
+  assert.equal(r.status, 400); assert.equal(r.body.error, "admin_confirmation_required");
+  const ok = await call("POST", "/api/auth/delete-account", { confirmation: "DELETE", adminConfirmation: " ADMIN@example.com " }, a.body.token);
+  assert.equal(ok.status, 200); assert.equal((await one("SELECT was_admin FROM account_deletion_log")).was_admin, 1);
+  assert.equal((await stats(a.body.token)).status, 401);
+  assert.equal((await gate(ADMIN_EMAIL, STRONG)).status, 401);
+});
+await test("E1", "email: one Resend call with the link; logs never contain the token or recipient; without a key nothing is sent", async () => {
+  await resetDb();
+  await call("POST", "/api/auth/register", { username: "mailer", email: "mailer@example.com", password: "pw123456" });
+  const logs = []; const orig = { log: console.log, warn: console.warn, error: console.error };
+  for (const k of ["log", "warn", "error"]) console[k] = (...a) => logs.push(a.join(" "));
+  let mails;
+  try { mails = await withMail(() => call("POST", "/api/auth/forgot-password", { email: "mailer@example.com" }, undefined, { env: mailEnv() })); }
+  finally { Object.assign(console, orig); }
+  assert.equal(mails.length, 1); assert.equal(mails[0].to, "mailer@example.com");
+  const tok = tokenFrom(mails[0]);
+  assert.ok(mails[0].text.includes(`https://www.cosmeo.shop/reset-password?token=${tok}`));
+  assert.ok(!logs.some((l) => l.includes(tok) || l.includes("mailer@example.com")));
+  const none = await withMail(() => call("POST", "/api/auth/forgot-password", { email: "mailer@example.com" }));
+  assert.equal(none.length, 0, "no key → nothing sent");
+});
+
+await proxy.dispose();
+const passed = results.filter(Boolean).length;
+console.log(`\nAuth v3 tests: ${passed} passed, ${results.length - passed} failed (of ${results.length})`);
+process.exit(passed === results.length ? 0 : 1);

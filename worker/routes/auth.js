@@ -1,0 +1,460 @@
+// /api/auth — sign-up, sign-in, sessions and account self-service (Hono + D1).
+//
+// Sign-in is EMAIL + PASSWORD ONLY (Google sign-in was removed completely).
+//   - Ordinary login (/login) issues a 30-day "user" session. It never grants
+//     admin powers, even for an admin account.
+//   - The admin gate (/admin/login) issues an 8-hour "admin" session, and ONLY
+//     to an account that meets the full admin definition (lib/adminAuth.js).
+//     Every failure returns the same generic error; the real reason goes to
+//     admin_auth_log.
+//   - No route creates or promotes an admin. The first admin is created by the
+//     owner with scripts/bootstrap-admin.mjs.
+//   - Login errors never reveal whether an account exists.
+//   - One-time tokens (email verification, password reset) are stored only as
+//     SHA-256 hashes.
+//   - Sessions are revoked by bumping users.session_version (DB trigger on
+//     password change, ban, demotion, loss of verification, deletion; admin
+//     logout bumps it explicitly).
+// Passwords use PBKDF2 (Web Crypto); rate limits live in D1; multi-step writes
+// use D1 batches (all-or-nothing).
+import { Hono } from "hono";
+import { first, all, run, nowIso, bool, shapeUser, isUniqueError } from "../lib/db.js";
+import { hashPassword, verifyPassword, burnPasswordCheck, MAX_PASSWORD_LENGTH } from "../lib/passwords.js";
+import { generateToken, randomHex, hashToken } from "../lib/tokens.js";
+import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/email.js";
+import { isDisposableEmail, DISPOSABLE_EMAIL_ERROR } from "../lib/disposableEmail.js";
+import { rateLimit, hitLimit, clientIp } from "../lib/rateLimit.js";
+import { deleteMediaUrl, mediaUrlForKey } from "../lib/media.js";
+import { requireAuth } from "../middleware/auth.js";
+import { adminRefusalReason, logAdminAuth } from "../lib/adminAuth.js";
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+
+const loginLimiter = rateLimit({ name: "login", windowMs: 15 * MINUTE, max: 10, message: { error: "Too many login attempts. Please try again in 15 minutes." } });
+const registerLimiter = rateLimit({ name: "register", windowMs: HOUR, max: 5, message: { error: "Too many accounts created from this IP. Please try again later." } });
+// Per-ACCOUNT login limit (in addition to the per-IP one), so one account
+// can't be brute-forced from many IP addresses.
+const ACCOUNT_LOGIN_WINDOW_MS = 15 * MINUTE;
+const ACCOUNT_LOGIN_MAX = 10;
+const forgotPasswordLimiter = rateLimit({ name: "forgot-password", windowMs: HOUR, max: 5, message: { error: "Too many password reset requests. Please try again later." } });
+const deleteAccountLimiter = rateLimit({ name: "delete-account", windowMs: HOUR, max: 5, message: { error: "Too many account deletion attempts. Please try again later." } });
+
+const ADMIN_MIN_PASSWORD_LENGTH = 12;
+// Same message for every login failure (no account enumeration).
+const LOGIN_FAILED = "Invalid email or password";
+// Admin gate limits, counted inside the handler so refusals reach the audit log.
+const ADMIN_LOGIN_WINDOW_MS = 15 * MINUTE;
+const ADMIN_LOGIN_IP_MAX = 10;
+const ADMIN_LOGIN_ACCOUNT_MAX = 5;
+const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status";
+const ALLOWED_AVATAR_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif", "image/avif", "image/bmp"]);
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+async function readJson(c) {
+  try {
+    const body = await c.req.json();
+    return body && typeof body === "object" ? body : {};
+  } catch {
+    return {};
+  }
+}
+
+// BROAD check (either admin marker). Used only to apply STRICTER rules (admin
+// password length on reset, typed confirmation on deletion). Admin ACCESS
+// always uses the full definition in lib/adminAuth.js.
+const isAdminAccount = (user) => Boolean(user && (bool(user.is_admin) || user.access_status === "ADMIN"));
+
+// An active invite code grants VIP; anything else lands on the WAITLIST.
+async function resolveAccessStatus(db, inviteCode) {
+  if (typeof inviteCode !== "string" || !inviteCode.trim()) return "WAITLIST";
+  const row = await first(db, "SELECT id FROM invite_codes WHERE code = ?1 AND is_active = 1", inviteCode.trim().toUpperCase());
+  return row ? "VIP" : "WAITLIST";
+}
+
+// Returns the raw token (for the email link); only its SHA-256 hash is stored.
+async function createAuthToken(db, userId, type, expiresInHours) {
+  const token = randomHex(48);
+  const expiresAt = new Date(Date.now() + expiresInHours * HOUR).toISOString();
+  await run(db, "INSERT INTO auth_tokens (user_id, token_hash, type, expires_at) VALUES (?1, ?2, ?3, ?4)",
+    userId, await hashToken(token), type, expiresAt);
+  return token;
+}
+
+// Finds an unused, unexpired one-time token of `type`, by hash, belonging to
+// an account that is not deleted.
+async function findAuthToken(db, rawToken, type, now) {
+  return first(db,
+    `SELECT t.id, t.user_id FROM auth_tokens t JOIN users u ON u.id = t.user_id
+     WHERE t.token_hash = ?1 AND t.type = ?2 AND t.used_at IS NULL AND t.expires_at > ?3 AND u.deleted_at IS NULL`,
+    await hashToken(rawToken), type, now);
+}
+
+function avatarExtension(filename) {
+  const name = typeof filename === "string" ? filename.toLowerCase() : "";
+  const dot = name.lastIndexOf(".");
+  const ext = dot === -1 ? "" : name.slice(dot);
+  return /^\.[a-z0-9]{1,5}$/.test(ext) ? ext : ".jpg";
+}
+
+// ── routes ───────────────────────────────────────────────────────────────────
+
+export function createAuthRoutes() {
+  const auth = new Hono();
+
+  // POST /api/auth/register — everyone lands on the WAITLIST unless they bring
+  // an active invite code (→ VIP). Invalid/missing codes are not an error.
+  auth.post("/register", registerLimiter, async (c) => {
+    const { username, email, password, bio, inviteCode } = await readJson(c);
+    if (!username || !email || !password || typeof username !== "string" || typeof email !== "string" || typeof password !== "string") {
+      return c.json({ error: "Username, email and password are required" }, 400);
+    }
+    if (password.length < 6) return c.json({ error: "Password must be at least 6 characters" }, 400);
+    if (password.length > MAX_PASSWORD_LENGTH) return c.json({ error: "Password is too long" }, 400);
+    if (username.length > 30) return c.json({ error: "Username must be 30 characters or fewer" }, 400);
+    const normalisedEmail = email.trim().toLowerCase();
+    if (isDisposableEmail(normalisedEmail)) return c.json({ error: DISPOSABLE_EMAIL_ERROR }, 400);
+    const db = c.env.DB;
+    try {
+      if (await first(db, "SELECT id FROM users WHERE email = ?1", normalisedEmail)) return c.json({ error: "email_taken" }, 409);
+      if (await first(db, "SELECT id FROM users WHERE username = ?1", username)) return c.json({ error: "username_taken" }, 409);
+
+      const accessStatus = await resolveAccessStatus(db, inviteCode);
+      const hashedPassword = await hashPassword(password);
+      const user = await first(db,
+        `INSERT INTO users (username, email, password_hash, bio, email_verified, access_status)
+         VALUES (?1, ?2, ?3, ?4, 0, ?5)
+         RETURNING id, username, email, bio, avatar_url, rating, review_count, sales_count, email_verified, access_status, created_at, session_version`,
+        username, normalisedEmail, hashedPassword, typeof bio === "string" ? bio : "", accessStatus);
+
+      // The verification link is delivered by email only — never in the response.
+      try {
+        const token = await createAuthToken(db, user.id, "email_verification", 24);
+        await sendVerificationEmail(c.env, normalisedEmail, token);
+      } catch (emailErr) {
+        console.error("Email send error (non-fatal):", emailErr.message);
+      }
+
+      return c.json({ user: shapeUser(user), token: await generateToken(c.env, user) }, 201);
+    } catch (err) {
+      if (isUniqueError(err, "users.email")) return c.json({ error: "email_taken" }, 409);
+      if (isUniqueError(err, "users.username")) return c.json({ error: "username_taken" }, 409);
+      throw err;
+    }
+  });
+
+  // GET /api/auth/invite/:code — public check used by the /invite/:code page.
+  auth.get("/invite/:code", async (c) => {
+    const code = (c.req.param("code") || "").trim().toUpperCase();
+    if (!code) return c.json({ valid: false });
+    try {
+      const row = await first(c.env.DB, "SELECT id FROM invite_codes WHERE code = ?1 AND is_active = 1", code);
+      return c.json({ valid: Boolean(row) });
+    } catch (err) {
+      console.error("Invite check error:", err.message);
+      return c.json({ valid: false }, 500);
+    }
+  });
+
+  // POST /api/auth/login — ordinary password login (30-day "user" session;
+  // never admin powers). Unknown account, deleted account, account without a
+  // password and wrong password all get the same 401 after the same hashing.
+  auth.post("/login", loginLimiter, async (c) => {
+    const { email, password } = await readJson(c);
+    if (!email || !password || typeof email !== "string" || typeof password !== "string") {
+      return c.json({ error: "Email and password are required" }, 400);
+    }
+    const normalisedEmail = email.trim().toLowerCase();
+    // Per-account limit (on top of the per-IP limiter): one account can't be
+    // brute-forced from many IP addresses. Counted before the password check.
+    const accountLimit = await hitLimit(c, `login-account:${normalisedEmail}`, ACCOUNT_LOGIN_WINDOW_MS, ACCOUNT_LOGIN_MAX);
+    if (accountLimit.limited) {
+      c.header("Retry-After", String(accountLimit.retryAfter));
+      return c.json({ error: "Too many login attempts. Please try again in 15 minutes." }, 429);
+    }
+    if (password.length > MAX_PASSWORD_LENGTH) return c.json({ error: LOGIN_FAILED }, 401);
+    const user = await first(c.env.DB, "SELECT * FROM users WHERE email = ?1", normalisedEmail);
+    if (!user || user.deleted_at || !user.password_hash) {
+      await burnPasswordCheck(password);
+      return c.json({ error: LOGIN_FAILED }, 401);
+    }
+    if (!(await verifyPassword(password, user.password_hash))) return c.json({ error: LOGIN_FAILED }, 401);
+    // Checked only after the password is verified (no probing of suspended accounts).
+    if (bool(user.is_banned)) return c.json({ error: "This account has been suspended." }, 403);
+    return c.json({ user: shapeUser(user), token: await generateToken(c.env, user) });
+  });
+
+  // POST /api/auth/admin/login — the admin gate. Issues an 8-hour "admin"
+  // session ONLY to a full admin. Every refusal: same 401; reason → audit log.
+  auth.post("/admin/login", async (c) => {
+    const { email, password } = await readJson(c);
+    if (!email || !password || typeof email !== "string" || typeof password !== "string") {
+      return c.json({ error: "Email and password are required" }, 400);
+    }
+    const normalisedEmail = email.trim().toLowerCase().slice(0, 255);
+    const ipLimit = await hitLimit(c, `admin-login-ip:${clientIp(c)}`, ADMIN_LOGIN_WINDOW_MS, ADMIN_LOGIN_IP_MAX);
+    const accountLimit = await hitLimit(c, `admin-login-account:${normalisedEmail}`, ADMIN_LOGIN_WINDOW_MS, ADMIN_LOGIN_ACCOUNT_MAX);
+    if (ipLimit.limited || accountLimit.limited) {
+      await logAdminAuth(c, { event: "login_failure", email: normalisedEmail, reason: "rate_limited" });
+      c.header("Retry-After", String(Math.max(ipLimit.retryAfter, accountLimit.retryAfter)));
+      return c.json({ error: "Too many login attempts. Please try again in 15 minutes." }, 429);
+    }
+    const refuse = async (reason, userId = null) => {
+      await logAdminAuth(c, { event: "login_failure", userId, email: normalisedEmail, reason });
+      return c.json({ error: LOGIN_FAILED }, 401);
+    };
+    if (password.length > MAX_PASSWORD_LENGTH) return refuse("password_too_long");
+    const user = await first(c.env.DB, "SELECT * FROM users WHERE email = ?1", normalisedEmail);
+    if (!user || !user.password_hash) {
+      await burnPasswordCheck(password);
+      return refuse(user ? "no_password" : "no_account", user ? user.id : null);
+    }
+    if (!(await verifyPassword(password, user.password_hash))) return refuse("bad_password", user.id);
+    const reason = adminRefusalReason(user);
+    if (reason) return refuse(reason, user.id);
+    if (password.length < ADMIN_MIN_PASSWORD_LENGTH) return refuse("short_password", user.id);
+    await logAdminAuth(c, { event: "login_success", userId: user.id, email: normalisedEmail });
+    return c.json({ user: shapeUser(user), token: await generateToken(c.env, user, "admin") });
+  });
+
+  // POST /api/auth/admin/logout — ends this admin session AND every other
+  // session of the account (bumps session_version).
+  auth.post("/admin/logout", requireAuth, async (c) => {
+    if (c.get("sessionScope") !== "admin") return c.json({ error: "Forbidden" }, 403);
+    const userId = c.get("userId");
+    await run(c.env.DB, "UPDATE users SET session_version = session_version + 1 WHERE id = ?1", userId);
+    await logAdminAuth(c, { event: "logout", userId });
+    return c.json({ success: true });
+  });
+
+  // GET /api/auth/me
+  auth.get("/me", requireAuth, async (c) => {
+    const row = await first(c.env.DB, `SELECT ${ME_COLUMNS}, deleted_at FROM users WHERE id = ?1`, c.get("userId"));
+    if (!row) return c.json({ error: "User not found" }, 404);
+    // A still-valid token for a self-deleted account must not resolve.
+    if (row.deleted_at) return c.json({ error: "account_deleted" }, 401);
+    return c.json(shapeUser(row));
+  });
+
+  // POST /api/auth/avatar — multipart field "avatar", stored in R2.
+  auth.post("/avatar", requireAuth, async (c) => {
+    let file;
+    try {
+      const form = await c.req.formData();
+      file = form.get("avatar");
+    } catch {
+      return c.json({ error: "No file uploaded" }, 400);
+    }
+    if (!file || typeof file === "string") return c.json({ error: "No file uploaded" }, 400);
+    if (file.size > MAX_AVATAR_BYTES) return c.json({ error: "File too large" }, 400);
+    if (!ALLOWED_AVATAR_TYPES.has(file.type)) return c.json({ error: "Unsupported image format. Please upload a JPG, PNG, WEBP, or GIF." }, 400);
+    try {
+      const userId = c.get("userId");
+      const key = `avatars/${userId}-${Date.now()}${avatarExtension(file.name)}`;
+      await c.env.MEDIA.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type } });
+      const url = mediaUrlForKey(key);
+      await run(c.env.DB, "UPDATE users SET avatar_url = ?1 WHERE id = ?2", url, userId);
+      return c.json({ avatar_url: url });
+    } catch (err) {
+      console.error("Avatar upload error:", err.message);
+      return c.json({ error: "Avatar upload failed" }, 500);
+    }
+  });
+
+  // PATCH /api/auth/me — username / bio / location.
+  auth.patch("/me", requireAuth, async (c) => {
+    const { username, bio, location } = await readJson(c);
+    const userId = c.get("userId");
+    const db = c.env.DB;
+    if (username !== undefined) {
+      const trimmed = (typeof username === "string" ? username : "").trim();
+      if (trimmed.length < 2) return c.json({ error: "Username must be at least 2 characters" }, 400);
+      if (trimmed.length > 30) return c.json({ error: "Username must be 30 characters or fewer" }, 400);
+      if (!/^[a-zA-Z0-9_.]+$/.test(trimmed)) return c.json({ error: "Username may only contain letters, numbers, underscores, and dots" }, 400);
+      if (await first(db, "SELECT id FROM users WHERE username = ?1 AND id != ?2", trimmed, userId)) {
+        return c.json({ error: "That username is already taken" }, 409);
+      }
+    }
+    const fields = [];
+    const values = [];
+    if (username !== undefined) { values.push(username.trim()); fields.push(`username = ?${values.length}`); }
+    if (bio !== undefined) { values.push(typeof bio === "string" ? bio : ""); fields.push(`bio = ?${values.length}`); }
+    if (location !== undefined) { values.push(location || null); fields.push(`location = ?${values.length}`); }
+    if (fields.length === 0) return c.json({ error: "No fields to update" }, 400);
+    values.push(userId);
+    try {
+      const row = await first(db, `UPDATE users SET ${fields.join(", ")} WHERE id = ?${values.length} RETURNING ${ME_COLUMNS}`, ...values);
+      return c.json(shapeUser(row));
+    } catch (err) {
+      if (isUniqueError(err, "users.username")) return c.json({ error: "That username is already taken" }, 409);
+      if (/CHECK constraint failed/i.test(err.message)) return c.json({ error: "Invalid profile value" }, 400);
+      throw err;
+    }
+  });
+
+  // POST /api/auth/delete-account — self-service soft delete + anonymisation,
+  // done as ONE all-or-nothing D1 batch. Every statement after the first is
+  // conditioned on this request's deletion marker, so a concurrent second
+  // request cannot run any part of it twice.
+  auth.post("/delete-account", requireAuth, deleteAccountLimiter, async (c) => {
+    const { confirmation, adminConfirmation } = await readJson(c);
+    if (confirmation !== "DELETE") return c.json({ error: "Type DELETE to confirm account deletion." }, 400);
+    const db = c.env.DB;
+    const user = await first(db, "SELECT id, email, username, is_admin, access_status, deleted_at FROM users WHERE id = ?1", c.get("userId"));
+    if (!user) return c.json({ error: "User not found" }, 404);
+    if (user.deleted_at) return c.json({ error: "This account has already been deleted." }, 400);
+
+    const wasAdmin = isAdminAccount(user);
+    if (wasAdmin && String(adminConfirmation || "").trim().toLowerCase() !== String(user.email).toLowerCase()) {
+      return c.json({ error: "admin_confirmation_required", message: "This is an admin account. Type its email address to confirm deletion." }, 400);
+    }
+
+    const imageUrls = (await all(db,
+      `SELECT li.image_url FROM listing_images li JOIN listings l ON l.id = li.listing_id WHERE l.seller_id = ?1`, user.id))
+      .map((r) => r.image_url);
+    const listingsRemoved = (await first(db, "SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND status <> 'deleted'", user.id)).n;
+    const waitlistRemoved = (await first(db, "SELECT count(*) AS n FROM waitlist WHERE email = ?1", String(user.email).toLowerCase())).n;
+
+    const marker = nowIso();
+    const mine = "EXISTS (SELECT 1 FROM users WHERE id = ?1 AND deleted_at = ?2)";
+    const results = await db.batch([
+      db.prepare(
+        `UPDATE users SET username = ?3, email = ?4, password_hash = NULL, google_id = NULL, bio = '',
+                          avatar_url = NULL, location = NULL, is_admin = 0, access_status = 'WAITLIST', deleted_at = ?2
+         WHERE id = ?1 AND deleted_at IS NULL RETURNING id`
+      ).bind(user.id, marker, `deleted_user_${user.id}`, `deleted-${user.id}@removed.invalid`),
+      db.prepare(`UPDATE listings SET is_active = 0, status = 'deleted' WHERE seller_id = ?1 AND status <> 'deleted' AND ${mine}`).bind(user.id, marker),
+      db.prepare(`DELETE FROM listing_images WHERE listing_id IN (SELECT id FROM listings WHERE seller_id = ?1) AND ${mine}`).bind(user.id, marker),
+      db.prepare(`DELETE FROM waitlist WHERE email = ?3 AND ${mine}`).bind(user.id, marker, String(user.email).toLowerCase()),
+      db.prepare(
+        `INSERT INTO account_deletion_log (user_id, email, username, was_admin, listings_removed, images_removed, waitlist_removed)
+         SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8 WHERE ${mine}`
+      ).bind(user.id, marker, user.email, user.username, wasAdmin ? 1 : 0, listingsRemoved, imageUrls.length, waitlistRemoved),
+    ]);
+    // Counted via RETURNING, not meta.changes: the users_revoke_sessions
+    // trigger's own UPDATE is included in D1's change count.
+    if ((results[0].results?.length ?? 0) !== 1) return c.json({ error: "This account has already been deleted." }, 400);
+
+    console.log(`[account-deletion] user_id=${user.id} was_admin=${wasAdmin} listings_removed=${listingsRemoved} images_removed=${imageUrls.length} waitlist_removed=${waitlistRemoved} ip=${clientIp(c)}`);
+
+    // Best-effort R2 cleanup after the deletion is durable; never blocks it.
+    const cleanup = Promise.allSettled(imageUrls.map((url) => deleteMediaUrl(c.env, url)));
+    try { c.executionCtx.waitUntil(cleanup); } catch { await cleanup; }
+    return c.json({ success: true });
+  });
+
+  // POST /api/auth/resend-verification
+  auth.post("/resend-verification", requireAuth, async (c) => {
+    const db = c.env.DB;
+    const userId = c.get("userId");
+    const user = await first(db, "SELECT email, email_verified FROM users WHERE id = ?1", userId);
+    if (!user) return c.json({ error: "User not found" }, 404);
+    if (bool(user.email_verified)) return c.json({ error: "Email already verified" }, 400);
+    await run(db, "UPDATE auth_tokens SET used_at = ?2 WHERE user_id = ?1 AND type = 'email_verification' AND used_at IS NULL", userId, nowIso());
+    const token = await createAuthToken(db, userId, "email_verification", 24);
+    try {
+      await sendVerificationEmail(c.env, user.email, token);
+    } catch (emailErr) {
+      console.error("Email send error:", emailErr.message);
+    }
+    return c.json({ success: true });
+  });
+
+  // POST /api/auth/verify-email — single-use token, claimed atomically.
+  auth.post("/verify-email", async (c) => {
+    const { token } = await readJson(c);
+    if (!token || typeof token !== "string") return c.json({ error: "Token required" }, 400);
+    const db = c.env.DB;
+    const now = nowIso();
+    const row = await findAuthToken(db, token, "email_verification", now);
+    if (!row) return c.json({ error: "Invalid or expired verification link" }, 400);
+    const results = await db.batch([
+      db.prepare("UPDATE auth_tokens SET used_at = ?2 WHERE id = ?1 AND used_at IS NULL").bind(row.id, now),
+      db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?1 AND EXISTS (SELECT 1 FROM auth_tokens WHERE id = ?2 AND used_at = ?3)").bind(row.user_id, row.id, now),
+    ]);
+    if (results[0].meta.changes !== 1) return c.json({ error: "Invalid or expired verification link" }, 400);
+    const user = await first(db,
+      "SELECT id, username, email, bio, avatar_url, email_verified, rating, review_count, sales_count, is_admin, is_verified, is_banned, warning_count, access_status, session_version FROM users WHERE id = ?1",
+      row.user_id);
+    return c.json({ success: true, user: shapeUser(user), token: await generateToken(c.env, user) });
+  });
+
+  // POST /api/auth/forgot-password — same response whether or not the account
+  // exists. Works for admin accounts too (their new password must be ≥ 12).
+  auth.post("/forgot-password", forgotPasswordLimiter, async (c) => {
+    const { email } = await readJson(c);
+    if (!email || typeof email !== "string") return c.json({ error: "Email required" }, 400);
+    const db = c.env.DB;
+    const normalised = email.trim().toLowerCase();
+    const user = await first(db, "SELECT id FROM users WHERE email = ?1 AND deleted_at IS NULL", normalised);
+    if (user) {
+      await run(db, "UPDATE auth_tokens SET used_at = ?2 WHERE user_id = ?1 AND type = 'password_reset' AND used_at IS NULL", user.id, nowIso());
+      const token = await createAuthToken(db, user.id, "password_reset", 1);
+      try {
+        // The reset link is ONLY ever delivered by email.
+        await sendPasswordResetEmail(c.env, normalised, token);
+      } catch (emailErr) {
+        console.error("Email send error:", emailErr.message);
+      }
+    }
+    return c.json({ success: true });
+  });
+
+  // POST /api/auth/reset-password — the token is claimed atomically before the
+  // password changes. Admin accounts need a new password of ≥ 12 characters.
+  // The password change bumps session_version (DB trigger), so every older
+  // session ends; the user row is read AFTER the change for the new token.
+  auth.post("/reset-password", async (c) => {
+    const { token, password } = await readJson(c);
+    if (!token || !password || typeof token !== "string" || typeof password !== "string") {
+      return c.json({ error: "Token and password required" }, 400);
+    }
+    if (password.length < 6) return c.json({ error: "Password must be at least 6 characters" }, 400);
+    if (password.length > MAX_PASSWORD_LENGTH) return c.json({ error: "Password is too long" }, 400);
+    const db = c.env.DB;
+    const now = nowIso();
+    const row = await findAuthToken(db, token, "password_reset", now);
+    if (!row) return c.json({ error: "Invalid or expired reset link" }, 400);
+    const target = await first(db, "SELECT is_admin, access_status FROM users WHERE id = ?1", row.user_id);
+    if (isAdminAccount(target) && password.length < ADMIN_MIN_PASSWORD_LENGTH) {
+      return c.json({ error: `Admin passwords must be at least ${ADMIN_MIN_PASSWORD_LENGTH} characters.` }, 400);
+    }
+    const hashedPassword = await hashPassword(password);
+    const results = await db.batch([
+      db.prepare("UPDATE auth_tokens SET used_at = ?2 WHERE id = ?1 AND used_at IS NULL").bind(row.id, now),
+      db.prepare("UPDATE users SET password_hash = ?2 WHERE id = ?1 AND EXISTS (SELECT 1 FROM auth_tokens WHERE id = ?3 AND used_at = ?4)").bind(row.user_id, hashedPassword, row.id, now),
+    ]);
+    if (results[0].meta.changes !== 1) return c.json({ error: "Invalid or expired reset link" }, 400);
+    const user = await first(db,
+      "SELECT id, username, email, bio, avatar_url, email_verified, rating, review_count, sales_count, is_admin, is_verified, is_banned, warning_count, access_status, session_version FROM users WHERE id = ?1",
+      row.user_id);
+    return c.json({ success: true, user: shapeUser(user), token: await generateToken(c.env, user) });
+  });
+
+  // POST /api/auth/validate-reset-token
+  auth.post("/validate-reset-token", async (c) => {
+    const { token } = await readJson(c);
+    if (!token || typeof token !== "string") return c.json({ valid: false }, 400);
+    try {
+      const row = await findAuthToken(c.env.DB, token, "password_reset", nowIso());
+      return c.json({ valid: Boolean(row) });
+    } catch {
+      return c.json({ valid: false });
+    }
+  });
+
+  // GET /api/auth/search-user?q= — username prefix search (wildcards escaped).
+  auth.get("/search-user", requireAuth, async (c) => {
+    const q = (c.req.query("q") || "").trim();
+    if (q.length < 2) return c.json([]);
+    const pattern = q.replace(/[\\%_]/g, (ch) => "\\" + ch) + "%";
+    const rows = await all(c.env.DB,
+      "SELECT id, username, avatar_url FROM users WHERE username LIKE ?1 ESCAPE '\\' AND id != ?2 AND deleted_at IS NULL LIMIT 5",
+      pattern, c.get("userId"));
+    return c.json(rows);
+  });
+
+  return auth;
+}

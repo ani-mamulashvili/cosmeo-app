@@ -1,0 +1,66 @@
+// Builds the Cosmeo Worker app (Hono). The production entry point is index.js.
+import { Hono } from "hono";
+import { ConfigError } from "./lib/env.js";
+import { getJwtSecret } from "./lib/tokens.js";
+import { apiGate } from "./middleware/auth.js";
+import { createAuthRoutes } from "./routes/auth.js";
+import mediaRoutes from "./routes/media.js";
+import adminRoutes from "./routes/admin.js";
+import waitlistRoutes from "./routes/waitlist.js";
+import listingsRoutes from "./routes/listings.js";
+import favoritesRoutes from "./routes/favorites.js";
+import uploadRoutes from "./routes/upload.js";
+
+export function createApp() {
+  const app = new Hono();
+
+  // Public, no database.
+  app.get("/api/health", (c) => c.json({ ok: true, ts: new Date().toISOString() }));
+  app.get("/api/config", (c) =>
+    c.json({
+      waitlistEnabled: c.env?.PUBLIC_LAUNCH !== "true",
+    })
+  );
+
+  // Fail closed BEFORE any route runs: in production a missing or too-short
+  // JWT_SECRET stops every API request here (500), so nothing is half-done
+  // (e.g. an account created and then no session issued).
+  app.use("/api/*", async (c, next) => {
+    getJwtSecret(c.env);
+    await next();
+  });
+
+  // Invite-only beta gate: every /api route except auth, waitlist, health,
+  // config and media needs a valid login AND VIP/ADMIN access.
+  app.use("/api/*", apiGate);
+
+  app.route("/api/media", mediaRoutes);
+  app.route("/api/auth", createAuthRoutes());
+  app.route("/api/waitlist", waitlistRoutes);
+  // Marketplace (behind apiGate: logged-in VIP/ADMIN, or all once PUBLIC_LAUNCH).
+  app.route("/api/listings", listingsRoutes);
+  app.route("/api/favorites", favoritesRoutes);
+  app.route("/api/upload", uploadRoutes);
+  // Admin-only API: apiGate (above) checks the session; the router then
+  // requires an admin-scoped token and the full admin definition.
+  app.route("/api/admin", adminRoutes);
+
+  // Unknown /api paths: JSON 404 — never the frontend's index.html.
+  app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
+
+  // Non-API requests normally never reach the Worker (the static-asset layer
+  // answers them first). If one does, hand it to the assets.
+  app.all("*", (c) => (c.env?.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.text("Not found", 404)));
+
+  // Never leak internals in error responses.
+  app.onError((err, c) => {
+    if (err instanceof ConfigError) {
+      console.error("[worker] configuration error:", err.message);
+      return c.json({ error: "Server is not configured correctly." }, 500);
+    }
+    console.error("[worker] unhandled error:", err?.message || String(err));
+    return c.json({ error: "Internal error" }, 500);
+  });
+
+  return app;
+}

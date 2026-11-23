@@ -1,0 +1,441 @@
+// /api/admin — admin-only API (port of server/routes/admin.js).
+//
+// Access: every route needs an ADMIN-SCOPED session (issued only by
+// POST /api/auth/admin/login, valid 8 hours) AND the full admin definition
+// re-checked in D1 on every request (requireAdmin). Requests reach this router
+// only after apiGate has also checked the session.
+//
+// Audit: every change writes one admin_action_log row IN THE SAME D1 BATCH as
+// the change itself (all-or-nothing), so nothing happens without a log entry.
+//
+// Safety rules added in the port:
+//   - Warn / suspend / ban / unban refuse admin accounts (no admin can lock
+//     out another admin, or themselves, from the dashboard).
+//   - Deleted (anonymised) accounts are treated as not found.
+//   - Waitlist emails are only marked as sent when an email was really sent
+//     (in production without RESEND_API_KEY the action is refused instead).
+//   - Ids, paging and filters are validated; LIKE wildcards in searches are
+//     escaped.
+// Responses keep the shapes the dashboard already uses, with D1's 0/1 turned
+// back into true/false.
+// Not ported: POST /storage/cleanup (bulk R2 deletion; not used by the
+// dashboard — to be re-added deliberately later, if needed).
+import { Hono } from "hono";
+import { requireAdmin } from "../middleware/auth.js";
+import { bool, shapeUser } from "../lib/db.js";
+import { isDev } from "../lib/env.js";
+import { deleteMediaUrl } from "../lib/media.js";
+import { shapeListing, likePattern, IMAGES_SQL } from "../lib/listings.js";
+import { sendWaitlistLinkEmail, sendWaitlistVipInvite } from "../lib/email.js";
+
+const admin = new Hono();
+
+// Router-wide: nothing below runs without a valid admin session.
+admin.use("*", requireAdmin);
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+const REPORT_STATUSES = new Set(["open", "reviewed", "resolved", "dismissed", "ignored"]);
+const ADMIN_TARGET_REFUSED = "Admin accounts can't be moderated from the dashboard.";
+
+function parseId(c) {
+  const raw = c.req.param("id");
+  if (!/^\d{1,15}$/.test(raw || "")) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+const invalidId = (c) => c.json({ error: "Invalid id" }, 400);
+
+function paging(c) {
+  const limit = Number.parseInt(c.req.query("limit") ?? "50", 10);
+  const offset = Number.parseInt(c.req.query("offset") ?? "0", 10);
+  return {
+    limit: Number.isFinite(limit) ? Math.min(Math.max(limit, 1), 100) : 50,
+    offset: Number.isFinite(offset) ? Math.min(Math.max(offset, 0), 100000) : 0,
+  };
+}
+
+async function readJson(c) {
+  try {
+    const body = await c.req.json();
+    return body && typeof body === "object" ? body : {};
+  } catch {
+    return {};
+  }
+}
+
+function shapeReport(row) {
+  if (!row) return row;
+  return { ...row, reported_is_banned: row.reported_is_banned == null ? row.reported_is_banned : bool(row.reported_is_banned) };
+}
+
+function shapeWaitlist(row) {
+  if (!row) return row;
+  return { ...row, link_sent: bool(row.link_sent), vip_invited: bool(row.vip_invited) };
+}
+
+// One audit row, as a prepared statement to put in the same batch as the
+// change. `onlyIf` (SQL + params, starting at ?6) makes it conditional.
+// Pattern used below: a D1 batch is ONE transaction, so the guarded log /
+// notification statements go FIRST, followed by the change itself (whose
+// RETURNING row is read from the LAST result). All conditions are evaluated
+// against the same consistent state, so a request that loses a race changes
+// nothing and logs nothing.
+function logStmt(c, { action, targetType, targetId, detail = null, onlyIf = null }) {
+  const sql = `INSERT INTO admin_action_log (admin_id, action, target_type, target_id, detail)
+               SELECT ?1, ?2, ?3, ?4, ?5${onlyIf ? ` WHERE ${onlyIf.sql}` : ""}`;
+  const params = [c.get("userId"), action, targetType, targetId, detail == null ? null : String(detail).slice(0, 500), ...(onlyIf?.params || [])];
+  return c.env.DB.prepare(sql).bind(...params);
+}
+
+// Loads a moderation target; null when missing or deleted.
+const loadUser = (c, id) =>
+  c.env.DB.prepare("SELECT id, username, is_admin, access_status, deleted_at FROM users WHERE id = ?1").bind(id).first()
+    .then((u) => (u && !u.deleted_at ? u : null));
+const isAdminRow = (u) => bool(u.is_admin) || u.access_status === "ADMIN";
+
+// ── stats ────────────────────────────────────────────────────────────────────
+
+// GET /api/admin/stats — dashboard counters in one D1 round trip.
+admin.get("/stats", async (c) => {
+  const db = c.env.DB;
+  const [users, listings, active, reports, waitlist] = await db.batch([
+    db.prepare("SELECT count(*) AS n FROM users WHERE deleted_at IS NULL"),
+    db.prepare("SELECT count(*) AS n FROM listings WHERE status <> 'deleted'"),
+    db.prepare("SELECT count(*) AS n FROM listings WHERE is_active = 1 AND status = 'active'"),
+    db.prepare("SELECT count(*) AS n FROM reports WHERE status = 'open'"),
+    db.prepare("SELECT count(*) AS n FROM waitlist"),
+  ]);
+  const n = (r) => Number(r.results?.[0]?.n ?? 0);
+  return c.json({
+    totalUsers: n(users),
+    totalListings: n(listings),
+    activeListings: n(active),
+    openReports: n(reports),
+    waitlistCount: n(waitlist),
+  });
+});
+
+// ── waitlist ─────────────────────────────────────────────────────────────────
+
+// GET /api/admin/waitlist
+admin.get("/waitlist", async (c) => {
+  const { results } = await c.env.DB.prepare("SELECT * FROM waitlist ORDER BY created_at DESC, id DESC").all();
+  return c.json(results.map(shapeWaitlist));
+});
+
+// Sends one waitlist email, then (only if it really went out) marks the row
+// and logs the action in one batch.
+async function emailWaitlistEntry(c, { send, column, action, detail }) {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const db = c.env.DB;
+  const row = await db.prepare("SELECT * FROM waitlist WHERE id = ?1").bind(id).first();
+  if (!row) return c.json({ error: "Not found" }, 404);
+  let result;
+  try {
+    result = await send(row.email);
+  } catch {
+    return c.json({ error: "The email could not be sent. Nothing was changed." }, 502);
+  }
+  if (result?.devMode && !isDev(c.env)) {
+    return c.json({ error: "Email sending is not configured yet (RESEND_API_KEY). Nothing was sent or changed." }, 503);
+  }
+  const now = new Date().toISOString();
+  const results = await db.batch([
+    logStmt(c, { action, targetType: "waitlist", targetId: id, detail, onlyIf: { sql: "EXISTS (SELECT 1 FROM waitlist WHERE id = ?6)", params: [id] } }),
+    db.prepare(`UPDATE waitlist SET ${column} = 1, ${column}_at = ?2 WHERE id = ?1 RETURNING *`).bind(id, now),
+  ]);
+  const updated = results.at(-1).results[0];
+  if (!updated) return c.json({ error: "Not found" }, 404);
+  return c.json(shapeWaitlist(updated));
+}
+
+// POST /api/admin/waitlist/:id/send-link — "we're live" email.
+admin.post("/waitlist/:id/send-link", (c) =>
+  emailWaitlistEntry(c, {
+    send: (email) => sendWaitlistLinkEmail(c.env, email),
+    column: "link_sent",
+    action: "waitlist_send_link",
+  })
+);
+
+// POST /api/admin/waitlist/:id/send-vip-invite — emails the reusable invite
+// link (/invite/<code>). Body { inviteCode } picks an active code; otherwise
+// the newest active one is used. No hard-coded fallback code exists.
+admin.post("/waitlist/:id/send-vip-invite", async (c) => {
+  if (!parseId(c)) return invalidId(c);
+  const body = await readJson(c);
+  const requested = typeof body.inviteCode === "string" ? body.inviteCode.trim().toUpperCase() : "";
+  const codeRow = requested
+    ? await c.env.DB.prepare("SELECT code FROM invite_codes WHERE code = ?1 AND is_active = 1").bind(requested).first()
+    : await c.env.DB.prepare("SELECT code FROM invite_codes WHERE is_active = 1 ORDER BY created_at DESC, id DESC LIMIT 1").first();
+  if (!codeRow) {
+    return c.json({
+      error: requested
+        ? "That invite code doesn't exist or is inactive."
+        : "No active invite code exists. Create one in invite_codes first.",
+    }, 400);
+  }
+  return emailWaitlistEntry(c, {
+    send: (email) => sendWaitlistVipInvite(c.env, email, codeRow.code),
+    column: "vip_invited",
+    action: "waitlist_send_vip_invite",
+    // The code itself is not logged (it is a credential for VIP sign-up).
+    detail: requested ? "chosen_code" : "newest_active_code",
+  });
+});
+
+// ── listings ─────────────────────────────────────────────────────────────────
+
+// GET /api/admin/listings?filter=all|pending|reported&limit&offset
+// Deleted listings are never shown. ("pending" is kept for the dashboard's
+// filter; D1 has no pending status, so it returns nothing.)
+admin.get("/listings", async (c) => {
+  const filter = c.req.query("filter") || "all";
+  if (!["all", "pending", "reported"].includes(filter)) return c.json({ error: "Invalid filter" }, 400);
+  const { limit, offset } = paging(c);
+  const conditions = ["l.status <> 'deleted'"];
+  if (filter === "pending") conditions.push("l.status = 'pending'");
+  if (filter === "reported") conditions.push("l.is_flagged = 1");
+  const { results } = await c.env.DB.prepare(
+    `SELECT l.*,
+            s.username   AS seller_username,
+            s.avatar_url AS seller_avatar,
+            s.is_banned  AS seller_is_banned,
+            ${IMAGES_SQL}
+     FROM listings l
+     LEFT JOIN users s ON s.id = l.seller_id
+     WHERE ${conditions.join(" AND ")}
+     ORDER BY l.created_at DESC, l.id DESC
+     LIMIT ?1 OFFSET ?2`
+  ).bind(limit, offset).all();
+  return c.json(results.map(shapeListing));
+});
+
+// POST /api/admin/listings/:id/feature — toggles "Featured Spotlight".
+admin.post("/listings/:id/feature", async (c) => {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const db = c.env.DB;
+  const results = await db.batch([
+    logStmt(c, {
+      action: "listing_feature_toggle", targetType: "listing", targetId: id,
+      onlyIf: { sql: "EXISTS (SELECT 1 FROM listings WHERE id = ?6 AND status <> 'deleted')", params: [id] },
+    }),
+    db.prepare("UPDATE listings SET is_featured = 1 - is_featured WHERE id = ?1 AND status <> 'deleted' RETURNING id, title, is_featured").bind(id),
+  ]);
+  const listing = results.at(-1).results[0];
+  if (!listing) return c.json({ error: "Listing not found" }, 404);
+  return c.json({ success: true, listing: shapeListing(listing) });
+});
+
+// POST /api/admin/listings/:id/approve — makes a listing active and clears
+// any flag raised against it.
+admin.post("/listings/:id/approve", async (c) => {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const db = c.env.DB;
+  const results = await db.batch([
+    logStmt(c, {
+      action: "listing_approve", targetType: "listing", targetId: id,
+      onlyIf: { sql: "EXISTS (SELECT 1 FROM listings WHERE id = ?6 AND status <> 'deleted')", params: [id] },
+    }),
+    db.prepare("UPDATE listings SET status = 'active', is_active = 1, is_flagged = 0 WHERE id = ?1 AND status <> 'deleted' RETURNING *").bind(id),
+  ]);
+  const listing = results.at(-1).results[0];
+  if (!listing) return c.json({ error: "Listing not found" }, 404);
+  return c.json({ success: true, listing: shapeListing(listing) });
+});
+
+// DELETE /api/admin/listings/:id — SOFT delete (conversations and their
+// messages are kept). Photos are removed from storage afterwards (best
+// effort) and the seller is notified, in the same batch as the delete.
+admin.delete("/listings/:id", async (c) => {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const db = c.env.DB;
+  const listing = await db.prepare("SELECT id, title, seller_id FROM listings WHERE id = ?1 AND status <> 'deleted'").bind(id).first();
+  if (!listing) return c.json({ error: "Listing not found" }, 404);
+  const imageUrls = (await db.prepare("SELECT image_url FROM listing_images WHERE listing_id = ?1").bind(id).all()).results.map((r) => r.image_url);
+
+  // One transaction: every guarded statement runs only while the listing is
+  // still undeleted, then the delete itself goes last (see logStmt).
+  const live = "EXISTS (SELECT 1 FROM listings WHERE id = ?6 AND status <> 'deleted')";
+  const statements = [
+    logStmt(c, { action: "listing_delete", targetType: "listing", targetId: id, detail: listing.title, onlyIf: { sql: live, params: [id] } }),
+    db.prepare("DELETE FROM listing_images WHERE listing_id = ?1 AND EXISTS (SELECT 1 FROM listings WHERE id = ?1 AND status <> 'deleted')").bind(id),
+  ];
+  if (listing.seller_id) {
+    statements.push(db.prepare(
+      `INSERT INTO notifications (user_id, type, message_en, message_ka)
+       SELECT ?1, 'listing_removed', ?2, ?3
+       WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1 AND deleted_at IS NULL)
+         AND EXISTS (SELECT 1 FROM listings WHERE id = ?4 AND status <> 'deleted')`
+    ).bind(
+      listing.seller_id,
+      `Your listing "${listing.title}" was removed by our moderation team for violating our marketplace guidelines. Reminder: all listing photos must be real photos of the actual item — no stock or stolen images ("Real Photos Only" policy).`,
+      `თქვენი განცხადება "${listing.title}" წაიშალა მოდერაციის მიერ წესების დარღვევის გამო. შეგახსენებთ: ყველა ფოტო უნდა იყოს ნივთის რეალური ფოტო — არ დაუშვებთ საწყობის ან სხვისი ფოტოების გამოყენებას ("მხოლოდ რეალური ფოტოები" წესი).`,
+      id
+    ));
+  }
+  statements.push(db.prepare("UPDATE listings SET status = 'deleted', is_active = 0, is_featured = 0 WHERE id = ?1 AND status <> 'deleted' RETURNING id").bind(id));
+  const results = await db.batch(statements);
+  if ((results.at(-1).results?.length ?? 0) !== 1) return c.json({ error: "Listing not found" }, 404);
+
+  const cleanup = Promise.allSettled(imageUrls.map((u) => deleteMediaUrl(c.env, u)));
+  try { c.executionCtx.waitUntil(cleanup); } catch { await cleanup; }
+  return c.json({ success: true });
+});
+
+// ── users ────────────────────────────────────────────────────────────────────
+
+// GET /api/admin/users?search&limit&offset — deleted accounts are hidden.
+admin.get("/users", async (c) => {
+  const search = (c.req.query("search") || "").trim().slice(0, 100);
+  const { limit, offset } = paging(c);
+  const where = ["u.deleted_at IS NULL"];
+  const params = [];
+  if (search) {
+    params.push(likePattern(search));
+    where.push(`(u.username LIKE ?${params.length} ESCAPE '\\' OR u.email LIKE ?${params.length} ESCAPE '\\')`);
+  }
+  params.push(limit, offset);
+  const { results } = await c.env.DB.prepare(
+    `SELECT u.id, u.username, u.email, u.avatar_url, u.is_admin, u.is_verified, u.is_banned,
+            u.warning_count, u.sales_count, u.rating, u.review_count, u.created_at, u.access_status,
+            (SELECT count(*) FROM listings WHERE seller_id = u.id AND status <> 'deleted') AS listings_count
+     FROM users u
+     WHERE ${where.join(" AND ")}
+     ORDER BY u.created_at DESC, u.id DESC
+     LIMIT ?${params.length - 1} OFFSET ?${params.length}`
+  ).bind(...params).all();
+  return c.json(results.map((r) => shapeUser(r)));
+});
+
+// POST /api/admin/users/:id/verify — toggles the "Verified Creator" badge.
+admin.post("/users/:id/verify", async (c) => {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  if (!(await loadUser(c, id))) return c.json({ error: "User not found" }, 404);
+  const db = c.env.DB;
+  const results = await db.batch([
+    logStmt(c, { action: "user_verify_toggle", targetType: "user", targetId: id, onlyIf: { sql: "EXISTS (SELECT 1 FROM users WHERE id = ?6 AND deleted_at IS NULL)", params: [id] } }),
+    db.prepare("UPDATE users SET is_verified = 1 - is_verified WHERE id = ?1 AND deleted_at IS NULL RETURNING id, username, is_verified").bind(id),
+  ]);
+  const user = results.at(-1).results[0];
+  if (!user) return c.json({ error: "User not found" }, 404);
+  return c.json({ success: true, user: shapeUser(user) });
+});
+
+// Punitive actions: never on admin accounts or deleted accounts. The SQL
+// repeats the guard so a concurrent promotion can't slip through.
+const NOT_ADMIN_SQL = "deleted_at IS NULL AND is_admin = 0 AND access_status <> 'ADMIN'";
+
+async function moderateUser(c, { action, set, notify = null }) {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const target = await loadUser(c, id);
+  if (!target) return c.json({ error: "User not found" }, 404);
+  if (isAdminRow(target)) return c.json({ error: ADMIN_TARGET_REFUSED }, 403);
+  const db = c.env.DB;
+  const statements = [
+    logStmt(c, { action, targetType: "user", targetId: id, onlyIf: { sql: `EXISTS (SELECT 1 FROM users WHERE id = ?6 AND ${NOT_ADMIN_SQL})`, params: [id] } }),
+  ];
+  if (notify) {
+    statements.push(db.prepare(
+      `INSERT INTO notifications (user_id, type, message_en, message_ka)
+       SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1 AND ${NOT_ADMIN_SQL})`
+    ).bind(id, notify.type, notify.en, notify.ka));
+  }
+  statements.push(db.prepare(`UPDATE users SET ${set} WHERE id = ?1 AND ${NOT_ADMIN_SQL} RETURNING id, username, warning_count, is_banned`).bind(id));
+  const results = await db.batch(statements);
+  const user = results.at(-1).results[0];
+  if (!user) return c.json({ error: ADMIN_TARGET_REFUSED }, 403);
+  return c.json({ success: true, user: shapeUser(user) });
+}
+
+// POST /api/admin/users/:id/warn — +1 warning and an in-app notification.
+admin.post("/users/:id/warn", (c) =>
+  moderateUser(c, {
+    action: "user_warn",
+    set: "warning_count = warning_count + 1",
+    notify: {
+      type: "warning",
+      en: "You have received a warning from our moderation team for violating our community marketplace guidelines. Please review our Terms & Safety policy.",
+      ka: "თქვენ მიიღეთ გაფრთხილება მოდერაციისგან საზოგადოების წესების დარღვევის გამო. გთხოვთ გაეცნოთ ჩვენს წესებსა და უსაფრთხოების პოლიტიკას.",
+    },
+  })
+);
+// Suspend and ban both set is_banned (as before; "ban" is permanent by
+// convention). The DB trigger revokes the user's sessions immediately.
+admin.post("/users/:id/suspend", (c) => moderateUser(c, { action: "user_suspend", set: "is_banned = 1" }));
+admin.post("/users/:id/ban", (c) => moderateUser(c, { action: "user_ban", set: "is_banned = 1" }));
+admin.post("/users/:id/unban", (c) => moderateUser(c, { action: "user_unban", set: "is_banned = 0" }));
+
+// ── reports ──────────────────────────────────────────────────────────────────
+
+// GET /api/admin/reports?status&reason&limit&offset
+admin.get("/reports", async (c) => {
+  const status = c.req.query("status") || "";
+  const reason = (c.req.query("reason") || "").slice(0, 100);
+  if (status && !REPORT_STATUSES.has(status)) return c.json({ error: "Invalid status" }, 400);
+  const { limit, offset } = paging(c);
+  const where = [];
+  const params = [];
+  if (status) { params.push(status); where.push(`r.status = ?${params.length}`); }
+  if (reason) { params.push(reason); where.push(`r.reason = ?${params.length}`); }
+  params.push(limit, offset);
+  const { results } = await c.env.DB.prepare(
+    `SELECT r.*,
+            reporter.id            AS reporter_id,
+            reporter.username      AS reporter_username,
+            reporter.avatar_url    AS reporter_avatar,
+            reported.id            AS reported_id,
+            reported.username      AS reported_username,
+            reported.avatar_url    AS reported_avatar,
+            reported.is_banned     AS reported_is_banned,
+            reported.warning_count AS reported_warning_count,
+            reviewer.username      AS reviewed_by_username,
+            l.title                AS listing_title
+     FROM reports r
+     LEFT JOIN users reporter ON reporter.id = r.reporter_id
+     LEFT JOIN users reported ON reported.id = r.reported_user_id
+     LEFT JOIN users reviewer ON reviewer.id = r.reviewed_by
+     LEFT JOIN listings l     ON l.id = r.listing_id
+     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+     ORDER BY r.created_at DESC, r.id DESC
+     LIMIT ?${params.length - 1} OFFSET ?${params.length}`
+  ).bind(...params).all();
+  return c.json(results.map(shapeReport));
+});
+
+// GET /api/admin/reports/reasons — distinct reasons for the filter dropdown.
+admin.get("/reports/reasons", async (c) => {
+  const { results } = await c.env.DB.prepare("SELECT DISTINCT reason FROM reports ORDER BY reason").all();
+  return c.json(results.map((r) => r.reason));
+});
+
+// PATCH /api/admin/reports/:id — body { status: "resolved"|"ignored", resolution_note? }
+admin.patch("/reports/:id", async (c) => {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const { status, resolution_note: note = "" } = await readJson(c);
+  if (status !== "resolved" && status !== "ignored") return c.json({ error: "Status must be resolved or ignored" }, 400);
+  if (typeof note !== "string" || note.length > 1000) return c.json({ error: "Resolution note must be text of at most 1000 characters" }, 400);
+  const db = c.env.DB;
+  const results = await db.batch([
+    logStmt(c, { action: `report_${status}`, targetType: "report", targetId: id, onlyIf: { sql: "EXISTS (SELECT 1 FROM reports WHERE id = ?6)", params: [id] } }),
+    db.prepare("UPDATE reports SET status = ?2, resolution_note = ?3, reviewed_at = ?4, reviewed_by = ?5 WHERE id = ?1 RETURNING *")
+      .bind(id, status, note, new Date().toISOString(), c.get("userId")),
+  ]);
+  const report = results.at(-1).results[0];
+  if (!report) return c.json({ error: "Report not found" }, 404);
+  return c.json(report);
+});
+
+// Anything else under /api/admin: JSON 404, reached only AFTER requireAdmin,
+// so non-admins can't map which admin routes exist.
+admin.all("*", (c) => c.json({ error: "Not found" }, 404));
+
+export default admin;

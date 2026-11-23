@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Production build output
+dist/
+
+# Environment variables: never commit real values. Covers .env, .env.local,
+# .env.production, .env.development.local, etc. Only .env.example (setting
+# names with placeholders, no real values) is tracked.
+.env
+.env.*
+!.env.example
+
+# Cloudflare Workers: local secrets file and wrangler's local state
+# (simulated D1 database, R2 bucket, caches). Never commit either.
+.dev.vars
+.dev.vars.*
+.wrangler/
+
+# User-uploaded files (not version-controlled — use object storage in production)
+uploads/*
+!uploads/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Replit internals
+.replit
+replit.nix
+.upm/
+.cache/
+.local/
+zipFile.zip
+.neon

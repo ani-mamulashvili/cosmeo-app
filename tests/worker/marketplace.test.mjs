@@ -1,0 +1,364 @@
+// Marketplace (Phase 3): uploads, listings, favorites — the REAL Worker app
+// against a REAL local D1 (all migrations) and local R2 via getPlatformProxy.
+// Test images are generated with sharp (already a dev dependency of the old
+// server). Usage: node tests/worker/marketplace.test.mjs  (or npm run test:worker)
+import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import path from "node:path";
+import fs from "node:fs";
+import os from "node:os";
+import assert from "node:assert/strict";
+
+const REPO = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".."));
+const STATE = fs.mkdtempSync(path.join(os.tmpdir(), "cosmeo-test-"));
+process.on("exit", () => { try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { /* best effort */ } });
+const wenv = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "true" };
+const mig = spawnSync(process.execPath, [path.join(REPO, "node_modules/wrangler/bin/wrangler.js"), "d1", "migrations", "apply", "DB", "--local", "--persist-to", STATE], { cwd: REPO, env: wenv, encoding: "utf8" });
+if (mig.status !== 0) { console.log(mig.stdout + mig.stderr); process.exit(1); }
+
+const req = createRequire(path.join(REPO, "package.json"));
+const imp = (p) => import(pathToFileURL(path.join(REPO, p)).href);
+const { getPlatformProxy } = await import(pathToFileURL(req.resolve("wrangler")).href);
+const sharp = (await import(pathToFileURL(req.resolve("sharp")).href)).default;
+const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), persist: { path: path.join(STATE, "v3") } });
+const { DB, MEDIA } = proxy.env;
+const { createApp } = await imp("worker/app.js");
+const { hashPassword } = await imp("worker/lib/passwords.js");
+const { imageInfo } = await imp("worker/lib/imageInfo.js");
+
+const app = createApp();
+const SECRET = "test-only-jwt-secret-0123456789abcdef-xyz";
+const baseEnv = () => ({ DB, MEDIA, JWT_SECRET: SECRET, CLIENT_URL: "https://www.cosmeo.shop", PUBLIC_LAUNCH: "false" });
+const pending = [];
+const ctx = { waitUntil: (p) => pending.push(p), passThroughOnException() {} };
+let ipN = 1;
+async function call(method, p, body, token, opts = {}) {
+  const headers = { "CF-Connecting-IP": opts.ip || `10.4.${Math.floor(ipN / 250)}.${(ipN++ % 250) + 1}` };
+  let reqBody;
+  if (body instanceof FormData) reqBody = body;
+  else if (body !== undefined) { headers["Content-Type"] = "application/json"; reqBody = JSON.stringify(body); }
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await app.fetch(new Request("http://localhost" + p, { method, headers, body: reqBody }), opts.env || baseEnv(), ctx);
+  await Promise.allSettled(pending.splice(0));
+  const text = await res.text();
+  let json; try { json = JSON.parse(text); } catch { json = undefined; }
+  return { status: res.status, body: json, text, headers: res.headers };
+}
+const one = (sql, ...b) => DB.prepare(sql).bind(...b).first();
+const rows = async (sql, ...b) => (await DB.prepare(sql).bind(...b).all()).results;
+const exec = (sql, ...b) => DB.prepare(sql).bind(...b).run();
+async function resetDb() {
+  for (const t of ["admin_action_log", "admin_auth_log", "message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "users"]) await exec(`DELETE FROM ${t}`);
+  let cursor;
+  do { const l = await MEDIA.list({ cursor }); await Promise.all(l.objects.map((o) => MEDIA.delete(o.key))); cursor = l.truncated ? l.cursor : undefined; } while (cursor);
+}
+async function newUser(f) {
+  const cols = Object.keys(f); const vals = Object.values(f);
+  return one(`INSERT INTO users (${cols.join(",")}) VALUES (${cols.map((_, i) => "?" + (i + 1)).join(",")}) RETURNING *`, ...vals);
+}
+async function userWithToken(username, fields = {}) {
+  const pw = "password-" + username;
+  const u = await newUser({ username, email: `${username}@example.com`, password_hash: await hashPassword(pw), email_verified: 1, access_status: "VIP", ...fields });
+  const t = (await call("POST", "/api/auth/login", { email: `${username}@example.com`, password: pw })).body.token;
+  return { ...u, token: t };
+}
+
+// ── test images ──────────────────────────────────────────────────────────────
+const img = (w, h, fmt = "webp", opts = {}) => {
+  const s = sharp({ create: { width: w, height: h, channels: opts.alpha ? 4 : 3, background: { r: 200, g: 80, b: 160, alpha: opts.alpha ? 0.5 : 1 } } });
+  return (fmt === "jpeg" ? s.jpeg({ progressive: !!opts.progressive }) : fmt === "png" ? s.png() : s.webp({ lossless: !!opts.lossless })).toBuffer();
+};
+const fileOf = (buf, type = "image/webp", name = "x") => new Blob([buf], { type });
+async function pairForm({ fullW = 800, fullH = 600, thumbW = 300, thumbH = 225, fmt = "webp" } = {}) {
+  const f = new FormData();
+  const type = fmt === "jpeg" ? "image/jpeg" : "image/webp";
+  f.append("image", fileOf(await img(fullW, fullH, fmt), type), "photo");
+  f.append("thumb", fileOf(await img(thumbW, thumbH, fmt), type), "thumb");
+  return f;
+}
+async function uploadPhotos(token, n = 1) {
+  const f = new FormData();
+  for (let i = 0; i < n; i++) { f.append("images", fileOf(await img(640, 480)), "p"); f.append("thumbs", fileOf(await img(300, 225)), "t"); }
+  const r = await call("POST", "/api/upload/multiple", f, token);
+  assert.equal(r.status, 200, r.text);
+  return r.body.urls;
+}
+const validListing = (images, extra = {}) => ({
+  title: "Genshin Raiden cosplay set", description: "Full costume, worn once, very good condition.",
+  category: "outfit", is_for_sale: true, is_for_rent: false, price: 120, images, ...extra,
+});
+
+const results = [];
+async function test(id, name, fn) {
+  try { await fn(); results.push(true); console.log(`PASS ${id} ${name}`); }
+  catch (e) { results.push(false); console.log(`FAIL ${id} ${name}\n     ${String(e.message || e).split("\n").slice(0, 6).join("\n     ")}`); }
+}
+
+// ═══ Image header parsing ════════════════════════════════════════════════════
+await test("I1", "imageInfo: WebP lossy / lossless / with alpha (VP8X), JPEG baseline + progressive → correct type and size; PNG / garbage / truncated → null", async () => {
+  for (const [fmt, opts, type] of [["webp", {}, "image/webp"], ["webp", { lossless: true }, "image/webp"], ["webp", { alpha: true }, "image/webp"], ["jpeg", {}, "image/jpeg"], ["jpeg", { progressive: true }, "image/jpeg"]]) {
+    const info = imageInfo(await img(1234, 567, fmt, opts));
+    assert.deepEqual(info, { type, width: 1234, height: 567 }, JSON.stringify({ fmt, opts }));
+  }
+  assert.equal(imageInfo(await img(100, 100, "png")), null);
+  assert.equal(imageInfo(new TextEncoder().encode("<html>not an image</html>")), null);
+  assert.equal(imageInfo((await img(100, 100, "jpeg")).subarray(0, 20)), null);
+  assert.equal(imageInfo(new Uint8Array(0)), null);
+});
+
+// ═══ Uploads ═════════════════════════════════════════════════════════════════
+await test("U1", "single upload: valid WebP pair → url + thumbUrl; both in R2 with type + uploader metadata; served by /api/media; JPEG pair also accepted", async () => {
+  await resetDb(); const a = await userWithToken("alice");
+  const r = await call("POST", "/api/upload", await pairForm(), a.token);
+  assert.equal(r.status, 200, r.text);
+  assert.match(r.body.url, /^\/api\/media\/\d{13}-[0-9a-f]{24}\.webp$/);
+  assert.equal(r.body.thumbUrl, r.body.url.replace("/api/media/", "/api/media/thumb-"));
+  const head = await MEDIA.head(r.body.url.replace("/api/media/", ""));
+  assert.equal(head.httpMetadata.contentType, "image/webp"); assert.equal(head.customMetadata.uploaderId, String(a.id));
+  const served = await call("GET", r.body.thumbUrl);
+  assert.equal(served.status, 200); assert.equal(served.headers.get("Content-Type"), "image/webp");
+  const j = await call("POST", "/api/upload/chat-image", await pairForm({ fmt: "jpeg" }), a.token);
+  assert.equal(j.status, 200, j.text); assert.match(j.body.url, /\.jpg$/);
+  assert.equal((await MEDIA.head(j.body.url.replace("/api/media/", ""))).customMetadata.purpose, "chat");
+});
+await test("U2", "upload refusals: no login 401; WAITLIST 403; missing thumb, PNG bytes, disguised HTML, mismatched formats, too-wide full/thumb, too many bytes → 400; nothing stored", async () => {
+  await resetDb(); const a = await userWithToken("alice");
+  const w = await userWithToken("waiter", { access_status: "WAITLIST" });
+  assert.equal((await call("POST", "/api/upload", await pairForm())).status, 401);
+  assert.equal((await call("POST", "/api/upload", await pairForm(), w.token)).status, 403);
+  const bad = async (build) => { const f = new FormData(); await build(f); return call("POST", "/api/upload", f, a.token); };
+  const cases = [
+    ["missing thumb", async (f) => f.append("image", fileOf(await img(400, 300)))],
+    ["PNG bytes", async (f) => { f.append("image", fileOf(await img(400, 300, "png"))); f.append("thumb", fileOf(await img(100, 75, "png"))); }],
+    ["HTML disguised as webp", async (f) => { f.append("image", fileOf(new TextEncoder().encode("<script>alert(1)</script>"))); f.append("thumb", fileOf(await img(100, 75))); }],
+    ["webp full + jpeg thumb", async (f) => { f.append("image", fileOf(await img(400, 300))); f.append("thumb", fileOf(await img(100, 75, "jpeg"), "image/jpeg")); }],
+    ["full too wide", async (f) => { f.append("image", fileOf(await img(1601, 300))); f.append("thumb", fileOf(await img(100, 75))); }],
+    ["full too tall", async (f) => { f.append("image", fileOf(await img(800, 4801))); f.append("thumb", fileOf(await img(100, 75))); }],
+    ["thumb too wide", async (f) => { f.append("image", fileOf(await img(800, 300))); f.append("thumb", fileOf(await img(601, 75))); }],
+    ["thumb too large in bytes", async (f) => { f.append("image", fileOf(await img(800, 300))); f.append("thumb", fileOf(new Uint8Array(1024 * 1024 + 1))); }],
+  ];
+  for (const [label, build] of cases) { const r = await bad(build); assert.equal(r.status, 400, label + ": " + r.text); }
+  assert.equal((await MEDIA.list()).objects.length, 0, "nothing stored");
+});
+await test("U3", "multiple: 2 pairs → 2 urls in order; 6 → 400; images/thumbs count mismatch → 400; one bad pair → 400 and NOTHING stored", async () => {
+  await resetDb(); const a = await userWithToken("alice");
+  const urls = await uploadPhotos(a.token, 2);
+  assert.equal(urls.length, 2); assert.notEqual(urls[0], urls[1]);
+  const six = new FormData(); for (let i = 0; i < 6; i++) { six.append("images", fileOf(await img(100, 100))); six.append("thumbs", fileOf(await img(50, 50))); }
+  assert.match((await call("POST", "/api/upload/multiple", six, a.token)).body.error, /Maximum 5/);
+  const mism = new FormData(); mism.append("images", fileOf(await img(100, 100))); mism.append("images", fileOf(await img(100, 100))); mism.append("thumbs", fileOf(await img(50, 50)));
+  assert.equal((await call("POST", "/api/upload/multiple", mism, a.token)).status, 400);
+  const before = (await MEDIA.list()).objects.length;
+  const mixed = new FormData();
+  mixed.append("images", fileOf(await img(100, 100))); mixed.append("thumbs", fileOf(await img(50, 50)));
+  mixed.append("images", fileOf(await img(100, 100, "png"))); mixed.append("thumbs", fileOf(await img(50, 50)));
+  assert.equal((await call("POST", "/api/upload/multiple", mixed, a.token)).status, 400);
+  assert.equal((await MEDIA.list()).objects.length, before, "first (valid) pair was not stored either");
+});
+await test("U4", "upload rate limit: 60 requests per hour per user → 61st 429 with Retry-After; other users unaffected", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const b = await userWithToken("bob");
+  await exec("INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, 60)", `upload:${a.id}`, Date.now());
+  const r = await call("POST", "/api/upload", await pairForm(), a.token);
+  assert.equal(r.status, 429); assert.ok(Number(r.headers.get("Retry-After")) > 0);
+  assert.equal((await call("POST", "/api/upload", await pairForm(), b.token)).status, 200);
+});
+
+// ═══ Creating listings ═══════════════════════════════════════════════════════
+await test("C1", "create: unverified email → 403 email_not_verified; valid sale listing → 201 with seller fields, ordered images, booleans; rental fields ignored for sales", async () => {
+  await resetDb(); const a = await userWithToken("alice");
+  const u = await userWithToken("unverified", { email_verified: 0 });
+  assert.deepEqual((await call("POST", "/api/listings", validListing([]), u.token)).body, { error: "email_not_verified" });
+  const urls = await uploadPhotos(a.token, 3);
+  const r = await call("POST", "/api/listings", validListing(urls, { deposit_amount: 50, included_items: ["wig"], fandom: "Genshin" }), a.token);
+  assert.equal(r.status, 201, r.text);
+  const l = r.body;
+  assert.deepEqual(l.images, urls); assert.equal(l.seller_username, "alice"); assert.equal(l.price, 120);
+  assert.equal(l.is_for_sale, true); assert.equal(l.is_for_rent, false); assert.equal(l.is_active, true); assert.equal(l.is_featured, false);
+  assert.equal(l.deposit_amount, null, "rental field not stored for a sale"); assert.deepEqual(l.included_items, []);
+  assert.equal(l.status, "active"); assert.equal(l.fandom, "Genshin");
+  assert.deepEqual((await rows("SELECT image_url, sort_order FROM listing_images WHERE listing_id = ?1 ORDER BY sort_order", l.id)).map((x) => x.image_url), urls);
+});
+await test("C2", "rental listing: required rental fields enforced with the old messages; valid rental stores deposit, duration, items", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const urls = await uploadPhotos(a.token, 1);
+  const base = validListing(urls, { is_for_sale: false, is_for_rent: true, price: null, rent_price: 15 });
+  const cases = [
+    [{ deposit_amount: null }, "Refundable security deposit is required for rental listings"],
+    [{ deposit_amount: 40 }, "Rental duration is required for rental listings"],
+    [{ deposit_amount: 40, rental_duration: "custom" }, "Please specify the custom rental duration"],
+    [{ deposit_amount: 40, rental_duration: "1_week" }, "Please select a pickup/shipping option for rental listings"],
+  ];
+  for (const [extra, msg] of cases) assert.equal((await call("POST", "/api/listings", { ...base, ...extra }, a.token)).body.error, msg);
+  const ok = await call("POST", "/api/listings", { ...base, deposit_amount: 40, rental_duration: "1_week", delivery_method: "pickup", included_items: ["wig", "props"] }, a.token);
+  assert.equal(ok.status, 201, ok.text);
+  assert.equal(ok.body.is_for_rent, true); assert.equal(ok.body.deposit_amount, 40); assert.deepEqual(ok.body.included_items, ["wig", "props"]); assert.equal(ok.body.price, null);
+});
+await test("C3", "validation: placeholder title, short description, bad category, neither sale nor rent, no price, no images, >5 images, unknown included item, huge text → 400; nothing created", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const urls = await uploadPhotos(a.token, 1);
+  const cases = [
+    [{ title: "test" }, /descriptive title/],
+    [{ description: "short" }, /at least 10/],
+    [{ category: "spaceship" }, /valid category/],
+    [{ is_for_sale: false }, /for sale or for rent/],
+    [{ price: null }, /Sale price required/],
+    [{ price: -5 }, /greater than 0/],
+    [{ images: [] }, /At least one image/],
+    [{ images: [1, 2, 3, 4, 5, 6].map((i) => `/api/media/${i}.webp`) }, /Maximum 5/],
+    [{ is_for_rent: true, rent_price: 5, deposit_amount: 5, rental_duration: "1_day", delivery_method: "both", included_items: ["spaceship"] }, /./],
+    [{ description: "x".repeat(5001) }, /5000/],
+  ];
+  for (const [extra, msg] of cases) {
+    const r = await call("POST", "/api/listings", validListing(urls, extra), a.token);
+    assert.equal(r.status, 400, JSON.stringify(extra).slice(0, 80)); assert.match(r.body.error, msg);
+  }
+  assert.equal((await one("SELECT count(*) AS n FROM listings")).n, 0);
+});
+await test("C4", "SECURITY: photos must be the seller's own fresh uploads — another user's photo, a missing key, a non-media URL, a thumb key, a duplicate, or a photo already used → 400", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const b = await userWithToken("bob");
+  const [mine, mine2] = await uploadPhotos(a.token, 2);
+  const [bobs] = await uploadPhotos(b.token, 1);
+  const cases = [
+    [[bobs], /could not be found/],
+    [["/api/media/1700000000000-aaaaaaaaaaaaaaaaaaaaaaaa.webp"], /could not be found/],
+    [["https://evil.example.com/x.webp"], /upload at least one photo/],
+    [["/uploads/legacy.webp"], /upload at least one photo/],
+    [[mine.replace("/api/media/", "/api/media/thumb-")], /upload at least one photo/],
+    [[mine, mine], /added twice/],
+  ];
+  for (const [images, msg] of cases) { const r = await call("POST", "/api/listings", validListing(images), a.token); assert.equal(r.status, 400, images.join()); assert.match(r.body.error, msg); }
+  assert.equal((await call("POST", "/api/listings", validListing([mine]), a.token)).status, 201);
+  const reuse = await call("POST", "/api/listings", validListing([mine, mine2]), a.token);
+  assert.equal(reuse.status, 400); assert.match(reuse.body.error, /already used/);
+  assert.ok(await MEDIA.head(bobs.replace("/api/media/", "")), "bob's photo untouched");
+});
+await test("C5", "beta limit: 3 active listings per user (sold ones don't count); parallel creates can't exceed it; ADMIN exempt", async () => {
+  await resetDb(); const a = await userWithToken("alice");
+  for (let i = 0; i < 2; i++) assert.equal((await call("POST", "/api/listings", validListing(await uploadPhotos(a.token, 1)), a.token)).status, 201);
+  const p = await Promise.all([0, 1, 2].map(async () => call("POST", "/api/listings", validListing(await uploadPhotos(a.token, 1)), a.token)));
+  assert.deepEqual(p.map((r) => r.status).sort(), [201, 403, 403], "only one of three parallel creates succeeds");
+  assert.equal((await one("SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND is_active = 1", a.id)).n, 3);
+  assert.deepEqual((await call("POST", "/api/listings", validListing(await uploadPhotos(a.token, 1)), a.token)).body, { error: "listing_limit_reached" });
+  const anyId = (await one("SELECT id FROM listings WHERE seller_id = ?1 LIMIT 1", a.id)).id;
+  assert.equal((await call("PATCH", `/api/listings/${anyId}/sold`, undefined, a.token)).status, 200);
+  assert.equal((await call("POST", "/api/listings", validListing(await uploadPhotos(a.token, 1)), a.token)).status, 201, "selling frees a slot");
+  const adm = await userWithToken("boss", { access_status: "ADMIN", is_admin: 1 });
+  for (let i = 0; i < 4; i++) assert.equal((await call("POST", "/api/listings", validListing(await uploadPhotos(adm.token, 1)), adm.token)).status, 201, "admin exempt");
+});
+
+// ═══ Browsing ════════════════════════════════════════════════════════════════
+async function seedMarket() {
+  const a = await userWithToken("alice"); const b = await userWithToken("bob"); const banned = await userWithToken("banned1");
+  const mk = async (seller, title, extra = {}) => {
+    const cols = { seller_id: seller.id, title, description: "desc of " + title, category: "outfit", is_for_sale: 1, price: 100, ...extra };
+    const k = Object.keys(cols);
+    return (await one(`INSERT INTO listings (${k.join(",")}) VALUES (${k.map((_, i) => "?" + (i + 1)).join(",")}) RETURNING id`, ...Object.values(cols))).id;
+  };
+  const ids = {
+    cape: await mk(a, "Red Cape", { created_at: "2026-01-01T00:00:00.000Z" }),
+    wig: await mk(b, "Blue Wig 100%", { category: "wig", is_for_sale: 0, is_for_rent: 1, price: null, rent_price: 10, created_at: "2026-01-02T00:00:00.000Z", fandom: "Naruto" }),
+    cheap: await mk(a, "Cheap Sword", { category: "prop", price: 20, created_at: "2026-01-03T00:00:00.000Z" }),
+    featured: await mk(b, "Featured Armor", { is_featured: 1, created_at: "2025-12-01T00:00:00.000Z" }),
+    sold: await mk(a, "Sold Hat", { status: "sold", is_active: 0 }),
+    deleted: await mk(a, "Deleted Coat", { status: "deleted", is_active: 0 }),
+    bannedOne: await mk(banned, "Banned Seller Item"),
+  };
+  await exec("UPDATE users SET is_banned = 1 WHERE id = ?1", banned.id);
+  return { a, b, banned, ids };
+}
+await test("B1", "list: only active listings of visible sellers; featured first then newest; filters (rentals/sale/under50/category); search incl. literal wildcards; limit/offset", async () => {
+  await resetDb(); const { a, ids } = await seedMarket();
+  const r = await call("GET", "/api/listings", undefined, a.token);
+  assert.deepEqual(r.body.map((l) => l.id), [ids.featured, ids.cheap, ids.wig, ids.cape]);
+  const l0 = r.body[0];
+  for (const k of ["is_featured", "is_for_sale", "is_for_rent", "is_active", "seller_is_verified"]) assert.equal(typeof l0[k], "boolean", k);
+  assert.deepEqual(l0.images, []); assert.equal(l0.favorited_count, 0);
+  assert.deepEqual((await call("GET", "/api/listings?filter=rentals", undefined, a.token)).body.map((l) => l.id), [ids.wig]);
+  assert.deepEqual((await call("GET", "/api/listings?filter=under50", undefined, a.token)).body.map((l) => l.id), [ids.cheap]);
+  assert.deepEqual((await call("GET", "/api/listings?category=wig", undefined, a.token)).body.map((l) => l.id), [ids.wig]);
+  assert.deepEqual((await call("GET", "/api/listings?search=naruto", undefined, a.token)).body.map((l) => l.id), [ids.wig], "fandom search, case-insensitive");
+  assert.deepEqual((await call("GET", "/api/listings?search=100%25", undefined, a.token)).body.map((l) => l.id), [ids.wig], "% literal");
+  assert.deepEqual((await call("GET", "/api/listings?search=%25", undefined, a.token)).body.map((l) => l.id), [ids.wig]);
+  assert.deepEqual((await call("GET", "/api/listings?limit=2&offset=1", undefined, a.token)).body.map((l) => l.id), [ids.cheap, ids.wig]);
+  assert.equal((await call("GET", "/api/listings?limit=99999", undefined, a.token)).status, 200);
+});
+await test("B2", "trending, me (all but deleted), user/:id (banned seller hidden from others, visible to self); WAITLIST and anonymous refused by the gate", async () => {
+  await resetDb(); const { a, banned, ids } = await seedMarket();
+  await exec("INSERT INTO favorites (user_id, listing_id) VALUES (?1, ?2)", a.id, ids.wig);
+  const t = (await call("GET", "/api/listings/trending", undefined, a.token)).body;
+  assert.equal(t[0].id, ids.wig); assert.equal(t[0].favorited_count, 1); assert.ok(!t.some((l) => l.id === ids.bannedOne));
+  assert.deepEqual((await call("GET", "/api/listings/me", undefined, a.token)).body.map((l) => l.id).sort((x, y) => x - y), [ids.cape, ids.cheap, ids.sold].sort((x, y) => x - y));
+  assert.deepEqual((await call("GET", `/api/listings/user/${banned.id}`, undefined, a.token)).body, []);
+  const bannedTok = await (async () => { const sv = (await one("SELECT session_version FROM users WHERE id = ?1", banned.id)).session_version; const { sign } = await import(pathToFileURL(req.resolve("hono/jwt")).href); const now = Math.floor(Date.now() / 1000); return sign({ userId: banned.id, sv, scope: "user", iat: now, exp: now + 600 }, SECRET, "HS256"); })();
+  assert.equal((await call("GET", "/api/listings/me", undefined, bannedTok)).status, 403, "banned users are stopped by the gate");
+  const w = await userWithToken("waiter", { access_status: "WAITLIST" });
+  assert.deepEqual((await call("GET", "/api/listings", undefined, w.token)).body, { error: "waitlist_pending" });
+  assert.equal((await call("GET", "/api/listings")).status, 401);
+  assert.equal((await call("GET", "/api/listings", undefined, w.token, { env: { ...baseEnv(), PUBLIC_LAUNCH: "true" } })).status, 200, "public launch opens browsing");
+});
+await test("B3", "detail: seller fields, is_favorited, views counted; sold visible; deleted / banned seller / bad id → 404", async () => {
+  await resetDb(); const { a, b, ids } = await seedMarket();
+  await exec("INSERT INTO favorites (user_id, listing_id) VALUES (?1, ?2)", a.id, ids.wig);
+  const d = await call("GET", `/api/listings/${ids.wig}`, undefined, a.token);
+  assert.equal(d.status, 200); assert.equal(d.body.is_favorited, true); assert.equal(d.body.seller_username, "bob"); assert.equal(d.body.seller_is_banned, false);
+  assert.equal(d.body.seller_deleted_at, undefined);
+  assert.equal((await call("GET", `/api/listings/${ids.wig}`, undefined, b.token)).body.is_favorited, false);
+  assert.equal((await one("SELECT views FROM listings WHERE id = ?1", ids.wig)).views, 2);
+  assert.equal((await call("GET", `/api/listings/${ids.sold}`, undefined, b.token)).status, 200);
+  for (const id of [ids.deleted, ids.bannedOne, 999999, "abc", "0"]) assert.equal((await call("GET", `/api/listings/${id}`, undefined, a.token)).status, 404, String(id));
+});
+
+// ═══ Seller actions ══════════════════════════════════════════════════════════
+await test("S1", "seller delete: soft delete, image rows and R2 files (+thumbs) removed; someone else's listing → 404 untouched; twice → 404", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const b = await userWithToken("bob");
+  const urls = await uploadPhotos(a.token, 2);
+  const id = (await call("POST", "/api/listings", validListing(urls), a.token)).body.id;
+  assert.equal((await call("DELETE", `/api/listings/${id}`, undefined, b.token)).status, 404);
+  assert.equal((await one("SELECT status FROM listings WHERE id = ?1", id)).status, "active");
+  assert.deepEqual((await call("DELETE", `/api/listings/${id}`, undefined, a.token)).body, { success: true });
+  assert.deepEqual(await one("SELECT status, is_active FROM listings WHERE id = ?1", id), { status: "deleted", is_active: 0 });
+  assert.equal((await one("SELECT count(*) AS n FROM listing_images WHERE listing_id = ?1", id)).n, 0);
+  for (const u of urls) { const k = u.replace("/api/media/", ""); assert.equal(await MEDIA.head(k), null); assert.equal(await MEDIA.head("thumb-" + k), null); }
+  assert.equal((await call("DELETE", `/api/listings/${id}`, undefined, a.token)).status, 404);
+});
+await test("S2", "sold / available: only live unflagged listings can be sold; only sold ones revived; revival respects the limit; others' listings → 404", async () => {
+  await resetDb(); const { a, b, ids } = await seedMarket();
+  assert.equal((await call("PATCH", `/api/listings/${ids.cape}/sold`, undefined, b.token)).status, 404);
+  assert.deepEqual((await call("PATCH", `/api/listings/${ids.cape}/sold`, undefined, a.token)).body, { success: true, status: "sold" });
+  assert.ok((await one("SELECT sold_at FROM listings WHERE id = ?1", ids.cape)).sold_at);
+  assert.equal((await call("PATCH", `/api/listings/${ids.cape}/sold`, undefined, a.token)).status, 404, "already sold");
+  assert.equal((await call("PATCH", `/api/listings/${ids.deleted}/available`, undefined, a.token)).status, 404, "deleted never revived");
+  await exec("UPDATE listings SET is_flagged = 1 WHERE id = ?1", ids.cheap);
+  assert.equal((await call("PATCH", `/api/listings/${ids.cheap}/sold`, undefined, a.token)).status, 404, "flagged can't be sold");
+  assert.deepEqual((await call("PATCH", `/api/listings/${ids.cape}/available`, undefined, a.token)).body, { success: true, status: "active" });
+  await exec("INSERT INTO listings (seller_id, title, description, category, is_for_sale, price) VALUES (?1, 'A', 'x', 'outfit', 1, 1), (?1, 'B', 'x', 'outfit', 1, 1)", a.id);
+  assert.deepEqual((await call("PATCH", `/api/listings/${ids.sold}/available`, undefined, a.token)).body, { error: "listing_limit_reached" });
+});
+await test("S3", "buyers: only the seller sees who messaged about the listing", async () => {
+  await resetDb(); const { a, b, ids } = await seedMarket();
+  await exec("INSERT INTO conversations (listing_id, buyer_id, seller_id) VALUES (?1, ?2, ?3)", ids.cape, b.id, a.id);
+  assert.deepEqual((await call("GET", `/api/listings/${ids.cape}/buyers`, undefined, a.token)).body.map((u) => u.username), ["bob"]);
+  assert.equal((await call("GET", `/api/listings/${ids.cape}/buyers`, undefined, b.token)).status, 403);
+  assert.equal((await call("GET", "/api/listings/abc/buyers", undefined, a.token)).status, 404);
+});
+
+// ═══ Favorites ═══════════════════════════════════════════════════════════════
+await test("F1", "favorites: add (idempotent) / list (booleans, counts, newest first) / remove; unknown, deleted or hidden listing → 404; bad id → 400", async () => {
+  await resetDb(); const { a, ids } = await seedMarket();
+  assert.equal((await call("POST", "/api/favorites", { listing_id: ids.wig }, a.token)).status, 201);
+  assert.equal((await call("POST", "/api/favorites", { listing_id: ids.wig }, a.token)).status, 201, "second add is harmless");
+  assert.equal((await call("POST", "/api/favorites", { listing_id: String(ids.cape) }, a.token)).status, 201, "string id accepted");
+  const list = (await call("GET", "/api/favorites", undefined, a.token)).body;
+  assert.equal(list.length, 2); assert.equal(list[0].is_favorited, true); assert.equal(list[0].favorited_count, 1);
+  for (const bad of [999999, ids.deleted, ids.bannedOne]) assert.equal((await call("POST", "/api/favorites", { listing_id: bad }, a.token)).status, 404, String(bad));
+  for (const bad of [undefined, null, "abc", -1, 1.5]) assert.equal((await call("POST", "/api/favorites", { listing_id: bad }, a.token)).status, 400, String(bad));
+  assert.deepEqual((await call("DELETE", `/api/favorites/${ids.wig}`, undefined, a.token)).body, { success: true });
+  assert.deepEqual((await call("GET", "/api/favorites", undefined, a.token)).body.map((l) => l.id), [ids.cape]);
+  assert.equal((await call("DELETE", "/api/favorites/abc", undefined, a.token)).status, 400);
+  await exec("UPDATE listings SET is_active = 0, status = 'sold' WHERE id = ?1", ids.cape);
+  assert.deepEqual((await call("GET", "/api/favorites", undefined, a.token)).body, [], "inactive listings drop out of the list");
+});
+
+await proxy.dispose();
+const passed = results.filter(Boolean).length;
+console.log(`\nMarketplace tests: ${passed} passed, ${results.length - passed} failed (of ${results.length})`);
+process.exit(passed === results.length ? 0 : 1);
