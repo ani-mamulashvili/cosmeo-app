@@ -27,6 +27,10 @@
     { "pattern": "cosmeo.shop", "custom_domain": true }
   ],
 
+  // Daily run of the abandoned-photo clean-up (worker/jobs/cleanupMedia.js).
+  // It only counts and logs unless the setting MEDIA_CLEANUP is "delete".
+  "triggers": { "crons": ["17 3 * * *"] },
+
   // The built frontend (npm run build → dist/). Unknown paths get index.html
   // (single-page app); /api/* always goes to the Worker first.
   "assets": {

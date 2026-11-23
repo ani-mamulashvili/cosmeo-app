@@ -18,6 +18,7 @@ npm.cmd run test:worker
 | `marketplace.test.mjs` | Uploads (header verification, limits, ownership metadata, rate limit), listings (create/validation/photo ownership/beta limit, browse, detail, seller actions) and favorites. Uses `sharp` (dev only) to generate test images |
 | `messages.test.mjs` | Chat (Phase 4): starting and reusing conversations, inbox (fields, unread counts, order, deleted users), reading and read-marking, replies, refusals (strangers, banned/deleted participants, own listing, empty/too long), chat photos (own chat upload only, derived thumbnail, one message per photo) and rate limits |
 | `community.test.mjs` | Phase 4: reviews (only between people who both wrote in a conversation about the listing; averages; replacing a review; deleted accounts), member reports (targets must exist, own conversations only, duplicates), notifications (own only, read/dismiss) and the wallet (balance; withdrawals disabled, balance never changed), plus rate limits |
+| `media-cleanup.test.mjs` | Phase 5 daily job: only upload keys older than 48 h and not used by a listing, chat message or profile picture are candidates; dry-run (default) deletes nothing; delete mode keeps everything in use, recent, avatars and other files; the Worker `scheduled()` entry |
 | `bootstrap-admin.test.mjs` | `scripts/bootstrap-admin.mjs` (first admin only, never promotes, refuses squatted emails) |
 | `runtime-smoke.test.mjs` | `wrangler dev` on the real Workers runtime: static assets, SPA fallback, register → login → `/me`, D1/R2 behaviour |
 
