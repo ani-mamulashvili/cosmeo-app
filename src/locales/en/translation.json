@@ -512,5 +512,9 @@
   "deleteAccountConfirmButton": "Permanently delete",
   "deleting": "Deleting…",
   "accountDeletedTitle": "Account deleted",
-  "accountDeleteFailedTitle": "Could not delete account"
+  "accountDeleteFailedTitle": "Could not delete account",
+  "signOut": "Sign Out",
+  "stepCategory": "Category",
+  "stepDetails": "Details",
+  "stepPricing": "Price"
 }

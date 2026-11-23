@@ -168,7 +168,10 @@ function WaitlistGate() {
       r === "/" ? location === "/" : location === r || location.startsWith(r + "/")
     ) || isAuthRoutePublic(location);
     if (!isPublic) setLocation("/");
-  }, [loading, user, waitlistEnabled, location]);
+  // configLoaded must be a dependency: for a guest, auth finishes loading
+  // before /api/config does, so without it the redirect never re-runs and a
+  // deep link like /home stays open (showing empty pages and 401 errors).
+  }, [loading, configLoaded, user, waitlistEnabled, location]);
 
   return null;
 }

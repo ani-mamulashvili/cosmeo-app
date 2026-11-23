@@ -512,5 +512,9 @@
   "deleteAccountConfirmButton": "სამუდამოდ წაშლა",
   "deleting": "იშლება…",
   "accountDeletedTitle": "ანგარიში წაიშალა",
-  "accountDeleteFailedTitle": "ანგარიშის წაშლა ვერ მოხერხდა"
+  "accountDeleteFailedTitle": "ანგარიშის წაშლა ვერ მოხერხდა",
+  "signOut": "გამოსვლა",
+  "stepCategory": "კატეგორია",
+  "stepDetails": "დეტალები",
+  "stepPricing": "ფასი"
 }
