@@ -12,6 +12,14 @@
   // Never send usage data to Cloudflare from this project's wrangler runs.
   "send_metrics": false,
 
+  // Workers Logs: errors and console output are kept for 7 days in the
+  // Cloudflare dashboard (Workers & Pages → cosmeo → Observability). Included
+  // in the free plan (0.5 GB/day); at Cosmeo's size it costs nothing. The code
+  // never logs passwords, tokens, email bodies or recipients.
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // Readable error stack traces (original file and line) in those logs.
+  "upload_source_maps": true,
+
   // Public address: cosmeo.<subdomain>.workers.dev stays on. Preview URLs stay
   // OFF, so versions that are not live are never publicly reachable (without
   // this line a deploy would switch them back on).

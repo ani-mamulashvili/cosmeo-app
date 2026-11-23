@@ -34,6 +34,12 @@
 5. **Cloudflare token `claude-cosmeo`:** set D1 back to Read, or delete it (expires 30 Nov anyway).
 6. **Workers Paid ($5/month)** recommended before inviting users (free plan: 10 ms CPU per request; a password check takes ~18 ms).
 
+## Running the site (added 23 Nov, evening)
+- Emergency guide: **OPERATIONS.md** (logs, rollback, database restore, secrets).
+- After the next deploy: turn on **Workers Issues** notifications (Workers & Pages → cosmeo → Observability) so Cloudflare emails you on errors.
+- Add a free uptime monitor (e.g. UptimeRobot) for https://www.cosmeo.shop/api/health.
+- Workers Paid: real data shows ~1% of requests above the free plan's 10 ms CPU limit (slowest ~41 ms) — no failures yet, upgrade before inviting users.
+
 ## Next coding tasks (can be done in the cloud workspace)
 - **Invite codes in the admin dashboard** — none exist yet, so nobody else can register with full access.
 - Faster loading (split the 2.2 MB JavaScript bundle).
