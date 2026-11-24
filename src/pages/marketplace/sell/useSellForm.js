@@ -1,0 +1,483 @@
+// Sell form: all of the form's data and logic (photo uploads, checks,
+// publishing). The step components only display it; see SellForm.jsx.
+import { useState, useRef, useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
+import { api } from "@/lib/api";
+import { MAX_IMAGES_PER_LISTING } from "@/lib/imageUtils";
+import { useTranslation } from "react-i18next";
+import { validateListingTitle } from "../../../../shared/titleValidation.js";
+import { CATEGORIES } from "./sellOptions";
+
+export function useSellForm() {
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const { t } = useTranslation();
+
+  const detailsSchema = z.object({
+    title:       z.string().superRefine((val, ctx) => {
+      const error = validateListingTitle(val);
+      if (error) ctx.addIssue({ code: z.ZodIssueCode.custom, message: t("titleMin") });
+    }),
+    description: z.string().min(10, t("descriptionMin")),
+    fandom:      z.string().optional(),
+  });
+
+  const [step, setStep]         = useState(0);
+  const [direction, setDir]     = useState(1);
+  const [category, setCategory] = useState("");
+  const [city, setCity]         = useState("");
+  const [isForSale, setIsForSale] = useState(true);
+  const [isForRent, setIsForRent] = useState(false);
+  const [salePrice, setSalePrice] = useState("");
+  const [rentPrice, setRentPrice] = useState("");
+  const [brand, setBrand] = useState("");
+
+  // ── Rental-specific fields ──────────────────────────────────────────────
+  // Only ever shown/used when isForRent is true — see the conditional block
+  // in STEP 2 below. Sale/commission listings never read these.
+  const [depositAmount, setDepositAmount]   = useState("");
+  const [rentalDuration, setRentalDuration] = useState(""); // "1_day" | "3_days" | "1_week" | "custom"
+  const [rentalDurationCustom, setRentalDurationCustom] = useState("");
+  const [sizeOption, setSizeOption]   = useState(""); // "XS" | "S" | "M" | "L" | "XL" | "custom"
+  const [sizeCustom, setSizeCustom]   = useState("");
+  const [heightRange, setHeightRange] = useState("");
+  const [measurements, setMeasurements] = useState("");
+  const [shoeSize, setShoeSize]       = useState("");
+  const [includedItems, setIncludedItems] = useState([]); // array of INCLUDED_ITEM_OPTIONS ids
+  const [condition, setCondition]     = useState("");
+  const [careInstructions, setCareInstructions] = useState("");
+  const [deliveryMethod, setDeliveryMethod] = useState(""); // "pickup" | "shipping" | "both" — every listing
+  const [deliveryError, setDeliveryError] = useState(false);
+  const [damagePolicy, setDamagePolicy] = useState("");
+
+  // Field-level rental errors, mirroring priceErrors/listingTypeError below —
+  // persistent inline messages + highlighting, not just a toast.
+  const [rentalErrors, setRentalErrors] = useState({});
+  const depositRef  = useRef(null);
+  const durationRef = useRef(null);
+  const deliveryRef = useRef(null);
+
+  const RENTAL_DURATION_OPTIONS = [
+    { id: "1_day",  label: t("sl_dur_1d") },
+    { id: "3_days", label: t("sl_dur_3d") },
+    { id: "1_week", label: t("sl_dur_1w") },
+    { id: "custom", label: t("sl_custom") },
+  ];
+  const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "custom"];
+  const INCLUDED_ITEM_OPTIONS = [
+    { id: "costume",     label: t("sl_inc_costume") },
+    { id: "wig",         label: t("sl_inc_wig") },
+    { id: "shoes",       label: t("sl_inc_shoes") },
+    { id: "props",       label: t("sl_inc_props") },
+    { id: "armor",       label: t("sl_inc_armor") },
+    { id: "accessories", label: t("sl_inc_accessories") },
+    { id: "other",       label: t("sl_inc_other") },
+  ];
+  const CONDITION_OPTIONS = [
+    { id: "new",       label: t("sl_cond_new") },
+    { id: "like_new",  label: t("sl_cond_like_new") },
+    { id: "good",      label: t("sl_cond_good") },
+    { id: "minor_wear", label: t("sl_cond_minor") },
+  ];
+  const DELIVERY_OPTIONS = [
+    { id: "pickup",   label: t("sl_del_pickup") },
+    { id: "shipping", label: t("sl_del_shipping") },
+    { id: "both",     label: t("sl_del_both") },
+  ];
+
+  const toggleIncludedItem = (id) => {
+    setIncludedItems(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  };
+  // ── Image upload state ─────────────────────────────────────────────────
+  // `uploadedImages` holds every selected image (id/previewUrl/url/status),
+  // regardless of where it is in its lifecycle. `uploadingImages` and
+  // `uploadErrors` are derived/tracked explicitly below so the Next button's
+  // disabled state, its label, and the step-advance guard all read from the
+  // same source of truth instead of each re-deriving it ad hoc.
+  const [uploadedImages, setUploadedImages] = useState([]);
+  const [uploadErrors, setUploadErrors] = useState([]); // string messages from the most recent batch
+  const [imageError, setImageError] = useState(false);
+  const [uploading, setUploading] = useState(false); // true while a handleFileSelect batch is in flight
+  const [submitting, setSubmitting] = useState(false);
+  const [success, setSuccess]   = useState(false);
+
+  // Images currently mid-upload — the single source of truth for "is it safe
+  // to advance past step 0 yet". Anything with status "uploading" still has
+  // url === null, so letting the user proceed would carry a null image URL
+  // into the pricing preview and, if not caught again at publish, into the
+  // final listing payload.
+  const uploadingImages = uploadedImages.filter((img) => img.status === "uploading");
+  const isUploading = uploadingImages.length > 0;
+
+  // Only /api/media/ URLs are durable listing images (written to R2).
+  // /uploads/ paths are ephemeral local-disk fallbacks that don't survive
+  // container restarts, so they are never valid for a published listing.
+  const isValidMediaUrl = (url) =>
+    typeof url === "string" && url.startsWith("/api/media/");
+
+  // True when every selected image has finished uploading AND resolved to a
+  // durable /api/media/ URL. Used to gate step-0 → step-1 navigation.
+  const imagesReady =
+    uploadedImages.length > 0 &&
+    !isUploading &&
+    uploadedImages.every((img) => img.status === "done" && isValidMediaUrl(img.url));
+
+  // True when at least one image finished uploading but ended up with an
+  // unusable URL (e.g. storage was unavailable for that request). Checked
+  // separately from imagesReady so the user gets the right message.
+  const hasBrokenImages = uploadedImages.some(
+    (img) => img.status === "done" && !isValidMediaUrl(img.url)
+  );
+
+  // ── DIAGNOSTIC: trace every uploadedImages state change ───────────────
+  // Fires on mount (empty []) and on every subsequent change so we can
+  // pinpoint exactly when/where the array becomes empty unexpectedly.
+  const stepRef = useRef(step);
+  useEffect(() => { stepRef.current = step; });
+  useEffect(() => {
+    console.debug(
+      `[sell:images] state change — step=${stepRef.current} count=${uploadedImages.length}`,
+      uploadedImages.map(i => ({
+        id: i.id?.slice(0, 8),
+        status: i.status,
+        url: i.url,
+        previewUrl: i.previewUrl?.slice(0, 40),
+      }))
+    );
+  }, [uploadedImages]);
+  useEffect(() => {
+    console.debug(`[sell:step] step changed → ${step} | uploadedImages.length=${uploadedImages.length}`);
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Pricing / listing-type field-level validation ─────────────────────
+  // Mirrors the toast (which can be missed/dismissed) with a persistent
+  // inline message + highlighted field, and scrolls/focuses the first
+  // invalid field so "Publish did nothing" never happens silently.
+  const [priceErrors, setPriceErrors] = useState({ sale: "", rent: "" });
+  const [listingTypeError, setListingTypeError] = useState(false);
+  const salePriceRef = useRef(null);
+  const rentPriceRef = useRef(null);
+  const listingTypeRef = useRef(null);
+
+  // "missing" | "invalid" | "" for a price-like input.
+  const priceProblem = (raw) => {
+    if (raw === "" || raw === null || raw === undefined) return "missing";
+    const num = Number(raw);
+    return !Number.isFinite(num) || num <= 0 ? "invalid" : "";
+  };
+  const validatePriceValue = (raw) =>
+    ({ missing: t("sl_err_price_missing"), invalid: t("sl_err_price_invalid") })[priceProblem(raw)] || "";
+
+  const scrollToAndFocus = (ref) => {
+    ref?.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    ref?.current?.focus?.();
+  };
+
+  const fileInputRef = useRef(null);
+  // Guards against re-entrant goNext() calls — e.g. a user clicking Next
+  // several times in the same tick, before the disabled-button re-render
+  // has actually landed. Without this, two rapid calls can both read the
+  // same `step` from closure and both call setStep(s => s + 1), skipping a
+  // step entirely.
+  const navigatingRef = useRef(false);
+
+  const { register, trigger, getValues, formState: { errors } } = useForm({
+    resolver: zodResolver(detailsSchema),
+    mode: "onBlur",
+  });
+
+  const STEP_LABELS = [t("stepCategory"), t("stepDetails"), t("stepPricing")];
+
+  const goNext = async () => {
+    // Re-entrancy guard: ignore this call entirely if a previous call is
+    // still resolving (covers rapid repeated clicks and the async step-1
+    // validation branch below).
+    if (navigatingRef.current) return;
+    navigatingRef.current = true;
+    try {
+      if (step === 0 && !category) {
+        toast({ title: t("pickCategoryFirst"), variant: "destructive" });
+        return;
+      }
+      if (step === 0 && uploadedImages.length === 0) {
+        setImageError(true);
+        return;
+      }
+      // Block navigating forward while any photo is still mid-upload, or if
+      // one finished without a valid final URL — its `url` would still be
+      // null/invalid at this point, so the pricing-step preview (and, if
+      // this guard were ever bypassed, the final publish payload) would have
+      // nothing but a possibly-already-revoked blob to fall back on. The
+      // Next button is also disabled for the same condition below, so this
+      // is a defense-in-depth check, not the only place this is enforced.
+      if (step === 0 && hasBrokenImages) {
+        toast({ title: t("sl_photo_not_saved"), variant: "destructive" });
+        return;
+      }
+      if (step === 0 && !imagesReady) {
+        toast({ title: t("sl_wait_photos"), variant: "destructive" });
+        return;
+      }
+      if (step === 1) {
+        const ok = await trigger(["title", "description"]);
+        if (!ok) return;
+      }
+      console.debug(`[sell:nav] goNext step=${step}→${step + 1} | uploadedImages:`, uploadedImages.map(i => ({ id: i.id?.slice(0, 8), status: i.status, url: i.url })));
+      setDir(1);
+      setStep(s => s + 1);
+    } finally {
+      navigatingRef.current = false;
+    }
+  };
+
+  const goBack = () => { setDir(-1); setStep(s => s - 1); };
+
+  const handleFileSelect = async (e) => {
+    let files = Array.from(e.target.files || []);
+    // Reset the input value so selecting the exact same file again still
+    // fires onChange (the browser won't re-fire change on an unchanged value).
+    e.target.value = "";
+    if (!files.length) return;
+
+    // Cap the total at MAX_IMAGES_PER_LISTING — silently drop the overflow
+    // and tell the user why, rather than uploading images that the backend
+    // (createListingSchema's images.max(5)) would reject at publish time.
+    const remainingSlots = MAX_IMAGES_PER_LISTING - uploadedImages.length;
+    if (remainingSlots <= 0) {
+      toast({ title: t("maxPhotosReached", { count: MAX_IMAGES_PER_LISTING }), variant: "destructive" });
+      return;
+    }
+    if (files.length > remainingSlots) {
+      toast({ title: t("maxPhotosReached", { count: MAX_IMAGES_PER_LISTING }), variant: "destructive" });
+      files = files.slice(0, remainingSlots);
+    }
+
+    // Show an instant local preview (URL.createObjectURL) for each picked
+    // file before the network upload even starts, so the UI never looks
+    // unresponsive while the upload is in flight or if it's slow.
+    //
+    // Each pending item gets a stable `id` (via crypto.randomUUID) so that
+    // the success/error handlers can match items by identity rather than by
+    // object-reference. Reference-based matching (indexOf/includes) breaks
+    // when React's reconciliation produces a new `prev` array whose items are
+    // no longer the exact same references as those in `pending`, causing every
+    // match to return -1 and leaving thumbnails with a revoked blob URL and
+    // no real URL — i.e. a blank image that disappears after upload.
+    const pending = files.map(file => ({
+      id: crypto.randomUUID(),
+      previewUrl: URL.createObjectURL(file),
+      url: null,
+      status: "uploading",
+    }));
+    setUploadedImages(prev => [...prev, ...pending]);
+    setImageError(false);
+    setUploadErrors([]); // clear stale errors from a previous batch
+    setUploading(true);
+
+    try {
+      // Each photo is checked (real contents, size; iPhone HEIC handled) and
+      // resized on its own, so one unreadable photo doesn't drop the others.
+      const items = await api.upload.listingPhotos(files);
+      // Important: do NOT call URL.revokeObjectURL inside a state updater.
+      // React Strict Mode invokes state updaters twice — the first invocation
+      // revokes the blob URL, then React discards that result and runs the
+      // updater a second time with the original state. If React commits a
+      // render between those two invocations (possible in concurrent mode),
+      // the <img> src would briefly point at a revoked blob, producing a
+      // broken image. Keep the blob alive here; the onLoad handler on each
+      // <img> revokes it once the server URL has confirmed it loaded.
+      const failedIds = new Set(pending.filter((_, i) => !items[i]?.url).map(p => p.id));
+      setUploadedImages(prev => prev.flatMap(img => {
+        const idx = pending.findIndex(p => p.id === img.id);
+        if (idx === -1) return [img];
+        if (failedIds.has(img.id)) return [];
+        return [{ ...img, url: items[idx].url, status: "done" }];
+      }));
+      if (failedIds.size) {
+        pending.forEach(p => { if (failedIds.has(p.id)) URL.revokeObjectURL(p.previewUrl); });
+        const messages = files
+          .map((f, i) => items[i]?.error && t("sl_photo_failed", { name: f.name || "photo", reason: items[i].error }))
+          .filter(Boolean);
+        setUploadErrors(messages);
+        // Short pop-up (just the names); the reasons are listed under the photos.
+        const names = files.filter((_, i) => items[i]?.error).map(f => f.name || "photo").join(", ");
+        toast({ title: t("sl_photos_failed", { count: failedIds.size }), description: names, variant: "destructive" });
+      }
+    } catch (err) {
+      // Drop the failed placeholders and free their object URLs so a failed
+      // upload doesn't leave a permanently-spinning/broken thumbnail behind.
+      setUploadedImages(prev => prev.filter(img => !pending.some(p => p.id === img.id)));
+      pending.forEach(p => URL.revokeObjectURL(p.previewUrl));
+      setUploadErrors(prev => [...prev, err.message || t("uploadFailed")]);
+      toast({ title: t("uploadFailed"), description: err.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeImage = (idx) => {
+    // Pull the item out first so we can revoke its blob URL outside the
+    // state updater (revoking inside updaters is unsafe: Strict Mode calls
+    // them twice, which means the blob gets revoked on the first invocation
+    // and the component may briefly render a broken src before the second
+    // invocation produces the final committed state).
+    setUploadedImages(prev => {
+      const removed = prev[idx];
+      // Schedule revocation after this synchronous block; by then React has
+      // committed the state and the element is unmounted / src has changed.
+      if (removed?.previewUrl) {
+        setTimeout(() => URL.revokeObjectURL(removed.previewUrl), 0);
+      }
+      const next = prev.filter((_, i) => i !== idx);
+      if (next.length === 0) setImageError(true);
+      return next;
+    });
+  };
+
+  const onPublish = async () => {
+    console.debug('[sell:publish] onPublish fired — step=%d | uploadedImages:', step,
+      uploadedImages.map(i => ({ id: i.id?.slice(0, 8), status: i.status, url: i.url, previewUrl: i.previewUrl?.slice(0, 40) })));
+    // Guard: images are required — this should normally be caught on step 0,
+    // but defend here too so the backend rule is never silently bypassed.
+    if (uploadedImages.length === 0) {
+      setImageError(true);
+      toast({ title: t("sl_need_photo"), variant: "destructive" });
+      return;
+    }
+    // Reset stale field errors before revalidating this attempt.
+    setListingTypeError(false);
+    setPriceErrors({ sale: "", rent: "" });
+    setRentalErrors({});
+
+    if (!isForSale && !isForRent) {
+      setListingTypeError(true);
+      toast({ title: t("sl_need_type"), variant: "destructive" });
+      scrollToAndFocus(listingTypeRef);
+      return;
+    }
+
+    const saleErr = isForSale ? validatePriceValue(salePrice) : "";
+    const rentErr = isForRent ? validatePriceValue(rentPrice) : "";
+    if (saleErr || rentErr) {
+      setPriceErrors({ sale: saleErr, rent: rentErr });
+      toast({ title: saleErr || rentErr, variant: "destructive" });
+      scrollToAndFocus(saleErr ? salePriceRef : rentPriceRef);
+      return;
+    }
+
+    // Rental-only required fields. Sale/commission listings (isForRent ===
+    // false) never hit this branch, so their flow is completely unaffected.
+    if (isForRent) {
+      const rErrors = {};
+      const depositProblem = priceProblem(depositAmount);
+      if (depositProblem) {
+        rErrors.deposit = depositProblem === "missing" ? t("sl_err_deposit_missing") : t("sl_err_deposit_invalid");
+      }
+      if (!rentalDuration) {
+        rErrors.duration = t("sl_err_duration_missing");
+      } else if (rentalDuration === "custom" && !rentalDurationCustom.trim()) {
+        rErrors.duration = t("sl_err_duration_custom");
+      }
+      if (Object.keys(rErrors).length > 0) {
+        setRentalErrors(rErrors);
+        toast({ title: rErrors.deposit || rErrors.duration, variant: "destructive" });
+        scrollToAndFocus(rErrors.deposit ? depositRef : durationRef);
+        return;
+      }
+    }
+
+    // How the buyer gets the item — required for every listing.
+    if (!deliveryMethod) {
+      setDeliveryError(true);
+      toast({ title: t("sl_err_handover"), variant: "destructive" });
+      scrollToAndFocus(deliveryRef);
+      return;
+    }
+
+    // Broken images are caught at step 0 before the user can advance, so
+    // hasBrokenImages here is a defense-in-depth check only.
+    if (hasBrokenImages) {
+      toast({ title: t("sl_photo_not_saved"), variant: "destructive" });
+      return;
+    }
+    if (!imagesReady) {
+      toast({ title: t("sl_wait_photos"), variant: "destructive" });
+      return;
+    }
+
+    const { title, description, fandom } = getValues();
+
+    // Every image that reached this point passed isValidMediaUrl() at the
+    // step-0 gate, so all done images have durable /api/media/ URLs.
+    const images = uploadedImages
+      .filter(img => img.status === "done")
+      .map(img => img.url);
+    const finalSize = isForRent ? (sizeOption === "custom" ? sizeCustom : sizeOption) : "";
+
+    setSubmitting(true);
+    try {
+      await api.listings.create({
+        title,
+        description,
+        fandom: fandom || "",
+        brand: brand || "",
+        category,
+        location: city || "",
+        is_for_sale: isForSale,
+        is_for_rent: isForRent,
+        price:      isForSale ? Number(salePrice) : null,
+        rent_price: isForRent ? Number(rentPrice) : null,
+        size:       finalSize,
+        condition:  isForRent ? condition : "",
+        // Rental-specific fields — the backend also ignores/nulls these when
+        // is_for_rent is false, this just avoids sending stale values.
+        deposit_amount:         isForRent ? Number(depositAmount) : null,
+        rental_duration:        isForRent ? rentalDuration : null,
+        rental_duration_custom: isForRent && rentalDuration === "custom" ? rentalDurationCustom : "",
+        height_range:           isForRent ? heightRange : "",
+        measurements:           isForRent ? measurements : "",
+        shoe_size:              isForRent ? shoeSize : "",
+        included_items:         isForRent ? includedItems : [],
+        care_instructions:      isForRent ? careInstructions : "",
+        delivery_method:        deliveryMethod,
+        damage_policy:          isForRent ? damagePolicy : "",
+        images,
+      });
+      setSuccess(true);
+      toast({ title: t("listingPublished"), description: t("itemIsLive") });
+      window.dispatchEvent(new Event("kosmeo:listingChanged"));
+      setTimeout(() => setLocation("/"), 2200);
+    } catch (err) {
+      if (err.message === "listing_limit_reached") {
+        toast({ title: t("listingLimitTitle"), description: t("listingLimitBody"), variant: "destructive" });
+      } else {
+        toast({ title: t("couldNotSave"), description: err.message, variant: "destructive" });
+      }
+      setSubmitting(false);
+    }
+  };
+
+  // The chosen category (its icon, colours and name).
+  const activeCat = CATEGORIES.find(c => c.id === category);
+
+  // Everything the steps and the frame display or call.
+  return {
+    setLocation, t, step, direction, category, setCategory, city, setCity, isForSale, setIsForSale,
+    isForRent, setIsForRent, salePrice, setSalePrice, rentPrice, setRentPrice, brand, setBrand,
+    depositAmount, setDepositAmount, rentalDuration, setRentalDuration, rentalDurationCustom,
+    setRentalDurationCustom, sizeOption, setSizeOption, sizeCustom, setSizeCustom, heightRange,
+    setHeightRange, measurements, setMeasurements, shoeSize, setShoeSize, includedItems, condition,
+    setCondition, careInstructions, setCareInstructions, deliveryMethod, setDeliveryMethod,
+    deliveryError, setDeliveryError, damagePolicy, setDamagePolicy, rentalErrors, setRentalErrors,
+    depositRef, durationRef, deliveryRef, RENTAL_DURATION_OPTIONS, SIZE_OPTIONS,
+    INCLUDED_ITEM_OPTIONS, CONDITION_OPTIONS, DELIVERY_OPTIONS, toggleIncludedItem, uploadedImages,
+    uploadErrors, imageError, uploading, submitting, success, isUploading, priceErrors,
+    setPriceErrors, listingTypeError, setListingTypeError, salePriceRef, rentPriceRef,
+    listingTypeRef, fileInputRef, register, getValues, errors, STEP_LABELS, goNext, goBack,
+    handleFileSelect, removeImage, onPublish, activeCat,
+  };
+}

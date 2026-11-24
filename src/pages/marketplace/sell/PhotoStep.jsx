@@ -1,0 +1,142 @@
+// Sell form — Step 1 of 3: category and photos.
+import { motion } from "framer-motion";
+import { Camera, X, AlertTriangle } from "lucide-react";
+import { MAX_IMAGES_PER_LISTING, IMAGE_ACCEPT } from "@/lib/imageUtils";
+import { CATEGORIES } from "./sellOptions";
+
+export function PhotoStep({ form }) {
+  const {
+    t, category, setCategory, uploadedImages, uploadErrors, imageError, uploading, isUploading,
+    fileInputRef, handleFileSelect, removeImage,
+  } = form;
+  return (
+    <>
+      <div>
+        <h2 className="text-2xl font-black text-foreground mb-1">{t("whatAreYouSelling")}</h2>
+        <p className="text-sm text-muted-foreground font-medium">{t("pickCategory")}</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        {CATEGORIES.map((cat) => {
+          const active = category === cat.id;
+          return (
+            <motion.button
+              key={cat.id}
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setCategory(cat.id)}
+              className={`flex flex-col items-center justify-center gap-2 p-5 rounded-3xl border-2 transition-all duration-150 ${
+                active ? `${cat.activeBg} ${cat.border} shadow-md` : "bg-card border-border/40 hover:border-border"
+              } ${cat.id === "crafting" ? "col-span-2" : ""}`}
+            >
+              <cat.icon className="h-7 w-7" />
+              <span className={`text-sm font-bold ${active ? cat.text : "text-foreground"}`}>{t(cat.labelKey)}</span>
+              {active && (
+                <span className={`text-[10px] font-bold ${cat.text} bg-white/60 px-2 py-0.5 rounded-full`}>
+                  {t("selectedMark")}
+                </span>
+              )}
+            </motion.button>
+          );
+        })}
+      </div>
+
+      <div>
+        <p className="text-sm font-bold text-foreground mb-3">
+          {t("photos")}
+          <span className="text-error ml-1">*</span>
+          <span className="text-muted-foreground font-normal ml-2 text-xs">
+            {uploadedImages.length}/{MAX_IMAGES_PER_LISTING}
+          </span>
+          {imageError && (
+            <span className="text-error font-normal ml-2 text-xs">
+              Please upload at least one image.
+            </span>
+          )}
+          {isUploading && (
+            <span className="text-primary font-normal ml-2 text-xs inline-flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+              Uploading images...
+            </span>
+          )}
+        </p>
+        <input type="file" multiple accept={IMAGE_ACCEPT} className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
+        <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+          {uploadedImages.length < MAX_IMAGES_PER_LISTING && (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className={`flex h-28 w-28 shrink-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed transition-colors disabled:opacity-60 ${
+                imageError
+                  ? "border-error/50 bg-error/5 text-error hover:bg-error/10"
+                  : "border-primary/40 bg-primary/5 hover:bg-primary/10 text-primary"
+              }`}
+            >
+              {uploading ? (
+                <span className={`h-5 w-5 rounded-full border-2 animate-spin ${imageError ? "border-error/40 border-t-error" : "border-primary/40 border-t-primary"}`} />
+              ) : (
+                <><Camera className="h-6 w-6" /><span className="text-xs font-bold">{t("addPhoto")}</span></>
+              )}
+            </button>
+          )}
+          {uploadedImages.map((img, i) => (
+            <div key={img.id ?? i} className="relative h-28 w-28 shrink-0 rounded-2xl overflow-hidden bg-muted">
+              <img
+                src={img.url || img.previewUrl}
+                alt=""
+                className="w-full h-full object-cover"
+                onLoad={(e) => {
+                  // Server URL loaded successfully — safe to release the blob now.
+                  // Only revoke after the server URL has confirmed it loaded
+                  // (not when the initial blob preview fires onLoad).
+                  if (img.previewUrl && !e.target.src.startsWith("blob:")) {
+                    URL.revokeObjectURL(img.previewUrl);
+                  }
+                }}
+                onError={(e) => {
+                  // Server URL failed (e.g. autoscale where the file is on a
+                  // different instance, or ephemeral disk). Fall back to the
+                  // local blob preview which is still alive in this session.
+                  if (img.previewUrl && e.target.src !== img.previewUrl) {
+                    console.warn("[sell] server URL failed, falling back to blob preview:", e.target.src);
+                    e.target.src = img.previewUrl;
+                  } else {
+                    console.error("[sell] image failed to load:", e.target.src);
+                  }
+                }}
+              />
+              {img.status === "uploading" && (
+                <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+                  <span className="h-5 w-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                </div>
+              )}
+              <button type="button" onClick={() => removeImage(i)} className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/50 flex items-center justify-center">
+                <X className="h-3 w-3 text-white" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {uploadErrors.length > 0 && (
+          <div className="mt-3 flex items-start gap-2 rounded-2xl border border-error/30 bg-error/5 p-3 text-error">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              {uploadErrors.map((msg, i) => (
+                <p key={i} className="text-xs font-semibold leading-relaxed break-words">{msg}</p>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Real Photos Only warning */}
+        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-800">
+          <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-amber-500" />
+          <p className="text-xs font-semibold leading-relaxed">
+            <span className="font-black">{t("realPhotosWarningTitle")}:</span> {t("realPhotosWarningBody")}
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}

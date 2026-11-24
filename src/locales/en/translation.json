@@ -613,6 +613,7 @@
   "sl_err_duration_custom": "Please write the rental duration.",
   "sl_err_handover": "Please choose how the buyer gets the item.",
   "sl_handover_title": "How does the buyer get it?",
+  "sl_uploading_photos": "Uploading photos…",
   "sl_handover_hint": "Pickup, shipping, or both. You and the buyer arrange the details in the chat.",
   "sl_handover_meet_hint": "The buyer picks it up from you ({{city}}). The city is set on the Details step.",
   "sl_handover_no_city": "city not set yet",
