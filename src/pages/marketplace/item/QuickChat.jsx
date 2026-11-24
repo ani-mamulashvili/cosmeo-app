@@ -9,7 +9,7 @@ import VerifiedBadge from "@/components/VerifiedBadge";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/useToast";
 
 export function QuickChat({ listing, open, onClose }) {
   const { t } = useTranslation();

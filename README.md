@@ -35,14 +35,32 @@ Worth knowing:
 ## Folders
 
 ```
-src/              website: pages/, components/, context/, lib/, locales/{ka,en}/
-worker/           API: app.js, routes/, middleware/, lib/, jobs/
-migrations/       D1 database schema changes, applied in order (0001, 0002, …)
-shared/           code used by both website and API (listing title rules)
-scripts/          bootstrap-admin.mjs (first admin)
-tests/worker/     automated tests (local only)
-public/           icons and logos
-wrangler.jsonc    Worker settings: bindings, domains, schedule (no secrets here)
+src/                         website (React)
+  App.jsx                    routes, page loading, access rules (waitlist, admin)
+  pages/
+    auth/                    sign-in, sign-up, password reset, email check, invite, welcome slides
+    marketplace/             home, catalog, item page, sell, wishlist
+      item/                  item page parts: gallery, details, quick chat, rate the seller
+      sell/                  sell form: useSellForm (data + logic), one file per step
+    account/                 profile and settings
+      profile/               my listings, rate the buyer
+    messages/                inbox and chat
+    admin/                   admin sign-in and dashboard
+      tabs/                  one file per dashboard tab
+    info/                    terms & safety, waitlist landing page
+  components/                parts used on several pages (ui/ = basic building blocks)
+  context/ hooks/ lib/       sign-in state, theme, API client, photos, helpers
+  locales/{ka,en}/           all texts, Georgian first
+worker/                      API on Cloudflare (Hono)
+  routes/                    one file per area: auth, listings, messages, admin, …
+  lib/ middleware/ jobs/     helpers, access checks, the daily clean-up job
+migrations/                  database changes, applied in order (0001, 0002, …)
+shared/                      code used by both website and API (listing title rules)
+scripts/                     bootstrap-admin.mjs (first admin)
+tests/worker/                automated tests (local only)
+public/                      icons, logos, Cloudflare headers
+wrangler.jsonc               Worker settings: bindings, domains, schedule (no secrets here)
+eslint.config.js             code checker settings (`npm run lint`)
 ```
 
 ## Working on it locally (Windows PowerShell)
@@ -64,11 +82,13 @@ the database and photo storage — never production.
 ## Tests
 
 ```powershell
+npm.cmd run lint
 npm.cmd run build
 npm.cmd run test:worker
 ```
 
-All suites must pass before merging into `main`. See `tests/worker/README.md`.
+The code checker must report no problems and all suites must pass before
+merging into `main`. See `tests/worker/README.md`.
 
 ## Settings and secrets (names only — never put values in files or chat)
 

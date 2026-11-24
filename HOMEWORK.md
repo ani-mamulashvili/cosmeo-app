@@ -46,7 +46,7 @@
 
 ## Homework (owner, on the PC / in browsers)
 1. ~~Deploy~~ — **done 24 Nov** (latest: version `e26922ed`). For future deploys (PowerShell, one command at a time):
-   `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
+   `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run lint` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
    Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → pick the previous version (now `491efb5b`) → Rollback.
    If a new file appears in `migrations/`, first run `npx.cmd wrangler d1 migrations apply cosmeo --remote` (live database — ask first).
    (Deploying from the cloud workspace is not possible: its proxy breaks Cloudflare's asset upload.)

@@ -51,5 +51,5 @@ Ask first if unsure — this is the one command here that cannot be taken back c
 Set or change with `npx.cmd wrangler secret put NAME` (hidden prompt) — never in a file or chat.
 
 ## Deploying
-`git pull` → `npm.cmd ci` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
+`git pull` → `npm.cmd ci` → `npm.cmd run lint` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
 If a new file appears in `migrations/`, apply it **before** deploying: `npx.cmd wrangler d1 migrations apply cosmeo --remote`.

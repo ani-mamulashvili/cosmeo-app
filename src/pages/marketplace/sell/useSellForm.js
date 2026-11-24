@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/useToast";
 import { useLocation } from "wouter";
 import { api } from "@/lib/api";
 import { MAX_IMAGES_PER_LISTING } from "@/lib/imageUtils";

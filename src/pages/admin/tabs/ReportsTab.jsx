@@ -7,7 +7,7 @@ import {
   Package, Flag, CheckCircle2, XCircle, AlertTriangle, Ban, ChevronDown, ChevronUp, ExternalLink, MessageSquare,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/useToast";
 import { useConfirm, confirmBanUser, STATUS_CONFIG, REASON_LABELS, formatDate, Avatar, ActionBtn } from "@/pages/admin/adminUi";
 
 function ReportCard({ report, onUpdate }) {

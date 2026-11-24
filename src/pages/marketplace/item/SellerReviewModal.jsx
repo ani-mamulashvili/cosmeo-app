@@ -2,7 +2,7 @@
 
 import { Star, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/useToast";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
 import { api } from "@/lib/api";

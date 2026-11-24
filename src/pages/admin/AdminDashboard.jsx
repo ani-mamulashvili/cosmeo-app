@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ShieldCheck, Users, Package, Flag, LayoutGrid, Mail } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/useToast";
 import { KpiCard, ComingSoon } from "@/pages/admin/adminUi";
 import { ListingsTab } from "@/pages/admin/tabs/ListingsTab";
 import { UsersTab } from "@/pages/admin/tabs/UsersTab";

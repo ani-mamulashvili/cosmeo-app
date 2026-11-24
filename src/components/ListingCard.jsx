@@ -3,7 +3,7 @@ import { Heart, Star, MapPin, Package, Truck } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
-import { useToast } from "@/hooks/use-toast";
+import { useToast } from "@/hooks/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
