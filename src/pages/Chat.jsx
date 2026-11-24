@@ -15,6 +15,12 @@ import { prepareImageFile, MAX_CHAT_IMAGE_BYTES, IMAGE_ACCEPT } from "@/lib/imag
 // ─── Keyword → warning key map ────────────────────────────────────────────────
 const KEYWORD_RULES = [
   {
+    // Links first: fake "receive your payment" / courier pages that steal card
+    // details are the most common trick on classifieds sites.
+    patterns: /https?:\/\/|www\.|\b[a-z0-9-]+\.(ge|com|net|org|link|site|online|top|xyz|ly|me)\b\/?/i,
+    warnKey: "chatWarn_link",
+  },
+  {
     patterns: /გადმო?ვ?ი?ც?ხ?ო?ვ?|transfer|გადარიცხ|გადახდ|გადაიხად|bank|ბანკ|card|ბარათ|crypto|крипто/i,
     warnKey: "chatWarn_transfer",
   },
@@ -311,6 +317,17 @@ export default function Chat() {
     }
   }
 
+  // The person RECEIVING a scam link or an advance-payment request is the one
+  // at risk, so the newest message from the other person is checked too.
+  const lastIncoming = [...messages].reverse().find((m) => m.sender_id !== user?.id && m.body);
+  const incomingWarnRef = useRef(null);
+  useEffect(() => {
+    if (!lastIncoming) return;
+    const warnKey = detectWarning(lastIncoming.body);
+    incomingWarnRef.current = warnKey;
+    if (warnKey && !dismissedWarns.has(warnKey)) setActiveWarn(warnKey);
+  }, [lastIncoming?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Keyword scanner — fires on every keystroke
   const handleTextChange = useCallback((e) => {
     const val = e.target.value;
@@ -319,7 +336,9 @@ export default function Chat() {
     if (warnKey && !dismissedWarns.has(warnKey)) {
       setActiveWarn(warnKey);
     } else if (!warnKey) {
-      setActiveWarn(null);
+      // Keep a warning raised by the other person's message until it is dismissed.
+      const incoming = incomingWarnRef.current;
+      setActiveWarn(incoming && !dismissedWarns.has(incoming) ? incoming : null);
     }
   }, [dismissedWarns]);
 
