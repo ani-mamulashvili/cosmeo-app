@@ -326,7 +326,8 @@ function SellForm() {
   const [includedItems, setIncludedItems] = useState([]); // array of INCLUDED_ITEM_OPTIONS ids
   const [condition, setCondition]     = useState("");
   const [careInstructions, setCareInstructions] = useState("");
-  const [deliveryMethod, setDeliveryMethod] = useState(""); // "pickup" | "shipping" | "both"
+  const [deliveryMethod, setDeliveryMethod] = useState(""); // "pickup" | "shipping" | "both" — every listing
+  const [deliveryError, setDeliveryError] = useState(false);
   const [damagePolicy, setDamagePolicy] = useState("");
 
   // Field-level rental errors, mirroring priceErrors/listingTypeError below —
@@ -438,16 +439,14 @@ function SellForm() {
   const rentPriceRef = useRef(null);
   const listingTypeRef = useRef(null);
 
-  const validatePriceValue = (raw) => {
-    if (raw === "" || raw === null || raw === undefined) {
-      return "Please enter a price amount.";
-    }
+  // "missing" | "invalid" | "" for a price-like input.
+  const priceProblem = (raw) => {
+    if (raw === "" || raw === null || raw === undefined) return "missing";
     const num = Number(raw);
-    if (!Number.isFinite(num) || num <= 0) {
-      return "Please enter a valid price.";
-    }
-    return "";
+    return !Number.isFinite(num) || num <= 0 ? "invalid" : "";
   };
+  const validatePriceValue = (raw) =>
+    ({ missing: t("sl_err_price_missing"), invalid: t("sl_err_price_invalid") })[priceProblem(raw)] || "";
 
   const scrollToAndFocus = (ref) => {
     ref?.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
@@ -650,26 +649,29 @@ function SellForm() {
     // false) never hit this branch, so their flow is completely unaffected.
     if (isForRent) {
       const rErrors = {};
-      const depositErr = validatePriceValue(depositAmount);
-      if (depositErr) {
-        rErrors.deposit = depositErr === "Please enter a price amount."
-          ? "Please enter a refundable security deposit amount."
-          : "Please enter a valid deposit amount.";
+      const depositProblem = priceProblem(depositAmount);
+      if (depositProblem) {
+        rErrors.deposit = depositProblem === "missing" ? t("sl_err_deposit_missing") : t("sl_err_deposit_invalid");
       }
       if (!rentalDuration) {
-        rErrors.duration = "Please select a rental duration.";
+        rErrors.duration = t("sl_err_duration_missing");
       } else if (rentalDuration === "custom" && !rentalDurationCustom.trim()) {
-        rErrors.duration = "Please specify the custom rental duration.";
-      }
-      if (!deliveryMethod) {
-        rErrors.delivery = "Please select a pickup/shipping option.";
+        rErrors.duration = t("sl_err_duration_custom");
       }
       if (Object.keys(rErrors).length > 0) {
         setRentalErrors(rErrors);
-        toast({ title: rErrors.deposit || rErrors.duration || rErrors.delivery, variant: "destructive" });
-        scrollToAndFocus(rErrors.deposit ? depositRef : rErrors.duration ? durationRef : deliveryRef);
+        toast({ title: rErrors.deposit || rErrors.duration, variant: "destructive" });
+        scrollToAndFocus(rErrors.deposit ? depositRef : durationRef);
         return;
       }
+    }
+
+    // How the buyer gets the item — required for every listing.
+    if (!deliveryMethod) {
+      setDeliveryError(true);
+      toast({ title: t("sl_err_handover"), variant: "destructive" });
+      scrollToAndFocus(deliveryRef);
+      return;
     }
 
     // Broken images are caught at step 0 before the user can advance, so
@@ -717,7 +719,7 @@ function SellForm() {
         shoe_size:              isForRent ? shoeSize : "",
         included_items:         isForRent ? includedItems : [],
         care_instructions:      isForRent ? careInstructions : "",
-        delivery_method:        isForRent ? deliveryMethod : null,
+        delivery_method:        deliveryMethod,
         damage_policy:          isForRent ? damagePolicy : "",
         images,
       });
@@ -1338,7 +1340,7 @@ function SellForm() {
                         {/* Care / return instructions */}
                         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-1.5">
                           <label className="text-sm font-bold text-foreground">
-                            Care instructions / rental rules
+                            {t("sl_care_label")}
                             <span className="text-muted-foreground font-normal ml-2 text-xs">{t("sl_optional")}</span>
                           </label>
                           <textarea
@@ -1350,48 +1352,10 @@ function SellForm() {
                           />
                         </div>
 
-                        {/* Location / delivery */}
-                        <div
-                          ref={deliveryRef}
-                          tabIndex={-1}
-                          className={`bg-card rounded-3xl card-shadow p-5 flex flex-col gap-3 outline-none ${
-                            rentalErrors.delivery ? "card-error" : ""
-                          }`}
-                        >
-                          <label className="text-sm font-bold text-foreground">
-                            Pickup / Delivery <span className="text-error">*</span>
-                          </label>
-                          <div className="grid grid-cols-3 gap-2">
-                            {DELIVERY_OPTIONS.map(opt => (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => { setDeliveryMethod(opt.id); if (rentalErrors.delivery) setRentalErrors(p => ({ ...p, delivery: "" })); }}
-                                className={`h-11 rounded-xl text-xs font-bold border-2 px-1 transition-colors ${
-                                  deliveryMethod === opt.id
-                                    ? "bg-secondary/10 border-secondary text-secondary"
-                                    : "bg-muted border-transparent text-foreground hover:border-border"
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            ))}
-                          </div>
-                          {rentalErrors.delivery && (
-                            <p className="text-xs text-error font-semibold flex items-center gap-1.5">
-                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                              {rentalErrors.delivery}
-                            </p>
-                          )}
-                          <p className="text-xs text-muted-foreground font-medium">
-                            City/location is set on the Details step ({city ? city : "not set"}).
-                          </p>
-                        </div>
-
                         {/* Damage policy */}
                         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-1.5">
                           <label className="text-sm font-bold text-foreground">
-                            Damage policy
+                            {t("damagePolicyLabel")}
                             <span className="text-muted-foreground font-normal ml-2 text-xs">{t("sl_optional")}</span>
                           </label>
                           <textarea
@@ -1407,6 +1371,46 @@ function SellForm() {
                     </motion.div>
                   )}
                 </AnimatePresence>
+
+                {/* How the buyer gets the item (every listing) */}
+                <div
+                  ref={deliveryRef}
+                  tabIndex={-1}
+                  className={`bg-card rounded-3xl card-shadow p-5 flex flex-col gap-3 outline-none ${deliveryError ? "card-error" : ""}`}
+                  data-testid="handover-card"
+                >
+                  <label className="text-sm font-bold text-foreground">
+                    {t("sl_handover_title")} <span className="text-error">*</span>
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {DELIVERY_OPTIONS.map(opt => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => { setDeliveryMethod(opt.id); setDeliveryError(false); }}
+                        className={`min-h-11 rounded-xl text-xs font-bold border-2 px-1 py-2 leading-tight transition-colors ${
+                          deliveryMethod === opt.id
+                            ? "bg-secondary/10 border-secondary text-secondary"
+                            : "bg-muted border-transparent text-foreground hover:border-border"
+                        }`}
+                        data-testid={`handover-${opt.id}`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  {deliveryError && (
+                    <p className="text-xs text-error font-semibold flex items-center gap-1.5">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      {t("sl_err_handover")}
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground font-medium leading-relaxed">
+                    {deliveryMethod === "pickup" ? t("sl_handover_meet_hint", { city: city || t("sl_handover_no_city") })
+                      : deliveryMethod ? t("sl_handover_ship_hint")
+                      : t("sl_handover_hint")}
+                  </p>
+                </div>
 
                 {/* Preview card */}
                 {(getValues("title") || category) && (

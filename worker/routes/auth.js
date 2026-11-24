@@ -49,7 +49,8 @@ const LOGIN_FAILED = "Invalid email or password";
 const ADMIN_LOGIN_WINDOW_MS = 15 * MINUTE;
 const ADMIN_LOGIN_IP_MAX = 10;
 const ADMIN_LOGIN_ACCOUNT_MAX = 5;
-const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status";
+const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status, account_type";
+const ACCOUNT_TYPES = ["cosplayer", "maker", "studio"];
 // Avatars arrive already shrunk to max 512 px by the browser (encodeAvatar in
 // src/lib/imageUtils.js); the limits below leave room for that.
 const AVATAR_LIMITS = { maxWidth: 1024, maxHeight: 1024, maxBytes: 1024 * 1024 };
@@ -329,7 +330,7 @@ export function createAuthRoutes() {
 
   // PATCH /api/auth/me — username / bio / location.
   auth.patch("/me", requireAuth, async (c) => {
-    const { username, bio, location } = await readJson(c);
+    const { username, bio, location, account_type: accountType } = await readJson(c);
     const userId = c.get("userId");
     const db = c.env.DB;
     if (username !== undefined) {
@@ -351,6 +352,11 @@ export function createAuthRoutes() {
       return c.json({ error: "Invalid profile value" }, 400);
     }
     if (location !== undefined) { values.push(location || null); fields.push(`location = ?${values.length}`); }
+    // Cosplayer, costume maker or studio.
+    if (accountType !== undefined) {
+      if (!ACCOUNT_TYPES.includes(accountType)) return c.json({ error: "Invalid profile value" }, 400);
+      values.push(accountType); fields.push(`account_type = ?${values.length}`);
+    }
     if (fields.length === 0) return c.json({ error: "No fields to update" }, 400);
     values.push(userId);
     try {

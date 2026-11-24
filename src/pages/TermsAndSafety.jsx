@@ -13,6 +13,7 @@ import {
   Star,
   Camera,
   MessageCircle,
+  Truck,
 } from "lucide-react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 
@@ -224,6 +225,17 @@ export default function TermsAndSafety() {
                 </div>
               </Section>
 
+              <Section icon={Truck}         titleKey="tos_safety_s5_title" accent="primary"
+                open={!!openSections["tos_safety_s5_title"]} onToggle={() => toggleSection("tos_safety_s5_title")}>
+                <div className="space-y-2">
+                  <Rule n={1}>{t("tos_safety_s5_r1")}</Rule>
+                  <Rule n={2}>{t("tos_safety_s5_r2")}</Rule>
+                  <Rule n={3}>{t("tos_safety_s5_r3")}</Rule>
+                  <Rule n={4}>{t("tos_safety_s5_r4")}</Rule>
+                  <Rule n={5}>{t("tos_safety_s5_r5")}</Rule>
+                </div>
+              </Section>
+
               <div className="mb-3">
                 <p className="font-extrabold text-[13px] text-foreground/60 uppercase tracking-wider mb-2 px-1">
                   {t("tos_safety_tips_title")}
@@ -305,6 +317,7 @@ export default function TermsAndSafety() {
                   <Rule n={1}>{t("tos_t3_r1")}</Rule>
                   <Rule n={2}>{t("tos_t3_r2")}</Rule>
                   <Rule n={3}>{t("tos_t3_r3")}</Rule>
+                  <Rule n={4}>{t("tos_t3_r4")}</Rule>
                 </div>
               </Section>
 

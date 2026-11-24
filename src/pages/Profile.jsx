@@ -1,7 +1,7 @@
 import {
   Settings, LogOut, Package, Star, ShoppingBag, Heart, ChevronRight,
-  Wallet, ArrowDownToLine, CheckCircle2, Trash2, Tag, X, Loader2,
-  AlertCircle, TrendingUp, ShieldCheck, ScrollText, User, Search, MapPin
+  Wallet, CheckCircle2, Trash2, Tag, X, Loader2,
+  AlertCircle, ShieldCheck, ScrollText, User, Search, MapPin
 } from "lucide-react";
 import HeaderControls from "@/components/HeaderControls";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -16,7 +16,8 @@ import { useTranslation } from "react-i18next";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import ConfirmModal from "@/components/ConfirmModal";
 import { getThumbUrl } from "@/lib/imageUtils";
-import Price, { LariMark, LariAdornment } from "@/components/Price";
+import Price, { LariAdornment } from "@/components/Price";
+import AccountTypeBadge from "@/components/AccountTypeBadge";
 
 // ── Buyer Review Modal — seller rates the buyer after a sale ──────────────────
 function BuyerReviewModal({ listing, onClose, onSubmitted }) {
@@ -568,17 +569,7 @@ export default function Profile() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
-  const [balance, setBalance] = useState(Number(user?.balance || 0));
   const [listingsOpen, setListingsOpen] = useState(false);
-  const [balanceLoading, setBalanceLoading] = useState(true);
-
-  useEffect(() => {
-    if (!user) return;
-    api.wallet.balance()
-      .then((data) => setBalance(Number(data.balance || 0)))
-      .catch(() => setBalance(Number(user.balance || 0)))
-      .finally(() => setBalanceLoading(false));
-  }, [user]);
 
   if (!user) return null;
 
@@ -657,6 +648,7 @@ export default function Profile() {
             <h2 className="text-2xl font-black mt-3 text-foreground flex items-center gap-1.5">
               @{user.username}
               {user.is_verified && <VerifiedBadge size={18} />}
+              <AccountTypeBadge type={user.account_type} />
             </h2>
             {user.location && (
               <p className="text-sm text-muted-foreground font-medium mt-0.5 flex items-center gap-1 justify-center"><MapPin className="h-3.5 w-3.5 text-primary shrink-0" />{user.location}</p>
@@ -709,62 +701,8 @@ export default function Profile() {
         </button>
 
         {/* Wallet Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.08 }}
-          className="bg-gradient-to-br from-cta-from to-cta-to rounded-[2rem] p-5 text-white shadow-[0_8px_24px_rgba(124,58,237,0.3)] overflow-hidden relative"
-        >
-          <div className="absolute -right-8 -top-8 h-36 w-36 rounded-full bg-white/10 pointer-events-none" />
-          <div className="absolute -right-2 bottom-0 h-20 w-20 rounded-full bg-white/5 pointer-events-none" />
-          <div className="flex items-start justify-between relative">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <TrendingUp className="h-4 w-4 text-white/70" />
-                <p className="text-xs font-bold text-white/70 uppercase tracking-widest">{t("earnings")} (<LariMark className="!ml-0" />)</p>
-              </div>
-              {balanceLoading ? (
-                <div className="h-10 w-28 bg-white/20 rounded-xl animate-pulse mt-1" />
-              ) : (
-                <p className="text-4xl font-black tracking-tight mt-1"><Price value={balance} decimals={2} /></p>
-              )}
-              <p className="text-xs text-white/60 font-medium mt-1.5">{t("pr_total_traded")}</p>
-            </div>
-            <div className="flex items-center gap-1.5 bg-white/10 rounded-2xl px-3 py-2">
-              <TrendingUp className="h-4 w-4 text-white/80" />
-              <span className="text-xs font-bold text-white/80 whitespace-nowrap">{t("pr_sales_count", { count: user.sales_count || 0 })}</span>
-            </div>
-          </div>
-          <div className="mt-5 flex items-center justify-between bg-white/10 rounded-2xl px-4 py-3">
-            <div className="text-center">
-              <p className="text-lg font-black text-white">{user.sales_count || 0}</p>
-              <p className="text-[10px] font-bold text-white/60 uppercase tracking-wide">{t("salesLabel")}</p>
-            </div>
-            <div className="w-px h-8 bg-white/20" />
-            <div className="text-center">
-              <p className="text-lg font-black text-white"><Price value={balance > 0 ? balance : 0} /></p>
-              <p className="text-[10px] font-bold text-white/60 uppercase tracking-wide">{t("pr_earned")}</p>
-            </div>
-            <div className="w-px h-8 bg-white/20" />
-            <div className="text-center flex flex-col items-center">
-              <p className="text-lg font-black text-white">
-                {balance >= 500 ? "🥇" : balance >= 100 ? "🥈" : "🥉"}
-              </p>
-              <p className="text-[10px] font-bold text-white/60 uppercase tracking-wide">{t("pr_rank")}</p>
-            </div>
-          </div>
-          {balance <= 0 && (
-            <p className="text-center text-[10px] text-white/50 mt-2 font-medium">
-              {t("pr_track_hint")}
-            </p>
-          )}
-          {/* Withdrawals are switched off on the server for now (it answers
-              "not available yet"), so the card says so instead of offering a form. */}
-          <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-white/70 mt-3 font-semibold" data-testid="withdraw-coming-soon">
-            <ArrowDownToLine className="h-3.5 w-3.5" />
-            {t("pr_withdraw_soon")}
-          </p>
-        </motion.div>
+        {/* (The old "Earnings" card is gone: Cosmeo never handles money, and the
+            stats above already show sales and ratings. Ranks will get a card here.) */}
 
         {/* My Listings */}
         <motion.div

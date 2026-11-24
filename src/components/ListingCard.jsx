@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Heart, Star, MapPin, Package } from "lucide-react";
+import { Heart, Star, MapPin, Package, Truck } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
@@ -54,6 +54,7 @@ export default function ListingCard({ listing, index = 0 }) {
 
   const isRent = listing.is_for_rent && listing.rent_price;
   const isSale = listing.is_for_sale && listing.price;
+  const ships = listing.delivery_method === "shipping" || listing.delivery_method === "both";
 
   return (
     <motion.div
@@ -101,6 +102,16 @@ export default function ListingCard({ listing, index = 0 }) {
             >
               <Heart className={cn("h-4 w-4 transition-colors", isLiked ? "fill-secondary text-secondary" : "")} />
             </button>
+
+            {/* Ships across Georgia — bottom left */}
+            {ships && (
+              <div className="absolute left-2.5 bottom-2.5">
+                <span className="flex items-center gap-1 text-[10px] font-bold bg-card/90 text-foreground backdrop-blur-sm px-2 py-0.5 rounded-full shadow" data-testid="chip-ships">
+                  <Truck className="h-3 w-3" />
+                  {t("card_ships")}
+                </span>
+              </div>
+            )}
 
             {/* Type chip — top left */}
             {isRent && !isSale && (

@@ -62,7 +62,8 @@ const createListingSchema = z.object({
   .refine((d) => !d.is_for_rent || (d.deposit_amount != null && d.deposit_amount > 0), { message: "Refundable security deposit is required for rental listings", path: ["deposit_amount"] })
   .refine((d) => !d.is_for_rent || !!d.rental_duration, { message: "Rental duration is required for rental listings", path: ["rental_duration"] })
   .refine((d) => !d.is_for_rent || d.rental_duration !== "custom" || d.rental_duration_custom.trim().length > 0, { message: "Please specify the custom rental duration", path: ["rental_duration_custom"] })
-  .refine((d) => !d.is_for_rent || !!d.delivery_method, { message: "Please select a pickup/shipping option for rental listings", path: ["delivery_method"] });
+  // Every listing says how it is handed over: meet in person, ship, or both.
+  .refine((d) => !!d.delivery_method, { message: "Please choose how the buyer gets the item: meet in person, ship, or both.", path: ["delivery_method"] });
 
 const listings = new Hono();
 
@@ -115,6 +116,8 @@ listings.get("/", async (c) => {
     where.push(`(l.title LIKE ${p} ESCAPE '\\' OR l.fandom LIKE ${p} ESCAPE '\\' OR l.description LIKE ${p} ESCAPE '\\')`);
   }
   if (category) { params.push(category.slice(0, 50)); where.push(`l.category = ?${params.length}`); }
+  // "Ships across Georgia" filter. Listings from before this option existed count as meet-in-person.
+  if (c.req.query("ships") === "1") where.push("l.delivery_method IN ('shipping', 'both')");
   // Browse sends "rentals" / "sale" / "under50"; old display values still accepted.
   if (filter === "rentals" || filter === "Rentals") where.push("l.is_for_rent = 1");
   else if (filter === "sale" || filter === "For Sale") where.push("l.is_for_sale = 1");
@@ -124,7 +127,7 @@ listings.get("/", async (c) => {
     `SELECT l.*,
             u.username AS seller_username, u.avatar_url AS seller_avatar, u.rating AS seller_rating,
             u.review_count AS seller_review_count, u.location AS seller_location,
-            u.is_verified AS seller_is_verified,
+            u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
             ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}
      FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE ${where.join(" AND ")}
@@ -138,7 +141,7 @@ listings.get("/trending", async (c) => {
   const rows = await all(c.env.DB,
     `SELECT l.*,
             u.username AS seller_username, u.avatar_url AS seller_avatar, u.rating AS seller_rating,
-            u.is_verified AS seller_is_verified,
+            u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
             ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}
      FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE l.is_active = 1 AND l.status = 'active' AND ${SELLER_VISIBLE}
@@ -163,7 +166,7 @@ listings.get("/user/:userId", async (c) => {
   if (!sellerId) return c.json([]);
   const self = sellerId === c.get("userId");
   const rows = await all(c.env.DB,
-    `SELECT l.*, u.is_verified AS seller_is_verified, ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}
+    `SELECT l.*, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type, ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}
      FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE l.seller_id = ?1 AND l.status <> 'deleted' ${self ? "" : `AND ${SELLER_VISIBLE}`}
      ORDER BY l.created_at DESC, l.id DESC`, sellerId);
@@ -195,7 +198,7 @@ listings.get("/:id", async (c) => {
     `SELECT l.*,
             u.username AS seller_username, u.avatar_url AS seller_avatar, u.rating AS seller_rating,
             u.review_count AS seller_review_count, u.bio AS seller_bio, u.sales_count AS seller_sales,
-            u.location AS seller_location, u.is_verified AS seller_is_verified,
+            u.location AS seller_location, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
             u.is_banned AS seller_is_banned, u.deleted_at AS seller_deleted_at,
             ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL},
             EXISTS (SELECT 1 FROM favorites WHERE user_id = ?2 AND listing_id = l.id) AS is_favorited
@@ -252,7 +255,8 @@ listings.post("/", async (c) => {
   const imageError = await checkImages(c, d.images);
   if (imageError) return c.json({ error: imageError }, 400);
 
-  // Rental-only fields are stored only for rentals (as before).
+  // Rental-only fields are stored only for rentals (as before); the handover
+  // method (meet / ship / both) is stored for every listing.
   const rent = d.is_for_rent;
   const values = [
     userId, d.title.trim(), d.description, d.is_for_sale ? d.price : null, rent ? d.rent_price : null,
@@ -261,7 +265,7 @@ listings.post("/", async (c) => {
     rent && d.rental_duration === "custom" ? d.rental_duration_custom : null,
     rent ? (d.height_range || null) : null, rent ? (d.measurements || null) : null, rent ? (d.shoe_size || null) : null,
     JSON.stringify(rent ? d.included_items : []),
-    rent ? (d.care_instructions || null) : null, rent ? d.delivery_method : null, rent ? (d.damage_policy || null) : null,
+    rent ? (d.care_instructions || null) : null, d.delivery_method, rent ? (d.damage_policy || null) : null,
     isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT,
   ];
   // The beta limit is re-checked INSIDE the insert, so two parallel requests

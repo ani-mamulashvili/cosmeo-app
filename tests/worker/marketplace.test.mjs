@@ -86,7 +86,7 @@ async function uploadPhotos(token, n = 1) {
 }
 const validListing = (images, extra = {}) => ({
   title: "Genshin Raiden cosplay set", description: "Full costume, worn once, very good condition.",
-  category: "outfit", is_for_sale: true, is_for_rent: false, price: 120, images, ...extra,
+  category: "outfit", is_for_sale: true, is_for_rent: false, price: 120, images, delivery_method: "pickup", ...extra,
 });
 
 const results = [];
@@ -181,17 +181,31 @@ await test("C1", "create: unverified email → 403 email_not_verified; valid sal
 });
 await test("C2", "rental listing: required rental fields enforced with the old messages; valid rental stores deposit, duration, items", async () => {
   await resetDb(); const a = await userWithToken("alice"); const urls = await uploadPhotos(a.token, 1);
-  const base = validListing(urls, { is_for_sale: false, is_for_rent: true, price: null, rent_price: 15 });
+  const base = validListing(urls, { is_for_sale: false, is_for_rent: true, price: null, rent_price: 15, delivery_method: null });
   const cases = [
     [{ deposit_amount: null }, "Refundable security deposit is required for rental listings"],
     [{ deposit_amount: 40 }, "Rental duration is required for rental listings"],
     [{ deposit_amount: 40, rental_duration: "custom" }, "Please specify the custom rental duration"],
-    [{ deposit_amount: 40, rental_duration: "1_week" }, "Please select a pickup/shipping option for rental listings"],
+    [{ deposit_amount: 40, rental_duration: "1_week" }, "Please choose how the buyer gets the item: meet in person, ship, or both."],
   ];
   for (const [extra, msg] of cases) assert.equal((await call("POST", "/api/listings", { ...base, ...extra }, a.token)).body.error, msg);
   const ok = await call("POST", "/api/listings", { ...base, deposit_amount: 40, rental_duration: "1_week", delivery_method: "pickup", included_items: ["wig", "props"] }, a.token);
   assert.equal(ok.status, 201, ok.text);
   assert.equal(ok.body.is_for_rent, true); assert.equal(ok.body.deposit_amount, 40); assert.deepEqual(ok.body.included_items, ["wig", "props"]); assert.equal(ok.body.price, null);
+});
+await test("C2b", "handover: every listing needs meet / ship / both (sales too); stored; 'ships across Georgia' filter", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const urls = await uploadPhotos(a.token, 3);
+  const missing = await call("POST", "/api/listings", validListing([urls[0]], { delivery_method: undefined }), a.token);
+  assert.equal(missing.status, 400); assert.match(missing.body.error, /meet in person, ship, or both/);
+  assert.equal((await call("POST", "/api/listings", validListing([urls[0]], { delivery_method: "teleport" }), a.token)).status, 400);
+  const ids = {};
+  for (const [i, how] of ["pickup", "shipping", "both"].entries()) {
+    const r = await call("POST", "/api/listings", validListing([urls[i]], { delivery_method: how, title: `Cosplay costume set number ${i + 1}` }), a.token);
+    assert.equal(r.status, 201, r.text); assert.equal(r.body.delivery_method, how, "stored for a sale listing"); ids[how] = r.body.id;
+  }
+  const ships = await call("GET", "/api/listings?ships=1", undefined, a.token);
+  assert.deepEqual(ships.body.map((l) => l.id).sort(), [ids.shipping, ids.both].sort());
+  assert.equal((await call("GET", "/api/listings", undefined, a.token)).body.length, 3);
 });
 await test("C3", "validation: placeholder title, short description, bad category, neither sale nor rent, no price, no images, >5 images, unknown included item, huge text → 400; nothing created", async () => {
   await resetDb(); const a = await userWithToken("alice"); const urls = await uploadPhotos(a.token, 1);

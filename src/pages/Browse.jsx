@@ -33,6 +33,7 @@ export default function Browse() {
     { id: "rentals",  label: t("rentals")  },
     { id: "sale",     label: t("forSale")  },
     { id: "under50",  label: t("under50")  },
+    { id: "ships",    label: t("filter_ships") },
     { id: "costumes", label: t("costumes") },
     { id: "props",    label: t("props")    },
   ];
@@ -50,6 +51,7 @@ export default function Browse() {
         if (activeFilter === "rentals")  params.filter = "rentals";
         if (activeFilter === "sale")     params.filter = "sale";
         if (activeFilter === "under50")  params.filter = "under50";
+        if (activeFilter === "ships")    params.ships = "1";
         // Listings store costumes under the "outfit" category (see Sell.jsx).
         if (activeFilter === "costumes") params.category = "outfit";
         if (activeFilter === "props")    params.category = "prop";

@@ -62,6 +62,7 @@ export default function Settings() {
       .regex(/^[a-zA-Z0-9_.]+$/, t("usernamePattern")),
     bio: z.string().max(200, t("bioMax")),
     location: z.string(),
+    account_type: z.enum(["cosplayer", "maker", "studio"]),
   });
 
   const {
@@ -76,6 +77,7 @@ export default function Settings() {
       username: user?.username || "",
       bio: user?.bio || "",
       location: user?.location || "",
+      account_type: user?.account_type || "cosplayer",
     },
   });
 
@@ -150,6 +152,7 @@ export default function Settings() {
         username: data.username.trim(),
         bio: data.bio,
         location: data.location || null,
+        account_type: data.account_type,
       });
 
       const merged = newAvatarUrl ? { ...updated, avatar_url: newAvatarUrl } : updated;
@@ -158,6 +161,7 @@ export default function Settings() {
         username: merged.username,
         bio: merged.bio || "",
         location: merged.location || "",
+        account_type: merged.account_type || "cosplayer",
       });
 
       setPendingAvatarFile(null);
@@ -314,6 +318,29 @@ export default function Settings() {
             {errors.location && (
               <p className="text-xs text-error font-medium">{errors.location.message}</p>
             )}
+          </div>
+        </div>
+
+        {/* ── I am a… (cosplayer / costume maker / studio) ─────────────── */}
+        <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-3" data-testid="account-type-card">
+          <div>
+            <p className="text-sm font-bold text-foreground">{t("acct_title")}</p>
+            <p className="text-xs text-muted-foreground font-medium mt-0.5">{t("acct_hint")}</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {["cosplayer", "maker", "studio"].map((type) => (
+              <label
+                key={type}
+                className={`min-h-11 rounded-xl text-xs font-bold border-2 px-1 py-2 leading-tight flex items-center justify-center text-center cursor-pointer transition-colors ${
+                  watch("account_type") === type
+                    ? "bg-secondary/10 border-secondary text-secondary"
+                    : "bg-muted border-transparent text-foreground hover:border-border"
+                }`}
+              >
+                <input type="radio" value={type} {...register("account_type")} className="sr-only" data-testid={`acct-${type}`} />
+                {t(`acct_${type}`)}
+              </label>
+            ))}
           </div>
         </div>
 

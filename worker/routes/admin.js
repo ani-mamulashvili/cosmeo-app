@@ -304,7 +304,7 @@ admin.get("/users", async (c) => {
   params.push(limit, offset);
   const { results } = await c.env.DB.prepare(
     `SELECT u.id, u.username, u.email, u.avatar_url, u.is_admin, u.is_verified, u.is_banned,
-            u.warning_count, u.sales_count, u.rating, u.review_count, u.created_at, u.access_status,
+            u.warning_count, u.sales_count, u.rating, u.review_count, u.created_at, u.access_status, u.account_type,
             (SELECT count(*) FROM listings WHERE seller_id = u.id AND status <> 'deleted') AS listings_count
      FROM users u
      WHERE ${where.join(" AND ")}

@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import ConfirmModal from "@/components/ConfirmModal";
 import { getThumbUrl } from "@/lib/imageUtils";
+import AccountTypeBadge from "@/components/AccountTypeBadge";
 
 // Promise-based confirmation for destructive moderation actions (delete
 // listing, ban user). Usage:
@@ -392,6 +393,7 @@ function UsersTab({ toast }) {
                 <p className="font-extrabold text-[14px] text-foreground flex items-center gap-1.5">
                   @{u.username}
                   {u.is_verified && <VerifiedBadge size={15} />}
+                  <AccountTypeBadge type={u.account_type} />
                   {u.is_admin && <span className="text-[10px] font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">ADMIN</span>}
                   {u.is_banned && <span className="text-[10px] font-bold bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 px-1.5 py-0.5 rounded-full">დაბლოკილი</span>}
                 </p>

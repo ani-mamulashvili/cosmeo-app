@@ -18,6 +18,7 @@ import VerifiedBadge from "@/components/VerifiedBadge";
 import ConfirmModal from "@/components/ConfirmModal";
 import { getThumbUrl } from "@/lib/imageUtils";
 import Price from "@/components/Price";
+import AccountTypeBadge from "@/components/AccountTypeBadge";
 
 // ── Image Gallery — contained aspect-ratio hero + click-through thumbnails ──
 // Never full page height: the main frame is capped by an aspect ratio, and
@@ -484,7 +485,9 @@ export default function ItemDetail() {
   const hasIncludedItems = Array.isArray(listing.included_items) && listing.included_items.length > 0;
   const hasSizeInfo = !!(listing.size || listing.height_range || listing.measurements || listing.shoe_size);
   const hasRentalRules = listing.is_for_rent && !!(listing.deposit_amount || rentalDurationText || listing.care_instructions || listing.damage_policy);
-  const hasDelivery = !!(listing.delivery_method || listing.location || listing.seller_location);
+  // Listings from before the handover option existed were meet-in-person only.
+  const deliveryMethod = listing.delivery_method || "pickup";
+  const hasDelivery = true;
 
   // ── Shared CTA block — rendered once in the sticky right panel, used on
   // both mobile (flows right after the gallery) and desktop (sticky sidebar).
@@ -660,6 +663,7 @@ export default function ItemDetail() {
                   <p className="font-extrabold text-foreground text-sm leading-tight flex items-center gap-1.5 truncate">
                     {listing.seller_username}
                     {listing.seller_is_verified && <VerifiedBadge size={14} />}
+                    <AccountTypeBadge type={listing.seller_account_type} />
                   </p>
                   <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mt-0.5">
                     <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
@@ -808,7 +812,7 @@ export default function ItemDetail() {
 
           <InfoSection icon={Truck} title={t("deliveryOptionsSection")} hasContent={hasDelivery}>
             <div className="space-y-0.5">
-              <DetailRow label={t("deliveryMethodLabel")} value={listing.delivery_method && t(`delivery_${listing.delivery_method}`)} />
+              <DetailRow label={t("deliveryMethodLabel")} value={t(`delivery_${deliveryMethod}`)} />
               <DetailRow label={t("locationLabel")} value={listing.location || listing.seller_location} />
             </div>
           </InfoSection>
@@ -823,6 +827,7 @@ export default function ItemDetail() {
                 <p className="font-extrabold text-foreground text-sm leading-tight flex items-center gap-1.5 truncate">
                   {listing.seller_username}
                   {listing.seller_is_verified && <VerifiedBadge size={14} />}
+                    <AccountTypeBadge type={listing.seller_account_type} />
                 </p>
                 <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mt-0.5 flex-wrap">
                   <span className="flex items-center gap-1">
@@ -887,6 +892,7 @@ export default function ItemDetail() {
                     <p className="font-extrabold text-foreground leading-tight flex items-center gap-1.5">
                       {listing.seller_username}
                       {listing.seller_is_verified && <VerifiedBadge size={14} />}
+                    <AccountTypeBadge type={listing.seller_account_type} />
                     </p>
                     <p className="text-xs text-muted-foreground font-medium line-clamp-1">{listing.title}</p>
                   </div>

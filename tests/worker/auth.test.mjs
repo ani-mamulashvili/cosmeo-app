@@ -441,6 +441,20 @@ await test("P2", "avatar upload: bytes checked, stored with real type, old file 
   assert.equal((await call("POST", "/api/auth/delete-account", { confirmation: "DELETE" }, r.body.token)).status, 200);
   assert.equal(await MEDIA.head(key2), null, "avatar file deleted with the account");
 });
+await test("P3", "account type: cosplayer by default; maker / studio can be chosen; anything else refused", async () => {
+  await resetDb();
+  const r = await call("POST", "/api/auth/register", { username: "maker1", email: "maker1@example.com", password: "pw123456" });
+  assert.equal((await call("GET", "/api/auth/me", undefined, r.body.token)).body.account_type, "cosplayer");
+  for (const type of ["maker", "studio", "cosplayer"]) {
+    const p = await call("PATCH", "/api/auth/me", { account_type: type }, r.body.token);
+    assert.equal(p.status, 200, p.text); assert.equal(p.body.account_type, type);
+  }
+  for (const bad of ["admin", "", 5, null]) {
+    const p = await call("PATCH", "/api/auth/me", { account_type: bad }, r.body.token);
+    assert.equal(p.status, 400, String(bad)); assert.equal(p.body.error, "Invalid profile value");
+  }
+  assert.equal((await byId(r.body.user.id)).account_type, "cosplayer");
+});
 await test("D1", "delete-account: scrubbed, audit row, sessions revoked, email free again", async () => {
   await resetDb();
   const r = await call("POST", "/api/auth/register", { username: "leaver", email: "leaver@example.com", password: "pw123456" });

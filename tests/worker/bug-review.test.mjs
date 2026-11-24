@@ -84,7 +84,7 @@ async function uploadPhotos(token, n = 1) {
 }
 const validListing = (images) => ({
   title: "Genshin Raiden cosplay set", description: "Full costume, worn once, very good condition.",
-  category: "outfit", is_for_sale: true, is_for_rent: false, price: 120, images,
+  category: "outfit", is_for_sale: true, is_for_rent: false, price: 120, images, delivery_method: "pickup",
 });
 
 const results = [];
