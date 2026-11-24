@@ -88,6 +88,17 @@ async function createAuthToken(db, userId, type, expiresInHours) {
   return token;
 }
 
+// A "used at" value unique to THIS request: the current time with random
+// extra digits (still a valid ISO timestamp, e.g. …58.199123456Z). The step
+// after claiming a one-time token checks for exactly this value, so when two
+// requests use the same link in the same millisecond, only the one that
+// really claimed it can change anything (a plain timestamp let the loser
+// overwrite the password too).
+function claimMarker() {
+  const digits = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b % 10).join("");
+  return nowIso().replace(/Z$/, `${digits}Z`);
+}
+
 // Finds an unused, unexpired one-time token of `type`, by hash, belonging to
 // an account that is not deleted.
 async function findAuthToken(db, rawToken, type, now) {
@@ -319,6 +330,11 @@ export function createAuthRoutes() {
     const values = [];
     if (username !== undefined) { values.push(username.trim()); fields.push(`username = ?${values.length}`); }
     if (bio !== undefined) { values.push(typeof bio === "string" ? bio : ""); fields.push(`bio = ?${values.length}`); }
+    // Location must be text (or empty / null to clear it). Anything else used
+    // to reach the database and crash with a 500.
+    if (location !== undefined && location !== null && typeof location !== "string") {
+      return c.json({ error: "Invalid profile value" }, 400);
+    }
     if (location !== undefined) { values.push(location || null); fields.push(`location = ?${values.length}`); }
     if (fields.length === 0) return c.json({ error: "No fields to update" }, 400);
     values.push(userId);
@@ -411,10 +427,22 @@ export function createAuthRoutes() {
     const db = c.env.DB;
     const now = nowIso();
     const row = await findAuthToken(db, token, "email_verification", now);
-    if (!row) return c.json({ error: "Invalid or expired verification link" }, 400);
+    if (!row) {
+      // The same link opened again (another device, a refresh, a mail app
+      // that opens links twice): if it was already used and the email IS
+      // verified, say so instead of showing a scary "invalid link". No new
+      // session is issued — a used link must never sign anyone in again.
+      const used = await first(db,
+        `SELECT u.email_verified FROM auth_tokens t JOIN users u ON u.id = t.user_id
+         WHERE t.token_hash = ?1 AND t.type = 'email_verification' AND t.used_at IS NOT NULL AND u.deleted_at IS NULL`,
+        await hashToken(token));
+      if (used && bool(used.email_verified)) return c.json({ success: true, already_verified: true });
+      return c.json({ error: "Invalid or expired verification link" }, 400);
+    }
+    const marker = claimMarker();
     const results = await db.batch([
-      db.prepare("UPDATE auth_tokens SET used_at = ?2 WHERE id = ?1 AND used_at IS NULL").bind(row.id, now),
-      db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?1 AND EXISTS (SELECT 1 FROM auth_tokens WHERE id = ?2 AND used_at = ?3)").bind(row.user_id, row.id, now),
+      db.prepare("UPDATE auth_tokens SET used_at = ?2 WHERE id = ?1 AND used_at IS NULL").bind(row.id, marker),
+      db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?1 AND EXISTS (SELECT 1 FROM auth_tokens WHERE id = ?2 AND used_at = ?3)").bind(row.user_id, row.id, marker),
     ]);
     if (results[0].meta.changes !== 1) return c.json({ error: "Invalid or expired verification link" }, 400);
     const user = await first(db,
@@ -464,9 +492,10 @@ export function createAuthRoutes() {
       return c.json({ error: `Admin passwords must be at least ${ADMIN_MIN_PASSWORD_LENGTH} characters.` }, 400);
     }
     const hashedPassword = await hashPassword(password);
+    const marker = claimMarker();
     const results = await db.batch([
-      db.prepare("UPDATE auth_tokens SET used_at = ?2 WHERE id = ?1 AND used_at IS NULL").bind(row.id, now),
-      db.prepare("UPDATE users SET password_hash = ?2 WHERE id = ?1 AND EXISTS (SELECT 1 FROM auth_tokens WHERE id = ?3 AND used_at = ?4)").bind(row.user_id, hashedPassword, row.id, now),
+      db.prepare("UPDATE auth_tokens SET used_at = ?2 WHERE id = ?1 AND used_at IS NULL").bind(row.id, marker),
+      db.prepare("UPDATE users SET password_hash = ?2 WHERE id = ?1 AND EXISTS (SELECT 1 FROM auth_tokens WHERE id = ?3 AND used_at = ?4)").bind(row.user_id, hashedPassword, row.id, marker),
     ]);
     if (results[0].meta.changes !== 1) return c.json({ error: "Invalid or expired reset link" }, 400);
     const user = await first(db,

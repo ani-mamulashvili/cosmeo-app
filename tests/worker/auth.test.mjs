@@ -280,7 +280,9 @@ await test("H1", "verification + reset tokens: DB holds only a SHA-256 hash; the
   assert.equal((await call("POST", "/api/auth/verify-email", { token: row.token_hash })).status, 400, "the hash is not a usable token");
   const v = await call("POST", "/api/auth/verify-email", { token: vt });
   assert.equal(v.status, 200); assert.equal(v.body.user.email_verified, true);
-  assert.equal((await call("POST", "/api/auth/verify-email", { token: vt })).status, 400, "single use");
+  // Single use: opening it again signs nobody in (no token), it only says "already verified".
+  const again = await call("POST", "/api/auth/verify-email", { token: vt });
+  assert.deepEqual([again.status, again.body], [200, { success: true, already_verified: true }], "single use");
   const r = await withMail(() => call("POST", "/api/auth/forgot-password", { email: "hashy@example.com" }, undefined, { env: mailEnv() }));
   const rt = tokenFrom(r[0]);
   assert.equal((await call("POST", "/api/auth/validate-reset-token", { token: rt })).body.valid, true);
