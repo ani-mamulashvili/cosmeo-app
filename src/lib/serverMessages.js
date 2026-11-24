@@ -72,7 +72,7 @@ const EXACT = {
   "Refundable security deposit is required for rental listings": "ქირავდებისას საჭიროა დასაბრუნებელი დეპოზიტი",
   "Rental duration is required for rental listings": "მიუთითე ქირის ვადა",
   "Please specify the custom rental duration": "მიუთითე ქირის ვადა",
-  "Please choose how the buyer gets the item: meet in person, ship, or both.": "აირჩიე, როგორ მიიღებს მყიდველი ნივთს: შეხვედრით, მიწოდებით თუ ორივე.",
+  "Please choose how the buyer gets the item: pickup, shipping, or both.": "აირჩიე, როგორ მიიღებს მყიდველი ნივთს: თვითგატანა, მიწოდება ან ორივე.",
   "Invalid filter": "ფილტრი არასწორია",
   // Photos
   "Upload failed": "ატვირთვა ვერ მოხერხდა",

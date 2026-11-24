@@ -186,17 +186,17 @@ await test("C2", "rental listing: required rental fields enforced with the old m
     [{ deposit_amount: null }, "Refundable security deposit is required for rental listings"],
     [{ deposit_amount: 40 }, "Rental duration is required for rental listings"],
     [{ deposit_amount: 40, rental_duration: "custom" }, "Please specify the custom rental duration"],
-    [{ deposit_amount: 40, rental_duration: "1_week" }, "Please choose how the buyer gets the item: meet in person, ship, or both."],
+    [{ deposit_amount: 40, rental_duration: "1_week" }, "Please choose how the buyer gets the item: pickup, shipping, or both."],
   ];
   for (const [extra, msg] of cases) assert.equal((await call("POST", "/api/listings", { ...base, ...extra }, a.token)).body.error, msg);
   const ok = await call("POST", "/api/listings", { ...base, deposit_amount: 40, rental_duration: "1_week", delivery_method: "pickup", included_items: ["wig", "props"] }, a.token);
   assert.equal(ok.status, 201, ok.text);
   assert.equal(ok.body.is_for_rent, true); assert.equal(ok.body.deposit_amount, 40); assert.deepEqual(ok.body.included_items, ["wig", "props"]); assert.equal(ok.body.price, null);
 });
-await test("C2b", "handover: every listing needs meet / ship / both (sales too); stored; 'ships across Georgia' filter", async () => {
+await test("C2b", "handover: every listing needs pickup / shipping / both (sales too); stored; shipping filter", async () => {
   await resetDb(); const a = await userWithToken("alice"); const urls = await uploadPhotos(a.token, 3);
   const missing = await call("POST", "/api/listings", validListing([urls[0]], { delivery_method: undefined }), a.token);
-  assert.equal(missing.status, 400); assert.match(missing.body.error, /meet in person, ship, or both/);
+  assert.equal(missing.status, 400); assert.match(missing.body.error, /pickup, shipping, or both/);
   assert.equal((await call("POST", "/api/listings", validListing([urls[0]], { delivery_method: "teleport" }), a.token)).status, 400);
   const ids = {};
   for (const [i, how] of ["pickup", "shipping", "both"].entries()) {

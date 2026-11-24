@@ -62,8 +62,9 @@ const createListingSchema = z.object({
   .refine((d) => !d.is_for_rent || (d.deposit_amount != null && d.deposit_amount > 0), { message: "Refundable security deposit is required for rental listings", path: ["deposit_amount"] })
   .refine((d) => !d.is_for_rent || !!d.rental_duration, { message: "Rental duration is required for rental listings", path: ["rental_duration"] })
   .refine((d) => !d.is_for_rent || d.rental_duration !== "custom" || d.rental_duration_custom.trim().length > 0, { message: "Please specify the custom rental duration", path: ["rental_duration_custom"] })
-  // Every listing says how it is handed over: meet in person, ship, or both.
-  .refine((d) => !!d.delivery_method, { message: "Please choose how the buyer gets the item: meet in person, ship, or both.", path: ["delivery_method"] });
+  // Every listing says how it is handed over: pickup, shipping, or both. How the
+  // two people then arrange delivery and payment is up to them.
+  .refine((d) => !!d.delivery_method, { message: "Please choose how the buyer gets the item: pickup, shipping, or both.", path: ["delivery_method"] });
 
 const listings = new Hono();
 
