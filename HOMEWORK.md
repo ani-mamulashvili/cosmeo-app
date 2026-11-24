@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 23 Nov 2026, late evening)
+# Cosmeo — homework & handover (updated 24 Nov 2026, after the deploy)
 
 
 ## Where things are
@@ -11,7 +11,10 @@
 - **Website:** https://www.cosmeo.shop (cosmeo.shop redirects to www with a 301 rule).
   Admin sign-in: https://www.cosmeo.shop/secret-admin-gate
 - **Cloudflare:** Worker `cosmeo`, D1 `cosmeo`, R2 `cosmeo-media-prod`. Version URLs (preview URLs) are OFF.
-- **Live version right now:** `741a2a66` (from 23 Nov 12:25 UTC). None of today's work below is live yet.
+- **Live version right now:** `1bd80339` (deployed 24 Nov ~01:45 UTC from `main` @ `048337d`, from the home PC).
+  Everything under "Done" below is live. Checked after deploy: JWT_SECRET present, preview URLs off,
+  custom domains + daily clean-up schedule (03:17 UTC, log-only) in place, live API/pages respond correctly.
+  Previous version for rollback: `741a2a66`.
 
 ## Done today
 1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
@@ -29,7 +32,7 @@
 11. Tests: `npm run build` then `npm run test:worker` → 10 of 10 suites pass (local only).
 
 ## Homework (owner, on the PC / in browsers)
-1. **Deploy** (PowerShell, one command at a time):
+1. ~~Deploy~~ — **done 24 Nov** (version `1bd80339`). For future deploys (PowerShell, one command at a time):
    `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run build` → `npx.cmd wrangler deploy`
    Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → `741a2a66` → Rollback.
    (Deploying from the cloud workspace is not possible: its proxy breaks Cloudflare's asset upload.)
