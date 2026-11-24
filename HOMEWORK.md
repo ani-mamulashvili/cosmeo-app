@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 24 Nov 2026, after the bug-review deploy)
+# Cosmeo — homework & handover (updated 25 Nov 2026: step 1, cleanup and reorganization merged)
 
 
 ## Where things are
@@ -16,6 +16,8 @@
   live database just before (restore point taken 02:52 UTC). Checked after deploy: pages and API respond, custom domains
   + daily clean-up schedule (03:17 UTC, log-only) in place, human check correctly off (no Turnstile keys yet).
   Previous version for rollback: `491efb5b` (before that: `1bd80339`). A code rollback keeps the `0005` database change, which is fine.
+- **Waiting to be deployed:** items 14–16 below are in `main` but NOT live yet. They need database update `0006`
+  (account type) BEFORE the deploy — see homework 1.
 
 ## Done today
 1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
@@ -43,9 +45,24 @@
     used the same browser or connection (stored only as scrambled codes, deleted after 90 days unused); optional
     Cloudflare Turnstile human check on sign-up (off until the owner adds the keys, see homework 8); Terms updated.
     Also live: "Withdrawals coming soon" on Profile and the new README.md.
+14. Business model decided (24 Nov): mymarket / Facebook Marketplace style — buyers and sellers pay each other
+    directly; Cosmeo earns only from its own services later (3 free listings; extra listing 2 ლ / 30 days, boost
+    2 ლ / 3 days, spotlight 5 ლ / 3 days, shop plan for makers ~15 ლ / month — all hidden until card payments
+    exist). Ranks give free boosts. Full analysis: the "Cosmeo — Full Analysis & Roadmap" doc on claude.ai.
+    Step 1 of the rebuild (in `main`, not live): every listing says pickup / shipping / both (+ "Shipping" filter),
+    shipping tips and updated Terms, the old "Earnings" card removed from Profile, "costume maker / studio" badge,
+    chat scam warnings (links; warnings also for the person receiving a risky message).
+15. Cleanup (in `main`, not live): Neon leftovers, 54 unused packages, the wallet, unused routes, helpers, texts
+    and icons removed; the "Hidden defect" guide now shows in the safety page; AGENTS.md without Neon wording.
+16. Reorganization (in `main`, not live): code checker (`npm run lint`, 0 problems; it caught a "Mark as sold" bug
+    before release); pages grouped into folders; admin dashboard, item page, profile and Sell form split into
+    small files (see the folder map in README.md). No visible change. Tests: 11 of 11 suites pass.
 
 ## Homework (owner, on the PC / in browsers)
-1. ~~Deploy~~ — **done 24 Nov** (latest: version `e26922ed`). For future deploys (PowerShell, one command at a time):
+1. **Deploy the new `main`** (items 14–16). FIRST apply database update 0006:
+   `npx.cmd wrangler d1 migrations apply cosmeo --remote` — then deploy as below. Afterwards check: Sell asks
+   "how does the buyer get it?", catalog has a "Shipping" filter, Settings has "I am a…".
+   Deploy steps (PowerShell, one command at a time):
    `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run lint` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
    Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → pick the previous version (now `491efb5b`) → Rollback.
    If a new file appears in `migrations/`, first run `npx.cmd wrangler d1 migrations apply cosmeo --remote` (live database — ask first).
@@ -68,15 +85,16 @@
 - Workers Paid: real data shows ~1% of requests above the free plan's 10 ms CPU limit (slowest ~41 ms) — no failures yet, upgrade before inviting users.
 
 ## Next coding tasks (can be done in the cloud workspace)
-- ~~Technical bug review~~ — done 24 Nov (see Done, item 12). Admin listing feature/delete and account deletion
-  were checked by automated tests only (not clicked through in a browser) — worth a quick manual try.
-- **Ranks, verification, payments:** plan written, waiting for the owner's decisions. The site stays CLOSED
-  (waitlist on) until these are done.
-- **Invite codes in the admin dashboard:** parked by the owner for now.
+- **Step 2 — Deals:** "we have a deal" from the chat, the seller marks it sold to that buyer, the buyer confirms;
+  reviews only after a confirmed deal. Then **step 3 — ranks and boosts** (Newbie, Hero, Champion, Legend;
+  free monthly boosts; plan in branch `plan-ranks-verification`).
+- Waiting for the owner: include the three anti-scam extras in step 2 ("member since" + confirmed deals shown;
+  no links in chat for accounts younger than 7 days; "check your bank app, not a screenshot" tip)?
+- Before opening: block button, edit listing, share previews (photo + price when a listing link is shared),
+  public seller page.
+- **Invite codes in the admin dashboard:** parked by the owner (the waitlist tab can already email VIP invites).
 - Switch off `cosmeo.kosmeo.workers.dev` (`workers_dev: false` in wrangler.jsonc + deploy).
-- ~~Wallet "Withdrawals coming soon"; replace `replit.md`~~ — done 24 Nov on branch `homework-small-fixes`
-  (there was no withdrawal form any more: the earnings card on Profile now says "Withdrawals coming soon";
-  `replit.md` replaced by an accurate **README.md**). Live since `e26922ed`.
+- Later, when it's quiet: split Home.jsx (667 lines) and Chat.jsx (647 lines) like the other big pages.
 
 ## Rules (from the owner)
 Ask first before: deploying, production database writes, creating/promoting admins, secrets, Cloudflare settings,
