@@ -39,9 +39,9 @@
     Note: there is no "edit listing" feature in the site (only sold / available / delete).
 
 ## Homework (owner, on the PC / in browsers)
-1. ~~Deploy~~ — **done 24 Nov** (version `1bd80339`). For future deploys (PowerShell, one command at a time):
-   `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run build` → `npx.cmd wrangler deploy`
-   Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → `741a2a66` → Rollback.
+1. ~~Deploy~~ — **done 24 Nov** (latest: version `491efb5b`). For future deploys (PowerShell, one command at a time):
+   `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
+   Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → pick the previous version (now `1bd80339`) → Rollback.
    (Deploying from the cloud workspace is not possible: its proxy breaks Cloudflare's asset upload.)
 2. **RESEND_API_KEY** as a Worker secret — without it, verification/reset emails are not sent, so new members can't verify or sell.
 3. **Old public repo** `hopeworld777/cosmeo` → Settings → Change visibility → Private (it exposes old Replit secrets).
@@ -64,7 +64,9 @@
   (waitlist on) until these are done.
 - **Invite codes in the admin dashboard:** parked by the owner for now.
 - Switch off `cosmeo.kosmeo.workers.dev` (`workers_dev: false` in wrangler.jsonc + deploy).
-- Wallet page: show "Withdrawals coming soon" instead of the form; replace outdated `replit.md` with an accurate guide.
+- ~~Wallet "Withdrawals coming soon"; replace `replit.md`~~ — done 24 Nov on branch `homework-small-fixes`
+  (there was no withdrawal form any more: the earnings card on Profile now says "Withdrawals coming soon";
+  `replit.md` replaced by an accurate **README.md**). Not live until the next deploy.
 
 ## Rules (from the owner)
 Ask first before: deploying, production database writes, creating/promoting admins, secrets, Cloudflare settings,

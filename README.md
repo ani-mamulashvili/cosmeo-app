@@ -1,0 +1,87 @@
+# Cosmeo
+
+Georgia's cosplay marketplace (https://www.cosmeo.shop) — buy, sell and rent
+cosplay costumes, wigs, props and accessories. Invite-only for now: visitors
+join a waitlist; members with an invite (VIP) get full access.
+
+Private repository. Other guides: **HOMEWORK.md** (status and to-do list),
+**OPERATIONS.md** (running the live site: logs, rollback, restore, secrets),
+**AGENTS.md** (rules for AI assistants), `tests/worker/README.md` (tests).
+
+## How it is built
+
+One **Cloudflare Worker** named `cosmeo` serves everything:
+
+| Part | What | Where |
+|---|---|---|
+| Website | React 18 + Vite, Tailwind, Wouter routing, i18next (Georgian `ka` is the default, English `en`) | `src/` → built into `dist/` |
+| API | Hono on the Worker, all routes under `/api` | `worker/` |
+| Database | Cloudflare **D1** `cosmeo` (SQLite) | schema in `migrations/` |
+| Photos | Cloudflare **R2** bucket `cosmeo-media-prod`, served at `/api/media/…` | — |
+| Email | Resend (verification, password reset, waitlist) | `worker/lib/email.js` |
+
+Worth knowing:
+- **Sign-in is email + password only.** Passwords: PBKDF2 (Web Crypto). Sessions:
+  signed tokens revoked through `users.session_version`.
+- **Admins** sign in at `/secret-admin-gate` and are created only with
+  `scripts/bootstrap-admin.mjs` (never promoted through the site).
+- **Photos are resized in the browser** (`src/lib/imageUtils.js`) into a full
+  image and a thumbnail; the Worker only checks the bytes (`worker/lib/imageInfo.js`).
+- **Server messages are in English;** their Georgian versions live in
+  `src/lib/serverMessages.js` (a test fails if one is missing).
+- A **daily job** (03:17 UTC) counts photos no listing uses
+  (`worker/jobs/cleanupMedia.js`); it deletes nothing unless `MEDIA_CLEANUP=delete`.
+
+## Folders
+
+```
+src/              website: pages/, components/, context/, lib/, locales/{ka,en}/
+worker/           API: app.js, routes/, middleware/, lib/, jobs/
+migrations/       D1 database schema changes, applied in order (0001, 0002, …)
+shared/           code used by both website and API (listing title rules)
+scripts/          bootstrap-admin.mjs (first admin), gen-favicons.mjs
+tests/worker/     automated tests (local only)
+public/           icons and logos
+wrangler.jsonc    Worker settings: bindings, domains, schedule (no secrets here)
+```
+
+## Working on it locally (Windows PowerShell)
+
+PowerShell on this PC blocks `.ps1` scripts, so use `npm.cmd` / `npx.cmd`.
+
+```powershell
+git pull
+npm.cmd ci
+npx.cmd wrangler d1 migrations apply DB --local   # once, creates the local test database
+npm.cmd run dev:api                                # terminal 1: the Worker on :8787 (local database, development mode)
+npm.cmd run dev                                    # terminal 2: the website on :5000 (forwards /api to :8787)
+```
+
+Then open http://localhost:5000. In development mode the Worker uses a random
+sign-in secret and does not send emails. Everything local uses a local copy of
+the database and photo storage — never production.
+
+## Tests
+
+```powershell
+npm.cmd run build
+npm.cmd run test:worker
+```
+
+All suites must pass before merging into `main`. See `tests/worker/README.md`.
+
+## Settings and secrets (names only — never put values in files or chat)
+
+| Name | Kind | Purpose |
+|---|---|---|
+| `JWT_SECRET` | secret | signs sign-in sessions (changing it signs everyone out) |
+| `RESEND_API_KEY` | secret | sends emails; without it no emails go out |
+| `CLIENT_URL` | setting | site address used in email links |
+| `PUBLIC_LAUNCH` | setting | `"true"` opens the site to everyone (waitlist off) |
+| `MEDIA_CLEANUP` | setting | `delete` lets the daily job remove unused photos |
+
+Secrets are set with `npx.cmd wrangler secret put NAME` (hidden prompt).
+
+## Deploying
+
+Only with the owner's OK. Steps and rollback: **OPERATIONS.md** → "Deploying".

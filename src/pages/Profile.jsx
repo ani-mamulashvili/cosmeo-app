@@ -758,6 +758,12 @@ export default function Profile() {
               {t("pr_track_hint")}
             </p>
           )}
+          {/* Withdrawals are switched off on the server for now (it answers
+              "not available yet"), so the card says so instead of offering a form. */}
+          <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-white/70 mt-3 font-semibold" data-testid="withdraw-coming-soon">
+            <ArrowDownToLine className="h-3.5 w-3.5" />
+            {t("pr_withdraw_soon")}
+          </p>
         </motion.div>
 
         {/* My Listings */}
