@@ -57,7 +57,6 @@ await test("C1", "helpers: only upload keys (and their thumbs) are eligible; mod
   assert.equal(cleanupMode({ MEDIA_CLEANUP: "off" }), "off"); assert.equal(cleanupMode({ MEDIA_CLEANUP: "yes please" }), "dry-run");
 });
 
-let fixture;
 async function build() {
   await resetAll();
   const seller = await one("INSERT INTO users (username, email, access_status) VALUES ('s', 's@example.com', 'VIP') RETURNING id");
@@ -80,7 +79,6 @@ async function build() {
   const msg = await one("INSERT INTO messages (conversation_id, sender_id, recipient_id) VALUES (?1, ?2, ?3) RETURNING id", conv.id, buyer.id, seller.id);
   await exec("INSERT INTO message_attachments (message_id, image_url, thumb_url) VALUES (?1, ?2, ?3)", msg.id, url(f.chatPhoto), url(`thumb-${f.chatPhoto}`));
   await exec("UPDATE users SET avatar_url = ?1 WHERE id = ?2", url(f.avatarLike), buyer.id);
-  fixture = f;
   return f;
 }
 

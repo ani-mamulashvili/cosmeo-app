@@ -33,6 +33,7 @@ export default function BottomNav() {
     fetchUnread();
     timerRef.current = setInterval(fetchUnread, POLL_INTERVAL);
     return () => clearInterval(timerRef.current);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   }, [user]);
 
   // Clear badge when user navigates to Messages

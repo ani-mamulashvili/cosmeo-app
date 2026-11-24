@@ -12,7 +12,8 @@
     "dev:api": "wrangler dev --port 8787 --var APP_ENV:development --var CLIENT_URL:http://localhost:5000",
     "build": "vite build",
     "preview": "vite preview",
-    "test:worker": "node tests/worker/run-all.mjs"
+    "test:worker": "node tests/worker/run-all.mjs",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -35,8 +36,13 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.5.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^17.14.0",
     "postcss": "^8.5.15",
     "sharp": "^0.35.5",
     "tailwindcss": "^3.4.19",

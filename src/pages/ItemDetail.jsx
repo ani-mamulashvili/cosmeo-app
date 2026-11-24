@@ -1,8 +1,7 @@
 import { useParams, Link, useLocation } from "wouter";
 import {
-  ChevronLeft, Share2, Heart, ShieldCheck, MapPin,
-  Eye, Star, MessageCircle, Send, X, Loader2, Calendar, Tag, Package,
-  Ruler, Truck, ListChecks, Sparkles, ChevronRight
+  ChevronLeft, Share2, Heart, ShieldCheck, MapPin, Eye, Star, MessageCircle, Send, X, Loader2,
+  Calendar, Tag, Package, Ruler, Truck, ListChecks, Sparkles, ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

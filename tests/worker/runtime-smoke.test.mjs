@@ -12,7 +12,6 @@ import os from "node:os";
 import assert from "node:assert/strict";
 
 const REPO = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".."));
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATE = fs.mkdtempSync(path.join(os.tmpdir(), "cosmeo-test-"));
 process.on("exit", () => { try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { /* best effort */ } });
 fs.rmSync(STATE, { recursive: true, force: true });
@@ -40,7 +39,7 @@ const BASE = `http://127.0.0.1:${port}`;
 let up = false;
 for (let i = 0; i < 120 && !up; i++) {
   await new Promise((r) => setTimeout(r, 500));
-  try { const r = await fetch(BASE + "/api/health"); up = r.ok; } catch {}
+  try { const r = await fetch(BASE + "/api/health"); up = r.ok; } catch { /* not up yet: keep waiting */ }
 }
 if (!up) { console.log("wrangler dev did not start:\n" + log.slice(-3000)); }
 
@@ -83,7 +82,7 @@ if (up) {
     assert.deepEqual(await gated.json(), { error: "waitlist_pending" });
   });
 }
-try { execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
+try { execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch { /* already stopped */ }
 await new Promise((r) => setTimeout(r, 1000));
 
 // ── 2. local D1 + R2 via getPlatformProxy ────────────────────────────────────

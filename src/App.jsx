@@ -147,6 +147,7 @@ function ProtectedRoute({ component: Component, ...rest }) {
   useEffect(() => {
     // Unauthenticated or still-on-the-waitlist → back to waitlist landing, not /login
     if (!loading && !fullAccess) setLocation("/");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   }, [loading, fullAccess]);
 
   if (loading) return null;
@@ -165,6 +166,7 @@ function AdminRoute({ component: Component, ...rest }) {
 
   useEffect(() => {
     if (!loading && !allowed) setLocation(ADMIN_LOGIN_PATH);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   }, [loading, allowed]);
 
   if (loading || !allowed) return null;
@@ -198,6 +200,7 @@ function WaitlistGate() {
   // configLoaded must be a dependency: for a guest, auth finishes loading
   // before /api/config does, so without it the redirect never re-runs and a
   // deep link like /home stays open (showing empty pages and 401 errors).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   }, [loading, configLoaded, user, waitlistEnabled, location]);
 
   return null;
@@ -213,6 +216,7 @@ function RootRoute() {
 
   useEffect(() => {
     if (!loading && fullAccess) setLocation("/home");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   }, [loading, fullAccess]);
 
   // Render the landing page straight away — it's the correct default for

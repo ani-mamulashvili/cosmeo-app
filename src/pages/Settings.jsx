@@ -114,7 +114,7 @@ export default function Settings() {
     const top = _savedScrollTop;
     const id = requestAnimationFrame(() => restoreScrollTop(top));
     return () => cancelAnimationFrame(id);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!user) return null;
 

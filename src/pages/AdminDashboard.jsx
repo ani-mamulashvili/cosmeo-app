@@ -1,11 +1,10 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useLocation, Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ShieldCheck, Users, Package, Flag, Star, BadgeCheck, Trash2,
-  CheckCircle2, XCircle, AlertTriangle, Ban, UserX, ChevronDown, ChevronUp,
-  ExternalLink, MessageSquare, RefreshCw, Filter, Clock, LayoutGrid, Search,
-  Mail, TrendingUp,
+  ShieldCheck, Users, Package, Flag, Star, BadgeCheck, Trash2, CheckCircle2, XCircle,
+  AlertTriangle, Ban, ChevronDown, ChevronUp, ExternalLink, MessageSquare, RefreshCw, Clock,
+  LayoutGrid, Search, Mail, TrendingUp,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
@@ -170,6 +169,7 @@ function ListingsTab({ toast }) {
     }
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: runs only when the listed values change
   useEffect(() => { load(); }, [filter]);
 
   async function toggleFeature(listing) {
@@ -329,6 +329,7 @@ function UsersTab({ toast }) {
   useEffect(() => {
     const timer = setTimeout(load, 250);
     return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: runs only when the listed values change
   }, [search]);
 
   async function toggleVerify(u) {
@@ -472,6 +473,7 @@ function QuickModerationTab({ toast }) {
     }
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: runs only when the listed values change
   useEffect(() => { load(); }, []);
 
   async function approve(l) {
@@ -668,7 +670,6 @@ function ReportCard({ report, onUpdate }) {
 function ReportsTab() {
   const { toast } = useToast();
   const [reports, setReports] = useState([]);
-  const [reasons, setReasons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
 
@@ -677,9 +678,7 @@ function ReportsTab() {
     try {
       const params = {};
       if (statusFilter) params.status = statusFilter;
-      const [reps, rsns] = await Promise.all([api.admin.reports(params), api.admin.reportReasons()]);
-      setReports(reps);
-      setReasons(rsns);
+      setReports(await api.admin.reports(params));
     } catch (err) {
       toast({ title: "ჩატვირთვა ვერ მოხერხდა", description: err.message, variant: "destructive" });
     } finally {
@@ -687,13 +686,13 @@ function ReportsTab() {
     }
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: runs only when the listed values change
   useEffect(() => { load(); }, [statusFilter]);
 
   function handleUpdate(reportId, patch) {
     setReports(prev => prev.map(r => r.id === reportId ? { ...r, ...patch } : r));
   }
 
-  const pendingCount = reports.filter(r => r.status === "open").length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -947,6 +946,7 @@ export default function AdminDashboard() {
   // Same rule as AdminRoute: without an admin session, back to the admin gate.
   useEffect(() => {
     if (!loading && !allowed) setLocation("/secret-admin-gate"); // ADMIN_LOGIN_PATH in App.jsx
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: runs only when the listed values change
   }, [loading, allowed]);
 
   useEffect(() => {

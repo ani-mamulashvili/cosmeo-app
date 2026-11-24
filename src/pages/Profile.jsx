@@ -1,7 +1,6 @@
 import {
-  Settings, LogOut, Package, Star, ShoppingBag, Heart, ChevronRight,
-  CheckCircle2, Trash2, Tag, X, Loader2,
-  AlertCircle, ShieldCheck, ScrollText, User, Search, MapPin
+  Settings, LogOut, Package, Star, ShoppingBag, Heart, ChevronRight, CheckCircle2, Trash2, Tag, X,
+  Loader2, ShieldCheck, ScrollText, Search, MapPin,
 } from "lucide-react";
 import HeaderControls from "@/components/HeaderControls";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -16,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import ConfirmModal from "@/components/ConfirmModal";
 import { getThumbUrl } from "@/lib/imageUtils";
-import Price, { LariAdornment } from "@/components/Price";
+import Price from "@/components/Price";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
 
 // ── Buyer Review Modal — seller rates the buyer after a sale ──────────────────
@@ -261,7 +260,7 @@ function BuyerReviewModal({ listing, onClose, onSubmitted }) {
 }
 
 // ── My Listings Panel ──────────────────────────────────────────────────────────
-function MyListings({ onSold }) {
+function MyListings() {
   const { t } = useTranslation();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -301,8 +300,6 @@ function MyListings({ onSold }) {
         prev.map((l) => l.id === listing.id ? { ...l, status: "sold", is_active: false, sold_at: new Date().toISOString() } : l)
       );
       window.dispatchEvent(new Event("kosmeo:listingChanged"));
-      const salePrice = Number(listing.price || listing.rent_price || 0);
-      if (salePrice > 0 && onSold) onSold(salePrice);
       toast({ title: t("pr_marked_sold"), description: t("pr_rate_buyer_trust") });
       setReviewListing(listing);
     } catch (err) {
@@ -567,7 +564,6 @@ export default function Profile() {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
   const [, setLocation] = useLocation();
-  const { toast } = useToast();
 
   const [listingsOpen, setListingsOpen] = useState(false);
 
@@ -740,7 +736,7 @@ export default function Profile() {
                 className="overflow-hidden"
               >
                 <div className="px-4 pb-4">
-                  <MyListings onSold={(price) => setBalance((b) => b + price)} />
+                  <MyListings />
                 </div>
               </motion.div>
             )}

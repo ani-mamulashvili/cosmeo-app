@@ -3,18 +3,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearch } from "wouter";
 import {
-  ChevronLeft,
-  ShieldCheck,
-  Users,
-  MapPin,
-  AlertTriangle,
-  ChevronDown,
-  ScrollText,
-  Star,
-  Camera,
-  MessageCircle,
-  Truck,
-  Wrench,
+  ChevronLeft, ShieldCheck, Users, MapPin, AlertTriangle, ChevronDown, ScrollText, Star, Camera,
+  MessageCircle, Truck, Wrench,
 } from "lucide-react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 

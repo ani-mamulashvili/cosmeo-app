@@ -36,6 +36,7 @@ export default function VerifyEmail() {
         setTimeout(() => setLocation("/"), 2500);
       })
       .catch(() => setStatus("error"));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   }, [token]);
 
   const configs = {

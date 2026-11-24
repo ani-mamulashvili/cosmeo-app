@@ -9,7 +9,6 @@ import os from "node:os";
 import assert from "node:assert/strict";
 
 const REPO = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".."));
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATE = fs.mkdtempSync(path.join(os.tmpdir(), "cosmeo-test-"));
 process.on("exit", () => { try { fs.rmSync(STATE, { recursive: true, force: true }); } catch { /* best effort */ } });
 fs.rmSync(STATE, { recursive: true, force: true });

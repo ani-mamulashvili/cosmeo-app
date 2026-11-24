@@ -2,9 +2,8 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getThumbUrl } from "@/lib/imageUtils";
 import {
-  Search, X, ShieldCheck, Sparkles,
-  LayoutGrid, Shirt, Waves, Footprints, Shield, Scissors, Gem, Archive,
-  ShoppingCart, CalendarDays, Paintbrush, ChevronRight,
+  Search, X, ShieldCheck, Sparkles, LayoutGrid, Shirt, Waves, Footprints, Shield, Scissors, Gem,
+  Archive, ShoppingCart, CalendarDays, Paintbrush, ChevronRight,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import ListingCard from "@/components/ListingCard";
@@ -259,7 +258,6 @@ export default function Home() {
 
   const activeType = MARKETPLACE_TYPES.find(t => t.id === marketplaceType);
   const activeCat  = CATEGORIES.find(c => c.id === activeCategory);
-  const isFiltered = query.trim() !== "" || activeCategory !== "all";
 
   return (
     <div className="flex flex-col min-h-full bg-background">

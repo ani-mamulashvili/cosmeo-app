@@ -198,7 +198,6 @@ export const api = {
       ).toString();
       return request(`/admin/reports${qs ? `?${qs}` : ""}`);
     },
-    reportReasons: () => request("/admin/reports/reasons"),
     updateReport: (id, body) =>
       request(`/admin/reports/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
     warnUser:    (id) => request(`/admin/users/${id}/warn`,    { method: "POST" }),

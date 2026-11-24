@@ -41,6 +41,7 @@ export default function AdminLogin() {
   // an already signed-in admin straight to the dashboard.
   useEffect(() => {
     if (user?.is_admin && isAdminSession) setLocation("/admin");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   }, [user, isAdminSession]);
 
   const handleSubmit = async (e) => {

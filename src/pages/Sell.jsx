@@ -33,8 +33,6 @@ const PLACEHOLDER = {
   crafting: "https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=600&q=80",
 };
 
-const STEP_KEYS = ["stepCategory", "stepDetails", "stepPricing"];
-
 const BRAND_OPTIONS = [
   { id: "dokidoki_ssr",     labelKey: "brand_dokidoki_ssr" },
   { id: "dokidoki_sr",      labelKey: "brand_dokidoki_sr" },
@@ -461,7 +459,7 @@ function SellForm() {
   // step entirely.
   const navigatingRef = useRef(false);
 
-  const { register, handleSubmit, trigger, getValues, formState: { errors } } = useForm({
+  const { register, trigger, getValues, formState: { errors } } = useForm({
     resolver: zodResolver(detailsSchema),
     mode: "onBlur",
   });

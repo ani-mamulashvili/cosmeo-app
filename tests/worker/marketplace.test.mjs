@@ -69,7 +69,7 @@ const img = (w, h, fmt = "webp", opts = {}) => {
   const s = sharp({ create: { width: w, height: h, channels: opts.alpha ? 4 : 3, background: { r: 200, g: 80, b: 160, alpha: opts.alpha ? 0.5 : 1 } } });
   return (fmt === "jpeg" ? s.jpeg({ progressive: !!opts.progressive }) : fmt === "png" ? s.png() : s.webp({ lossless: !!opts.lossless })).toBuffer();
 };
-const fileOf = (buf, type = "image/webp", name = "x") => new Blob([buf], { type });
+const fileOf = (buf, type = "image/webp") => new Blob([buf], { type });
 async function pairForm({ fullW = 800, fullH = 600, thumbW = 300, thumbH = 225, fmt = "webp" } = {}) {
   const f = new FormData();
   const type = fmt === "jpeg" ? "image/jpeg" : "image/webp";

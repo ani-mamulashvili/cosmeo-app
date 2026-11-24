@@ -34,6 +34,7 @@ export default function Invite() {
       }
     })();
     return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   }, [code]);
 
   return null;

@@ -1,7 +1,6 @@
 import { useParams, useLocation, Link } from "wouter";
 import {
-  ChevronLeft, Send, Loader2, ShieldCheck,
-  Flag, AlertTriangle, X, CheckCircle2, ImagePlus,
+  ChevronLeft, Send, Loader2, ShieldCheck, Flag, AlertTriangle, X, CheckCircle2, ImagePlus,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { motion, AnimatePresence } from "framer-motion";
@@ -299,6 +298,7 @@ export default function Chat() {
   const [dismissedWarns, setDismissedWarns] = useState(new Set());
   const [reportOpen, setReportOpen] = useState(false);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   useEffect(() => { loadMessages(); }, [id]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
