@@ -1,0 +1,78 @@
+// Item page: the photo gallery (main photo + thumbnails).
+
+import { Tag, Package } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect } from "react";
+import { getThumbUrl } from "@/lib/imageUtils";
+
+// ── Image Gallery — contained aspect-ratio hero + click-through thumbnails ──
+// Never full page height: the main frame is capped by an aspect ratio, and
+// thumbnails live below/beside it so a multi-photo listing never forces a
+// giant scroll before any info is visible.
+export function ImageGallery({ images, title, isSold }) {
+  const [active, setActive] = useState(0);
+  useEffect(() => { setActive(0); }, [images]);
+
+  const hasImages = images && images.length > 0;
+  const activeSrc = hasImages ? images[active] : null;
+
+  return (
+    <div>
+      <div className="relative w-full aspect-square sm:aspect-[4/5] rounded-3xl overflow-hidden bg-muted card-shadow">
+        <AnimatePresence mode="wait">
+          {activeSrc ? (
+            <motion.img
+              key={activeSrc}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              src={activeSrc}
+              alt={title}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/10 to-secondary/10">
+              <Package className="h-16 w-16 text-muted-foreground/20" />
+            </div>
+          )}
+        </AnimatePresence>
+
+        {isSold && (
+          <div className="absolute top-4 left-4 z-10">
+            <Badge className="bg-amber-500 text-white border-none uppercase tracking-wider font-black px-3 py-1.5 rounded-full text-xs shadow-lg flex items-center gap-1">
+              <Tag className="h-3 w-3" />Sold
+            </Badge>
+          </div>
+        )}
+
+        {hasImages && images.length > 1 && (
+          <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md text-white text-xs font-bold tabular-nums">
+            {active + 1} / {images.length}
+          </div>
+        )}
+      </div>
+
+      {hasImages && images.length > 1 && (
+        <div className="mt-3 flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+          {images.map((src, i) => (
+            <button
+              key={src + i}
+              type="button"
+              onClick={() => setActive(i)}
+              aria-label={`${title} photo ${i + 1}`}
+              className={`relative shrink-0 h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem] rounded-2xl overflow-hidden transition-all ${
+                i === active
+                  ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                  : "opacity-60 hover:opacity-100"
+              }`}
+            >
+              <img src={getThumbUrl(src)} alt="" className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
