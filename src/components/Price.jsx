@@ -34,13 +34,6 @@ export function LariAdornment({ className = "" }) {
   );
 }
 
-// Plain text version, e.g. for messages and labels: "45 ლ" / "45 GEL".
-export function formatLari(value, language, decimals = 0) {
-  const n = Number(value);
-  const text = Number.isFinite(n) ? n.toFixed(decimals) : String(value ?? "");
-  return `${text} ${language === "en" ? "GEL" : "ლ"}`;
-}
-
 // <Price value={45} /> → 45 ლ. Renders nothing for an empty value.
 export default function Price({ value, decimals = 0, className = "" }) {
   if (value === null || value === undefined || value === "") return null;

@@ -76,7 +76,7 @@ async function limited(c) {
   return c.json({ error: "Too many uploads. Please try again later." }, 429);
 }
 
-// Single image (+ thumb): POST /api/upload and POST /api/upload/chat-image.
+// Single image (+ thumb): POST /api/upload/chat-image.
 function single(purpose) {
   return async (c) => {
     const refused = await limited(c);
@@ -93,7 +93,6 @@ function single(purpose) {
   };
 }
 
-upload.post("/", single("image"));
 upload.post("/chat-image", single("chat"));
 
 // POST /api/upload/multiple — up to 5 listing photos: fields "images" and

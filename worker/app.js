@@ -15,7 +15,6 @@ import messagesRoutes from "./routes/messages.js";
 import reviewsRoutes from "./routes/reviews.js";
 import reportsRoutes from "./routes/reports.js";
 import notificationsRoutes from "./routes/notifications.js";
-import walletRoutes from "./routes/wallet.js";
 
 export function createApp() {
   const app = new Hono();
@@ -54,7 +53,6 @@ export function createApp() {
   app.route("/api/reviews", reviewsRoutes);
   app.route("/api/reports", reportsRoutes);
   app.route("/api/notifications", notificationsRoutes);
-  app.route("/api/wallet", walletRoutes);
   // Admin-only API: apiGate (above) checks the session; the router then
   // requires an admin-scoped token and the full admin definition.
   app.route("/api/admin", adminRoutes);

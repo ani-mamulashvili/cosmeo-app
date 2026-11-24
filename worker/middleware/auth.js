@@ -65,25 +65,6 @@ function fullAccessRefusal(c, user) {
   return c.json({ error: "waitlist_pending" }, 403);
 }
 
-// Must run after requireAuth (re-reads the account's current status).
-export async function requireFullAccess(c, next) {
-  const user = await first(c.env.DB, "SELECT deleted_at, is_banned, access_status FROM users WHERE id = ?1", c.get("userId"));
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
-  const refusal = fullAccessRefusal(c, user);
-  if (refusal) return refusal;
-  await next();
-}
-
-// Sets userId when a valid, current session is present; never blocks.
-export async function optionalAuth(c, next) {
-  const s = await loadSession(c);
-  if (s.userId && !s.user.deleted_at) {
-    c.set("userId", s.userId);
-    c.set("sessionScope", s.scope);
-  }
-  await next();
-}
-
 // Every /api route except these prefixes needs a login AND full access.
 // /api/admin is NOT public: it passes this gate and then requireAdmin.
 export const PUBLIC_API_PREFIXES = ["/api/auth", "/api/waitlist", "/api/health", "/api/config", "/api/media"];

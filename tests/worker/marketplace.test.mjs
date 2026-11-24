@@ -108,9 +108,9 @@ await test("I1", "imageInfo: WebP lossy / lossless / with alpha (VP8X), JPEG bas
 });
 
 // ═══ Uploads ═════════════════════════════════════════════════════════════════
-await test("U1", "single upload: valid WebP pair → url + thumbUrl; both in R2 with type + uploader metadata; served by /api/media; JPEG pair also accepted", async () => {
+await test("U1", "single photo upload (chat): valid WebP pair → url + thumbUrl; both in R2 with type + uploader metadata; served by /api/media; JPEG pair also accepted", async () => {
   await resetDb(); const a = await userWithToken("alice");
-  const r = await call("POST", "/api/upload", await pairForm(), a.token);
+  const r = await call("POST", "/api/upload/chat-image", await pairForm(), a.token);
   assert.equal(r.status, 200, r.text);
   assert.match(r.body.url, /^\/api\/media\/\d{13}-[0-9a-f]{24}\.webp$/);
   assert.equal(r.body.thumbUrl, r.body.url.replace("/api/media/", "/api/media/thumb-"));
@@ -125,9 +125,9 @@ await test("U1", "single upload: valid WebP pair → url + thumbUrl; both in R2 
 await test("U2", "upload refusals: no login 401; WAITLIST 403; missing thumb, PNG bytes, disguised HTML, mismatched formats, too-wide full/thumb, too many bytes → 400; nothing stored", async () => {
   await resetDb(); const a = await userWithToken("alice");
   const w = await userWithToken("waiter", { access_status: "WAITLIST" });
-  assert.equal((await call("POST", "/api/upload", await pairForm())).status, 401);
-  assert.equal((await call("POST", "/api/upload", await pairForm(), w.token)).status, 403);
-  const bad = async (build) => { const f = new FormData(); await build(f); return call("POST", "/api/upload", f, a.token); };
+  assert.equal((await call("POST", "/api/upload/chat-image", await pairForm())).status, 401);
+  assert.equal((await call("POST", "/api/upload/chat-image", await pairForm(), w.token)).status, 403);
+  const bad = async (build) => { const f = new FormData(); await build(f); return call("POST", "/api/upload/chat-image", f, a.token); };
   const cases = [
     ["missing thumb", async (f) => f.append("image", fileOf(await img(400, 300)))],
     ["PNG bytes", async (f) => { f.append("image", fileOf(await img(400, 300, "png"))); f.append("thumb", fileOf(await img(100, 75, "png"))); }],
@@ -159,9 +159,9 @@ await test("U3", "multiple: 2 pairs → 2 urls in order; 6 → 400; images/thumb
 await test("U4", "upload rate limit: 60 requests per hour per user → 61st 429 with Retry-After; other users unaffected", async () => {
   await resetDb(); const a = await userWithToken("alice"); const b = await userWithToken("bob");
   await exec("INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, 60)", `upload:${a.id}`, Date.now());
-  const r = await call("POST", "/api/upload", await pairForm(), a.token);
+  const r = await call("POST", "/api/upload/chat-image", await pairForm(), a.token);
   assert.equal(r.status, 429); assert.ok(Number(r.headers.get("Retry-After")) > 0);
-  assert.equal((await call("POST", "/api/upload", await pairForm(), b.token)).status, 200);
+  assert.equal((await call("POST", "/api/upload/chat-image", await pairForm(), b.token)).status, 200);
 });
 
 // ═══ Creating listings ═══════════════════════════════════════════════════════
@@ -295,11 +295,8 @@ await test("B1", "list: only active listings of visible sellers; featured first 
   assert.deepEqual((await call("GET", "/api/listings?limit=2&offset=1", undefined, a.token)).body.map((l) => l.id), [ids.cheap, ids.wig]);
   assert.equal((await call("GET", "/api/listings?limit=99999", undefined, a.token)).status, 200);
 });
-await test("B2", "trending, me (all but deleted), user/:id (banned seller hidden from others, visible to self); WAITLIST and anonymous refused by the gate", async () => {
+await test("B2", "me (all but deleted), user/:id (banned seller hidden from others, visible to self); WAITLIST and anonymous refused by the gate", async () => {
   await resetDb(); const { a, banned, ids } = await seedMarket();
-  await exec("INSERT INTO favorites (user_id, listing_id) VALUES (?1, ?2)", a.id, ids.wig);
-  const t = (await call("GET", "/api/listings/trending", undefined, a.token)).body;
-  assert.equal(t[0].id, ids.wig); assert.equal(t[0].favorited_count, 1); assert.ok(!t.some((l) => l.id === ids.bannedOne));
   assert.deepEqual((await call("GET", "/api/listings/me", undefined, a.token)).body.map((l) => l.id).sort((x, y) => x - y), [ids.cape, ids.cheap, ids.sold].sort((x, y) => x - y));
   assert.deepEqual((await call("GET", `/api/listings/user/${banned.id}`, undefined, a.token)).body, []);
   const bannedTok = await (async () => { const sv = (await one("SELECT session_version FROM users WHERE id = ?1", banned.id)).session_version; const { sign } = await import(pathToFileURL(req.resolve("hono/jwt")).href); const now = Math.floor(Date.now() / 1000); return sign({ userId: banned.id, sv, scope: "user", iat: now, exp: now + 600 }, SECRET, "HS256"); })();

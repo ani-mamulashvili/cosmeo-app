@@ -220,8 +220,6 @@ await test("O2", "odd-input sweep: strange values in every field of every write 
     ["GET", "/api/messages/conversations/{}", a.token], ["PUT", "/api/notifications/{}/read", a.token], ["GET", "/api/reviews/{}", a.token],
     ["POST", "/api/admin/users/{}/warn", adm], ["DELETE", "/api/admin/listings/{}", adm],
   ]) { const r = await call(m, tpl.replace("{}", id), undefined, tok); if (r.status >= 500) problems.push(`${m} ${tpl.replace("{}", id)} → ${r.status}`); }
-  const w = await call("POST", "/api/wallet/withdraw", { amount: "x" }, a.token);
-  assert.equal(w.status, 501, "withdrawals are deliberately off");
   assert.deepEqual(problems, []);
 });
 await test("O3", "sign-up protection inputs: a SUCCESSFUL sign-up and login with a strange device code never fail or crash (the code is just ignored or stored safely)", async () => {

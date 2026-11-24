@@ -232,11 +232,14 @@ await test("M7", "photo refusals: someone else's chat photo, a listing photo, an
   const l = await listingOf(seller);
   const cid = (await start(buyer.token, l.id, "hello")).body.conversation_id;
   const others = await chatPhoto(other.token);
-  const general = await chatPhoto(buyer.token, "/api/upload");
+  const lf = new FormData();
+  lf.append("images", new Blob([await img(640, 480)], { type: "image/webp" }), "p");
+  lf.append("thumbs", new Blob([await img(300, 225)], { type: "image/webp" }), "t");
+  const listingPhoto = (await call("POST", "/api/upload/multiple", lf, buyer.token)).body.urls[0];
   const mine = await chatPhoto(buyer.token);
   const cases = [
     ["someone else's chat photo", { image_url: others.url }],
-    ["non-chat upload of mine", { image_url: general.url }],
+    ["a listing photo of mine", { image_url: listingPhoto }],
     ["outside URL", { image_url: "https://evil.example.com/a.webp" }],
     ["legacy /uploads path", { image_url: "/uploads/a.webp" }],
     ["bad key", { image_url: "/api/media/../../secret" }],

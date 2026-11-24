@@ -39,7 +39,7 @@ src/              website: pages/, components/, context/, lib/, locales/{ka,en}/
 worker/           API: app.js, routes/, middleware/, lib/, jobs/
 migrations/       D1 database schema changes, applied in order (0001, 0002, …)
 shared/           code used by both website and API (listing title rules)
-scripts/          bootstrap-admin.mjs (first admin), gen-favicons.mjs
+scripts/          bootstrap-admin.mjs (first admin)
 tests/worker/     automated tests (local only)
 public/           icons and logos
 wrangler.jsonc    Worker settings: bindings, domains, schedule (no secrets here)

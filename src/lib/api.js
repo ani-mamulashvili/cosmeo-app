@@ -116,8 +116,6 @@ export const api = {
       ).toString();
       return request(`/listings${qs ? `?${qs}` : ""}`);
     },
-    trending: () => request("/listings/trending"),
-    featured: () => request("/listings?limit=80").then(rows => rows.filter(r => r.is_featured)),
     get: (id) => request(`/listings/${id}`),
     create: (body) =>
       request("/listings", { method: "POST", body: JSON.stringify(body) }),
@@ -131,12 +129,6 @@ export const api = {
 
   users: {
     search: (q) => request(`/auth/search-user?q=${encodeURIComponent(q)}`),
-  },
-
-  wallet: {
-    balance: () => request("/wallet"),
-    withdraw: (body) =>
-      request("/wallet/withdraw", { method: "POST", body: JSON.stringify(body) }),
   },
 
   reviews: {

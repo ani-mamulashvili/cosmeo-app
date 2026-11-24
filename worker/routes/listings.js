@@ -137,20 +137,6 @@ listings.get("/", async (c) => {
   return c.json(rows.map(shapeListing));
 });
 
-// GET /api/listings/trending — 8 most favourited / viewed active listings.
-listings.get("/trending", async (c) => {
-  const rows = await all(c.env.DB,
-    `SELECT l.*,
-            u.username AS seller_username, u.avatar_url AS seller_avatar, u.rating AS seller_rating,
-            u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
-            ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}
-     FROM listings l JOIN users u ON u.id = l.seller_id
-     WHERE l.is_active = 1 AND l.status = 'active' AND ${SELLER_VISIBLE}
-     ORDER BY favorited_count DESC, l.views DESC, l.created_at DESC, l.id DESC
-     LIMIT 8`);
-  return c.json(rows.map(shapeListing));
-});
-
 // GET /api/listings/me — the seller's own listings (all statuses except deleted).
 listings.get("/me", async (c) => {
   const rows = await all(c.env.DB,

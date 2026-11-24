@@ -1,6 +1,6 @@
 import {
   Settings, LogOut, Package, Star, ShoppingBag, Heart, ChevronRight,
-  Wallet, CheckCircle2, Trash2, Tag, X, Loader2,
+  CheckCircle2, Trash2, Tag, X, Loader2,
   AlertCircle, ShieldCheck, ScrollText, User, Search, MapPin
 } from "lucide-react";
 import HeaderControls from "@/components/HeaderControls";
@@ -699,10 +699,6 @@ export default function Profile() {
           <Settings className="h-4 w-4" />
           {t("editProfileSettings")}
         </button>
-
-        {/* Wallet Card */}
-        {/* (The old "Earnings" card is gone: Cosmeo never handles money, and the
-            stats above already show sales and ratings. Ranks will get a card here.) */}
 
         {/* My Listings */}
         <motion.div

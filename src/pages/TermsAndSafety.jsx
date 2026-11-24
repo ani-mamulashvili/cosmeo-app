@@ -14,6 +14,7 @@ import {
   Camera,
   MessageCircle,
   Truck,
+  Wrench,
 } from "lucide-react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 
@@ -233,6 +234,20 @@ export default function TermsAndSafety() {
                   <Rule n={3}>{t("tos_safety_s5_r3")}</Rule>
                   <Rule n={4}>{t("tos_safety_s5_r4")}</Rule>
                   <Rule n={5}>{t("tos_safety_s5_r5")}</Rule>
+                </div>
+              </Section>
+
+              {/* Found a problem after getting the item: 6 steps */}
+              <Section icon={Wrench}        titleKey="defect_resolution_title" accent="warn"
+                open={!!openSections["defect_resolution_title"]} onToggle={() => toggleSection("defect_resolution_title")}>
+                <p className="mb-3 font-semibold">{t("defect_resolution_subtitle")}</p>
+                <div className="space-y-2.5" data-testid="defect-guide">
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <Rule key={n} n={n}>
+                      <span className="font-bold text-foreground">{t(`defect_step${n}_title`)}.</span>{" "}
+                      {t(`defect_step${n}_desc`)}
+                    </Rule>
+                  ))}
                 </div>
               </Section>
 

@@ -101,7 +101,7 @@ const EXACT = {
   "Cannot message yourself": "საკუთარ თავს ვერ მისწერ",
   "Conversation not found": "მიმოწერა ვერ მოიძებნა",
   "This user is no longer available.": "ეს მომხმარებელი აღარ არის ხელმისაწვდომი.",
-  // Reviews, reports, notifications, wallet
+  // Reviews, reports, notifications
   "Cannot review yourself": "საკუთარ თავს ვერ შეაფასებ",
   "You can only review people you dealt with on this listing.": "შეფასება შეგიძლია მხოლოდ იმ ადამიანის, ვისთანაც ამ ნივთზე გქონდა საქმე.",
   "Invalid comment": "კომენტარი არასწორია",
@@ -117,7 +117,6 @@ const EXACT = {
   "You already have an open report for this target": "ამაზე უკვე გაქვს გაგზავნილი საჩივარი",
   "Report not found": "საჩივარი ვერ მოიძებნა",
   "Notification not found": "შეტყობინება ვერ მოიძებნა",
-  "Withdrawals are not available yet. Your balance has not been changed.": "თანხის გატანა ჯერ შეუძლებელია. ბალანსი არ შეცვლილა.",
   // Admin
   "Admin accounts can't be moderated from the dashboard.": "ადმინისტრატორის ანგარიშის მართვა პანელიდან შეუძლებელია.",
   "Invalid status": "სტატუსი არასწორია",

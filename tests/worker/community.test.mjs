@@ -1,4 +1,4 @@
-// Reviews, reports, notifications, wallet (Phase 4): the REAL Worker app against
+// Reviews, reports, notifications (Phase 4): the REAL Worker app against
 // a REAL local D1 (all migrations) and local R2 via getPlatformProxy.
 // Nothing is sent to Cloudflare. Usage: node tests/worker/community.test.mjs
 import { spawnSync } from "node:child_process";
@@ -24,7 +24,6 @@ const { DB, MEDIA } = proxy.env;
 const { createApp } = await imp("worker/app.js");
 const { hashPassword } = await imp("worker/lib/passwords.js");
 const { MAX_COMMENT_LENGTH } = await imp("worker/routes/reviews.js");
-const { WITHDRAWALS_UNAVAILABLE } = await imp("worker/routes/wallet.js");
 
 const app = createApp();
 const SECRET = "test-only-jwt-secret-0123456789abcdef-xyz";
@@ -226,19 +225,6 @@ await test("N1", "notifications: own only, newest first, is_read boolean, max 50
   }
   assert.equal((await call("GET", "/api/notifications")).status, 401);
   assert.deepEqual((await call("GET", "/api/notifications", undefined, b.token)).body.map((n) => n.message_en), ["for bob"]);
-});
-
-// ═══ Wallet ══════════════════════════════════════════════════════════════════
-await test("W1", "wallet: balance as a number; withdraw → 501 and the balance is NOT changed; no login 401", async () => {
-  await resetDb();
-  const a = await userWithToken("alice", { balance: 12.345 });
-  const r = await call("GET", "/api/wallet", undefined, a.token);
-  assert.equal(r.status, 200); assert.deepEqual(r.body, { balance: 12.35 });
-  const w = await call("POST", "/api/wallet/withdraw", { amount: 5, account_number: "GE00TB0000000000000000", bank: "TBC" }, a.token);
-  assert.equal(w.status, 501); assert.equal(w.body.error, WITHDRAWALS_UNAVAILABLE);
-  assert.equal((await one("SELECT balance FROM users WHERE id = ?1", a.id)).balance, 12.345, "unchanged");
-  assert.equal((await call("GET", "/api/wallet")).status, 401);
-  assert.equal((await call("POST", "/api/wallet/withdraw", { amount: 5 })).status, 401);
 });
 
 // ═══ Rate limits ═════════════════════════════════════════════════════════════
