@@ -48,7 +48,7 @@ const one = (sql, ...b) => DB.prepare(sql).bind(...b).first();
 const exec = (sql, ...b) => DB.prepare(sql).bind(...b).run();
 const count = async (table) => (await one(`SELECT count(*) AS n FROM ${table}`)).n;
 async function resetDb() {
-  for (const t of ["admin_action_log", "admin_auth_log", "message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "users"]) await exec(`DELETE FROM ${t}`);
+  for (const t of ["admin_action_log", "admin_auth_log", "message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "blocks", "users"]) await exec(`DELETE FROM ${t}`);
   let cursor;
   do { const l = await MEDIA.list({ cursor }); await Promise.all(l.objects.map((o) => MEDIA.delete(o.key))); cursor = l.truncated ? l.cursor : undefined; } while (cursor);
 }
@@ -271,6 +271,42 @@ await test("M8", "rate limits: message and new-conversation limits per account �
   await exec("INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, 20)", `msg-new-conv:${other.id}`, Date.now());
   assert.equal((await start(other.token, l.id, "hi")).status, 429);
   assert.equal(await count("conversations"), 1);
+});
+
+// ═══ Blocking (migration 0007, worker/routes/blocks.js) ═══════════════════════
+await test("M9", "blocking: no messages either way, inbox marks it, blocker stops seeing the listings, unblock restores everything", async () => {
+  await resetDb();
+  const seller = await userWithToken("seller"); const buyer = await userWithToken("buyer"); const other = await userWithToken("other");
+  const l = await listingOf(seller);
+  const cid = (await start(buyer.token, l.id, "hello")).body.conversation_id;
+  // odd input: self, unknown, nonsense ids
+  assert.equal((await call("POST", `/api/blocks/${buyer.id}`, undefined, buyer.token)).status, 400);
+  assert.equal((await call("POST", "/api/blocks/999999", undefined, buyer.token)).status, 404);
+  assert.equal((await call("POST", "/api/blocks/abc", undefined, buyer.token)).status, 404);
+  // buyer blocks seller (twice is fine)
+  for (let i = 0; i < 2; i++) assert.deepEqual((await call("POST", `/api/blocks/${seller.id}`, undefined, buyer.token)).body, { blocked: true });
+  assert.deepEqual((await call("GET", "/api/blocks", undefined, buyer.token)).body.map((u) => u.username), ["seller"]);
+  assert.deepEqual((await call("GET", "/api/blocks", undefined, seller.token)).body, [], "the blocked member's own list is empty");
+  // no messages in either direction; the blocker gets the clearer message
+  const mine = await reply(buyer.token, cid, "still there?");
+  assert.equal(mine.status, 403); assert.match(mine.body.error, /You blocked this member/);
+  const theirs = await reply(seller.token, cid, "hi again");
+  assert.equal(theirs.status, 403); assert.equal(theirs.body.error, "You can't message this member.");
+  assert.equal((await start(buyer.token, l.id, "new try")).status, 403);
+  assert.equal(await count("messages"), 1, "nothing was sent");
+  // inbox marks the person I blocked (only for me)
+  assert.equal((await call("GET", "/api/messages/conversations", undefined, buyer.token)).body[0].blocked_by_me, true);
+  assert.equal((await call("GET", "/api/messages/conversations", undefined, seller.token)).body[0].blocked_by_me, false);
+  // the blocker no longer sees the seller's listings; others still do
+  assert.deepEqual((await call("GET", "/api/listings", undefined, buyer.token)).body.map((x) => x.id), []);
+  assert.deepEqual((await call("GET", "/api/listings", undefined, other.token)).body.map((x) => x.id), [l.id]);
+  // unblock (twice is fine) → everything works again
+  for (let i = 0; i < 2; i++) assert.deepEqual((await call("DELETE", `/api/blocks/${seller.id}`, undefined, buyer.token)).body, { blocked: false });
+  assert.equal((await reply(seller.token, cid, "hi again")).status, 201);
+  assert.equal((await reply(buyer.token, cid, "yes!")).status, 201);
+  assert.deepEqual((await call("GET", "/api/listings", undefined, buyer.token)).body.map((x) => x.id), [l.id]);
+  // blocking needs a login
+  assert.equal((await call("POST", `/api/blocks/${seller.id}`)).status, 401);
 });
 
 await proxy.dispose();

@@ -404,6 +404,7 @@ export function createAuthRoutes() {
       db.prepare(`DELETE FROM listing_images WHERE listing_id IN (SELECT id FROM listings WHERE seller_id = ?1) AND ${mine}`).bind(user.id, marker),
       db.prepare(`DELETE FROM waitlist WHERE email = ?3 AND ${mine}`).bind(user.id, marker, String(user.email).toLowerCase()),
       db.prepare(`DELETE FROM account_signals WHERE user_id = ?1 AND ${mine}`).bind(user.id, marker),
+      db.prepare(`DELETE FROM blocks WHERE (blocker_id = ?1 OR blocked_id = ?1) AND ${mine}`).bind(user.id, marker),
       db.prepare(
         `INSERT INTO account_deletion_log (user_id, email, username, was_admin, listings_removed, images_removed, waitlist_removed)
          SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8 WHERE ${mine}`

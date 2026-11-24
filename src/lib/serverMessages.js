@@ -101,6 +101,9 @@ const EXACT = {
   "Cannot message yourself": "საკუთარ თავს ვერ მისწერ",
   "Conversation not found": "მიმოწერა ვერ მოიძებნა",
   "This user is no longer available.": "ეს მომხმარებელი აღარ არის ხელმისაწვდომი.",
+  "You blocked this member. Unblock them to send messages.": "ეს მომხმარებელი დაბლოკილი გყავს. შეტყობინების გასაგზავნად განბლოკე.",
+  "You can't message this member.": "ამ მომხმარებელს ვერ მისწერ.",
+  "You can't block yourself.": "საკუთარ თავს ვერ დაბლოკავ.",
   // Reviews, reports, notifications
   "Cannot review yourself": "საკუთარ თავს ვერ შეაფასებ",
   "You can only review people you dealt with on this listing.": "შეფასება შეგიძლია მხოლოდ იმ ადამიანის, ვისთანაც ამ ნივთზე გქონდა საქმე.",

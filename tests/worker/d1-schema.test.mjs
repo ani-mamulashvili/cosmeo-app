@@ -56,7 +56,7 @@ for (const m of pg.matchAll(/ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS (\w+)/g)
 const EXPECTED_TABLES = Object.keys(pgCols).sort();
 
 // Worker-only tables added by later migrations (not in the PostgreSQL schema).
-const WORKER_ONLY_TABLES = ["rate_limits", "admin_auth_log", "admin_action_log", "account_signals"]; // migrations 0002, 0003, 0004, 0005
+const WORKER_ONLY_TABLES = ["rate_limits", "admin_auth_log", "admin_action_log", "account_signals", "blocks"]; // migrations 0002, 0003, 0004, 0005, 0007
 // Intentional column changes by migrations 0003 (auth hardening), 0005 (sign-up protection) and 0006 (account type).
 const COL_RENAMED = { auth_tokens: { token: "token_hash" } };
 const COL_ADDED = { users: ["session_version", "email_canonical", "account_type"] };

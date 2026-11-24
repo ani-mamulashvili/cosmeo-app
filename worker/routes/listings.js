@@ -18,6 +18,7 @@ import { bool } from "../lib/db.js";
 import { IMAGES_SQL, FAVORITED_COUNT_SQL, shapeListing, likePattern, UPLOAD_KEY_RE } from "../lib/listings.js";
 import { mediaKeyFromUrl, deleteMediaUrl } from "../lib/media.js";
 import { MAX_IMAGES_PER_LISTING } from "./upload.js";
+import { notBlockedBy } from "../lib/blocks.js";
 
 const BETA_ACTIVE_LISTING_LIMIT = 3;
 const RENTAL_DURATIONS = ["1_day", "3_days", "1_week", "custom"];
@@ -117,6 +118,8 @@ listings.get("/", async (c) => {
     where.push(`(l.title LIKE ${p} ESCAPE '\\' OR l.fandom LIKE ${p} ESCAPE '\\' OR l.description LIKE ${p} ESCAPE '\\')`);
   }
   if (category) { params.push(category.slice(0, 50)); where.push(`l.category = ?${params.length}`); }
+  // Listings of members the viewer blocked are hidden from them.
+  if (c.get("userId")) { params.push(c.get("userId")); where.push(notBlockedBy(params.length)); }
   // "Ships across Georgia" filter. Listings from before this option existed count as meet-in-person.
   if (c.req.query("ships") === "1") where.push("l.delivery_method IN ('shipping', 'both')");
   // Browse sends "rentals" / "sale" / "under50"; old display values still accepted.

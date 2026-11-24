@@ -18,11 +18,14 @@
 //     and a buyer never gets two conversations for the same listing.
 //   - The inbox is sorted by the latest message (the old query sorted by id).
 //   - unread_count is a number (PostgreSQL returned it as text).
+//   - No messages either way between two members when one blocked the other
+//     (worker/routes/blocks.js); the inbox marks people you blocked.
 import { Hono } from "hono";
 import { bool, first, all } from "../lib/db.js";
 import { hitLimit } from "../lib/rateLimit.js";
 import { mediaKeyFromUrl, mediaUrlForKey } from "../lib/media.js";
 import { UPLOAD_KEY_RE } from "../lib/listings.js";
+import { blockedBetween } from "../lib/blocks.js";
 
 export const MAX_MESSAGE_LENGTH = 2000;
 export const MAX_MESSAGES_RETURNED = 1000; // newest N messages of a conversation
@@ -117,7 +120,8 @@ messages.get("/conversations", async (c) => {
             lm.created_at AS last_message_at,
             EXISTS (SELECT 1 FROM message_attachments ma WHERE ma.message_id = lm.id) AS last_has_photo,
             (SELECT count(*) FROM messages m
-              WHERE m.conversation_id = c.id AND m.recipient_id = ?1 AND m.is_read = 0) AS unread_count
+              WHERE m.conversation_id = c.id AND m.recipient_id = ?1 AND m.is_read = 0) AS unread_count,
+            EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ?1 AND b.blocked_id = ou.id) AS blocked_by_me
      FROM conversations c
      JOIN listings l ON l.id = c.listing_id
      JOIN users ou ON ou.id = CASE WHEN c.buyer_id = ?1 THEN c.seller_id ELSE c.buyer_id END
@@ -133,6 +137,7 @@ messages.get("/conversations", async (c) => {
       ...r,
       last_message: last_body || (bool(last_has_photo) ? PHOTO_PREVIEW : null),
       unread_count: Number(r.unread_count) || 0,
+      blocked_by_me: bool(r.blocked_by_me),
     }))
   );
 });
@@ -192,6 +197,8 @@ messages.post("/conversations", async (c) => {
   );
   if (!listing) return c.json({ error: "Listing not found" }, 404);
   if (listing.seller_id === userId) return c.json({ error: "Cannot message yourself" }, 400);
+  const blocked = await blockedBetween(db, userId, listing.seller_id);
+  if (blocked) return c.json({ error: blocked }, 403);
 
   const statements = [
     // Creates the conversation only if this buyer has none for the listing.
@@ -234,6 +241,8 @@ messages.post("/conversations/:id", async (c) => {
   );
   if (!conv) return c.json({ error: "Not found" }, 404);
   if (conv.other_deleted || bool(conv.other_banned)) return c.json({ error: UNAVAILABLE }, 403);
+  const blocked = await blockedBetween(db, userId, conv.other_id);
+  if (blocked) return c.json({ error: blocked }, 403);
 
   const msg = await readMessage(c, await readJson(c));
   if (msg.error) return c.json({ error: msg.error }, 400);
