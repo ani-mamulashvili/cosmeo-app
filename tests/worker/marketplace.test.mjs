@@ -328,7 +328,8 @@ await test("S2", "sold / available: only live unflagged listings can be sold; on
   assert.equal((await call("PATCH", `/api/listings/${ids.cape}/sold`, undefined, a.token)).status, 404, "already sold");
   assert.equal((await call("PATCH", `/api/listings/${ids.deleted}/available`, undefined, a.token)).status, 404, "deleted never revived");
   await exec("UPDATE listings SET is_flagged = 1 WHERE id = ?1", ids.cheap);
-  assert.equal((await call("PATCH", `/api/listings/${ids.cheap}/sold`, undefined, a.token)).status, 404, "flagged can't be sold");
+  const flagged = await call("PATCH", `/api/listings/${ids.cheap}/sold`, undefined, a.token);
+  assert.equal(flagged.status, 409, "flagged can't be sold"); assert.match(flagged.body.error, /moderators/, "the seller is told why");
   assert.deepEqual((await call("PATCH", `/api/listings/${ids.cape}/available`, undefined, a.token)).body, { success: true, status: "active" });
   await exec("INSERT INTO listings (seller_id, title, description, category, is_for_sale, price) VALUES (?1, 'A', 'x', 'outfit', 1, 1), (?1, 'B', 'x', 'outfit', 1, 1)", a.id);
   assert.deepEqual((await call("PATCH", `/api/listings/${ids.sold}/available`, undefined, a.token)).body, { error: "listing_limit_reached" });

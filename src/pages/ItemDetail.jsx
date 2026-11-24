@@ -262,6 +262,10 @@ export default function ItemDetail() {
   const [descExpanded, setDescExpanded] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  // Double-click locks (refs act instantly, before the next render).
+  const soldBusy = useRef(false);
+  const likeBusy = useRef(false);
+  const [soldPending, setSoldPending] = useState(false);
   const chatEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -348,6 +352,11 @@ export default function ItemDetail() {
   };
 
   const handleToggleSold = async () => {
+    // One request at a time: a double click used to send "sold" and then
+    // "available", putting the listing straight back on sale.
+    if (soldBusy.current) return;
+    soldBusy.current = true;
+    setSoldPending(true);
     const isSold = listing.status === "sold";
     setListing(prev => ({ ...prev, status: isSold ? "active" : "sold", is_active: isSold }));
     try {
@@ -366,6 +375,9 @@ export default function ItemDetail() {
         ? t("listingLimitBody")
         : err.message;
       toast({ title: t("error"), description, variant: "destructive" });
+    } finally {
+      soldBusy.current = false;
+      setSoldPending(false);
     }
   };
 
@@ -375,6 +387,10 @@ export default function ItemDetail() {
       setLocation("/login");
       return;
     }
+    // One request at a time, so fast clicks can't leave the heart showing
+    // the opposite of what was saved.
+    if (likeBusy.current) return;
+    likeBusy.current = true;
     const newLiked = !isLiked;
     setIsLiked(newLiked);
     try {
@@ -388,6 +404,8 @@ export default function ItemDetail() {
     } catch (err) {
       setIsLiked(!newLiked);
       toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
+    } finally {
+      likeBusy.current = false;
     }
   };
 
@@ -480,6 +498,7 @@ export default function ItemDetail() {
             : "border-secondary bg-secondary/10 text-secondary hover:bg-secondary/20 hover:text-secondary"
         }`}
         onClick={handleToggleSold}
+        disabled={soldPending}
       >
         <span className="text-sm font-black leading-tight">
           {isSold ? t("markAsAvailable") : t("markAsSold")}

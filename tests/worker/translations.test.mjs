@@ -52,6 +52,8 @@ test("T3", "every server message has a Georgian version (src/lib/serverMessages.
     for (const m of src.matchAll(/(?:error|message):\s*"([^"\n]+)"/g)) msgs.add(m[1]);
     for (const m of src.matchAll(/(?:const|export const)\s+[A-Z_]+\s*=\s*\n?\s*"([A-Z][^"]{8,})"/g)) msgs.add(m[1]);
     for (const m of src.matchAll(/(?:error|message):\s*`([^`\n]+)`/g)) msgs.add(m[1].replace(/\$\{[^}]+\}/g, "5"));
+    // Helper functions that return the message text itself (e.g. listing photo checks).
+    for (const m of src.matchAll(/return\s+"([A-Z][^"\n]{8,})"/g)) msgs.add(m[1]);
   }
   msgs.add(read("shared/titleValidation.js").match(/LISTING_TITLE_ERROR = "([^"]+)"/)[1]);
   const untranslated = [...msgs].filter((m) => !PAGE_CODES.has(m) && translateServerMessage(m, "ka") === m);

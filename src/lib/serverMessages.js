@@ -88,6 +88,12 @@ const EXACT = {
   "Each image needs its thumbnail. Please refresh the page and try again.": "ფოტოს ატვირთვა ვერ მოხერხდა. განაახლე გვერდი და სცადე თავიდან.",
   "The photo could not be found. Please upload it again.": "ფოტო ვერ მოიძებნა. ატვირთე თავიდან.",
   "This photo was already sent. Please upload it again.": "ეს ფოტო უკვე გაგზავნილია. ატვირთე თავიდან.",
+  // Listing photos (Sell → Publish)
+  "The same photo was added twice.": "ერთი და იგივე ფოტო ორჯერ არის დამატებული.",
+  "Please upload at least one photo before publishing.": "გამოქვეყნებამდე ატვირთე მინიმუმ ერთი ფოტო.",
+  "One of the photos could not be found. Please upload it again.": "ერთ-ერთი ფოტო ვერ მოიძებნა. ატვირთე თავიდან.",
+  "One of the photos is already used by another listing. Please upload it again.": "ერთ-ერთი ფოტო უკვე გამოყენებულია სხვა განცხადებაში. ატვირთე თავიდან.",
+  "This listing is being checked by our moderators and can't be changed right now.": "ამ განცხადებას ახლა მოდერატორები ამოწმებენ და მისი შეცვლა ამჟამად შეუძლებელია.",
   "Storage is temporarily unavailable. Please try again.": "საცავი დროებით მიუწვდომელია. სცადე თავიდან.",
   // Chat
   "A message needs text or an image": "დაწერე ტექსტი ან დაამატე ფოტო",

@@ -278,12 +278,29 @@ listings.post("/", async (c) => {
      RETURNING id`, ...values);
   if (!inserted) return c.json({ error: "listing_limit_reached" }, 403);
 
+  // Claim the photos atomically: each one is stored only if no listing uses it
+  // yet (checked inside the same transaction). Two requests racing with the
+  // same photos — e.g. a double-clicked "Publish" — can then never both get
+  // them; the loser's half-made listing is removed again.
+  const removeDraft = () => db.batch([
+    db.prepare("DELETE FROM listing_images WHERE listing_id = ?1").bind(inserted.id),
+    db.prepare("DELETE FROM listings WHERE id = ?1").bind(inserted.id),
+  ]);
+  let claimed;
   try {
-    await db.batch(d.images.map((url, i) =>
-      db.prepare("INSERT INTO listing_images (listing_id, image_url, sort_order) VALUES (?1, ?2, ?3)").bind(inserted.id, url, i)));
+    const results = await db.batch(d.images.map((url, i) =>
+      db.prepare(
+        `INSERT INTO listing_images (listing_id, image_url, sort_order)
+         SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM listing_images WHERE image_url = ?2)`
+      ).bind(inserted.id, url, i)));
+    claimed = results.reduce((n, r) => n + (r.meta?.changes ?? 0), 0);
   } catch (err) {
-    await db.prepare("DELETE FROM listings WHERE id = ?1").bind(inserted.id).run().catch(() => {});
+    await removeDraft().catch(() => {});
     throw err;
+  }
+  if (claimed !== d.images.length) {
+    await removeDraft();
+    return c.json({ error: "One of the photos is already used by another listing. Please upload it again." }, 409);
   }
 
   const full = await first(db,
@@ -317,6 +334,14 @@ listings.delete("/:id", async (c) => {
   return c.json({ success: true });
 });
 
+// When a seller's own listing can't change because moderators flagged it, say
+// so — "Not found or not authorized" about their own listing was confusing.
+const UNDER_REVIEW = "This listing is being checked by our moderators and can't be changed right now.";
+async function refusalFor(db, id, userId) {
+  const own = await first(db, "SELECT is_flagged FROM listings WHERE id = ?1 AND seller_id = ?2 AND status <> 'deleted'", id, userId);
+  return own && bool(own.is_flagged) ? { body: { error: UNDER_REVIEW }, status: 409 } : { body: { error: "Not found or not authorized" }, status: 404 };
+}
+
 // PATCH /api/listings/:id/sold — only a live, unflagged listing can be sold.
 listings.patch("/:id/sold", async (c) => {
   const id = parseId(c.req.param("id"));
@@ -325,7 +350,7 @@ listings.patch("/:id/sold", async (c) => {
     `UPDATE listings SET status = 'sold', is_active = 0, sold_at = ?3
      WHERE id = ?1 AND seller_id = ?2 AND status = 'active' AND is_active = 1 AND is_flagged = 0
      RETURNING id`, id, c.get("userId"), new Date().toISOString());
-  if (!row) return c.json({ error: "Not found or not authorized" }, 404);
+  if (!row) { const r = await refusalFor(c.env.DB, id, c.get("userId")); return c.json(r.body, r.status); }
   return c.json({ success: true, status: "sold" });
 });
 
@@ -346,7 +371,7 @@ listings.patch("/:id/available", async (c) => {
      WHERE id = ?1 AND seller_id = ?2 AND status = 'sold' AND is_flagged = 0
        AND (?3 = 1 OR (SELECT count(*) FROM listings WHERE seller_id = ?2 AND is_active = 1) < ?4)
      RETURNING id`, id, userId, isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT);
-  if (!row) return c.json({ error: "Not found or not authorized" }, 404);
+  if (!row) { const r = await refusalFor(db, id, userId); return c.json(r.body, r.status); }
   return c.json({ success: true, status: "active" });
 });
 

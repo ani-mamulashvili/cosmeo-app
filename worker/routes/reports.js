@@ -98,13 +98,20 @@ reports.post("/", async (c) => {
   );
   if (dupe) return c.json({ error: "You already have an open report for this target" }, 409);
 
+  // The duplicate check is repeated INSIDE the insert, so a double-clicked
+  // "Report" can't file two identical open reports.
   const row = await first(
     db,
     `INSERT INTO reports (reporter_id, reported_user_id, listing_id, conversation_id, reason, detail)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6
+     WHERE NOT EXISTS (
+       SELECT 1 FROM reports
+       WHERE reporter_id = ?1 AND status = 'open'
+         AND ((?2 IS NOT NULL AND reported_user_id = ?2) OR (?3 IS NOT NULL AND listing_id = ?3)))
      RETURNING id, status, created_at`,
     me, reportedUserId, listingId, conversationId, reason, detail
   );
+  if (!row) return c.json({ error: "You already have an open report for this target" }, 409);
   return c.json(row, 201);
 });
 

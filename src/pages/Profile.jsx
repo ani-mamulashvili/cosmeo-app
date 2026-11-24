@@ -268,6 +268,9 @@ function MyListings({ onSold }) {
   const [reviewListing, setReviewListing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  // Double-click lock for "Sold" (the ref acts instantly, before re-render).
+  const markSoldBusy = useRef(false);
+  const [markingSoldId, setMarkingSoldId] = useState(null);
   const { toast } = useToast();
   const [, setLocation] = useLocation();
 
@@ -286,6 +289,11 @@ function MyListings({ onSold }) {
   }, []);
 
   const handleMarkSold = async (listing) => {
+    // One request at a time: a double click used to show an error after the
+    // first click had already worked.
+    if (markSoldBusy.current) return;
+    markSoldBusy.current = true;
+    setMarkingSoldId(listing.id);
     try {
       await api.listings.markSold(listing.id);
       setListings((prev) =>
@@ -298,6 +306,9 @@ function MyListings({ onSold }) {
       setReviewListing(listing);
     } catch (err) {
       toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
+    } finally {
+      markSoldBusy.current = false;
+      setMarkingSoldId(null);
     }
   };
 
@@ -437,17 +448,18 @@ function MyListings({ onSold }) {
                     <div className="flex flex-col gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
                       <button
                         onClick={() => handleMarkSold(l)}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-green-50 text-green-700 text-[11px] font-bold hover:bg-green-100 transition-colors whitespace-nowrap"
+                        disabled={markingSoldId === l.id}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-green-50 text-green-700 text-[11px] font-bold hover:bg-green-100 transition-colors whitespace-nowrap disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-3 w-3" />
-                        Sold
+                        {t("pr_btn_mark_sold")}
                       </button>
                       <button
                         onClick={() => handleDelete(l.id)}
                         className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-red-50 text-red-500 text-[11px] font-bold hover:bg-red-100 transition-colors"
                       >
                         <Trash2 className="h-3 w-3" />
-                        Delete
+                        {t("pr_btn_delete")}
                       </button>
                     </div>
                   </motion.div>
@@ -746,6 +758,12 @@ export default function Profile() {
               {t("pr_track_hint")}
             </p>
           )}
+          {/* Withdrawals are switched off on the server for now (it answers
+              "not available yet"), so the card says so instead of offering a form. */}
+          <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-white/70 mt-3 font-semibold" data-testid="withdraw-coming-soon">
+            <ArrowDownToLine className="h-3.5 w-3.5" />
+            {t("pr_withdraw_soon")}
+          </p>
         </motion.div>
 
         {/* My Listings */}

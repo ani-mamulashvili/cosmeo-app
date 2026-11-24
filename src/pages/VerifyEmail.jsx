@@ -21,7 +21,14 @@ export default function VerifyEmail() {
   useEffect(() => {
     if (!token) { setStatus("error"); return; }
     api.auth.verifyEmail(token)
-      .then(({ user, token: jwt }) => {
+      .then(({ user, token: jwt, already_verified: alreadyVerified }) => {
+        // The link was used before (opened twice, another device…): the email
+        // is verified, but no new session is given for a used link.
+        if (alreadyVerified) {
+          setStatus("already");
+          setTimeout(() => setLocation("/"), 2500);
+          return;
+        }
         localStorage.setItem("kosmeo_token", jwt);
         localStorage.removeItem("kosmeo_session_scope"); // an ordinary (non-admin) session
         setUser(user);
@@ -40,6 +47,11 @@ export default function VerifyEmail() {
     success: {
       title: t("ve_success_title"),
       subtitle: t("ve_success_sub"),
+      badge: t("ve_success_badge"),
+    },
+    already: {
+      title: t("ve_success_title"),
+      subtitle: t("ve_already_sub"),
       badge: t("ve_success_badge"),
     },
     error: {
@@ -72,7 +84,7 @@ export default function VerifyEmail() {
           </div>
         )}
 
-        {status === "success" && (
+        {(status === "success" || status === "already") && (
           <>
             <motion.div
               initial={{ scale: 0.7 }}
