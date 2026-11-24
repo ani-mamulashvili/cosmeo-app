@@ -14,7 +14,7 @@ import { MAX_IMAGES_PER_LISTING, IMAGE_ACCEPT } from "@/lib/imageUtils";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
-import { validateListingTitle } from "../../shared/titleValidation.js";
+import { validateListingTitle } from "../../../shared/titleValidation.js";
 import Price, { LariAdornment } from "@/components/Price";
 
 const CATEGORIES = [

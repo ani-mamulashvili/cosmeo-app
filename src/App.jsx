@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Toaster } from "@/components/ui/toaster";
 import BottomNav from "@/components/BottomNav";
-import WaitlistLanding from "@/pages/WaitlistLanding";
+import WaitlistLanding from "@/pages/info/WaitlistLanding";
 import { INVITE_CODE_KEY } from "@/lib/inviteSession";
 import { AuthProvider } from "@/context/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
@@ -15,29 +15,29 @@ import BrandMark from "@/components/BrandMark";
 
 // Pages load on demand: visitors only download the page they open. The landing
 // page (WaitlistLanding) stays in the main file so the first screen is instant.
-const Home = lazy(() => import("@/pages/Home"));
-const Browse = lazy(() => import("@/pages/Browse"));
-const ItemDetail = lazy(() => import("@/pages/ItemDetail"));
-const Sell = lazy(() => import("@/pages/Sell"));
-const Messages = lazy(() => import("@/pages/Messages"));
-const Profile = lazy(() => import("@/pages/Profile"));
-const Wishlist = lazy(() => import("@/pages/Wishlist"));
-const Login = lazy(() => import("@/pages/Login"));
-const AdminLogin = lazy(() => import("@/pages/AdminLogin"));
-const Register = lazy(() => import("@/pages/Register"));
-const Onboarding = lazy(() => import("@/pages/Onboarding"));
-const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
-const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
-const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
-const Settings = lazy(() => import("@/pages/Settings"));
-const Chat = lazy(() => import("@/pages/Chat"));
-const TermsAndSafety = lazy(() => import("@/pages/TermsAndSafety"));
-const AdminDashboard = lazy(() => import("@/pages/AdminDashboard"));
-const Invite = lazy(() => import("@/pages/Invite"));
+const Home = lazy(() => import("@/pages/marketplace/Home"));
+const Browse = lazy(() => import("@/pages/marketplace/Browse"));
+const ItemDetail = lazy(() => import("@/pages/marketplace/ItemDetail"));
+const Sell = lazy(() => import("@/pages/marketplace/Sell"));
+const Messages = lazy(() => import("@/pages/messages/Messages"));
+const Profile = lazy(() => import("@/pages/account/Profile"));
+const Wishlist = lazy(() => import("@/pages/marketplace/Wishlist"));
+const Login = lazy(() => import("@/pages/auth/Login"));
+const AdminLogin = lazy(() => import("@/pages/admin/AdminLogin"));
+const Register = lazy(() => import("@/pages/auth/Register"));
+const Onboarding = lazy(() => import("@/pages/auth/Onboarding"));
+const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("@/pages/auth/ResetPassword"));
+const VerifyEmail = lazy(() => import("@/pages/auth/VerifyEmail"));
+const Settings = lazy(() => import("@/pages/account/Settings"));
+const Chat = lazy(() => import("@/pages/messages/Chat"));
+const TermsAndSafety = lazy(() => import("@/pages/info/TermsAndSafety"));
+const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
+const Invite = lazy(() => import("@/pages/auth/Invite"));
 
 // After the first page has loaded, fetch the most-used pages in the background
 // so moving between them still feels instant.
-const PREFETCH = [() => import("@/pages/Home"), () => import("@/pages/Login"), () => import("@/pages/Browse"), () => import("@/pages/ItemDetail")];
+const PREFETCH = [() => import("@/pages/marketplace/Home"), () => import("@/pages/auth/Login"), () => import("@/pages/marketplace/Browse"), () => import("@/pages/marketplace/ItemDetail")];
 function usePrefetchPages() {
   useEffect(() => {
     const run = () => PREFETCH.forEach((load) => load().catch(() => {}));
