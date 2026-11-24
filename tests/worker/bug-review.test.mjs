@@ -195,8 +195,8 @@ await test("O2", "odd-input sweep: strange values in every field of every write 
   await exec("INSERT INTO listings (seller_id, title, description, category, is_for_sale, price) VALUES (?1, 'Probe listing', 'probe description', 'outfit', 1, 10)", b.id);
   const ODD = [null, true, 0, -1, 1.5, 1e308, "", " ", "x".repeat(20000), "🦄💥", "<script>alert(1)</script>", "' OR 1=1 --", "%_\\", [], [1, 2], {}, { a: 1 }, "9999999999999999999999"];
   const ROUTES = [
-    ["POST", "/api/auth/register", ["username", "email", "password", "inviteCode", "bio"]],
-    ["POST", "/api/auth/login", ["email", "password"]],
+    ["POST", "/api/auth/register", ["username", "email", "password", "inviteCode", "bio", "deviceId", "turnstileToken"]],
+    ["POST", "/api/auth/login", ["email", "password", "deviceId"]],
     ["POST", "/api/auth/admin/login", ["email", "password"]],
     ["PATCH", "/api/auth/me", ["username", "bio", "location"], a.token],
     ["POST", "/api/auth/forgot-password", ["email"]],
@@ -222,6 +222,19 @@ await test("O2", "odd-input sweep: strange values in every field of every write 
   ]) { const r = await call(m, tpl.replace("{}", id), undefined, tok); if (r.status >= 500) problems.push(`${m} ${tpl.replace("{}", id)} → ${r.status}`); }
   const w = await call("POST", "/api/wallet/withdraw", { amount: "x" }, a.token);
   assert.equal(w.status, 501, "withdrawals are deliberately off");
+  assert.deepEqual(problems, []);
+});
+await test("O3", "sign-up protection inputs: a SUCCESSFUL sign-up and login with a strange device code never fail or crash (the code is just ignored or stored safely)", async () => {
+  await resetDb();
+  const ODD_DEVICE = [null, true, 0, -1, 1e308, "", " ", "x".repeat(20000), "🦄💥", "<script>", "' OR 1=1 --", [], [1, 2], {}, { a: 1 }];
+  const problems = [];
+  for (let i = 0; i < ODD_DEVICE.length; i++) {
+    const email = `odd${i}@example.com`;
+    const reg = await call("POST", "/api/auth/register", { username: `odd${i}`, email, password: "odd-device-pass-1", deviceId: ODD_DEVICE[i] });
+    if (reg.status !== 201) problems.push(`register deviceId=${JSON.stringify(ODD_DEVICE[i]).slice(0, 20)} → ${reg.status} ${reg.text.slice(0, 80)}`);
+    const log = await call("POST", "/api/auth/login", { email, password: "odd-device-pass-1", deviceId: ODD_DEVICE[i] });
+    if (log.status !== 200) problems.push(`login deviceId=${JSON.stringify(ODD_DEVICE[i]).slice(0, 20)} → ${log.status} ${log.text.slice(0, 80)}`);
+  }
   assert.deepEqual(problems, []);
 });
 
