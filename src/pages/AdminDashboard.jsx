@@ -398,6 +398,7 @@ function UsersTab({ toast }) {
                 <p className="text-[11.5px] text-muted-foreground font-medium mt-0.5">
                   {u.email} · {u.listings_count} განცხადება · {u.warning_count} გაფრთხილება
                 </p>
+                <LinkedAccounts links={u.linked_accounts} />
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <ActionBtn
@@ -917,6 +918,22 @@ function WaitlistTab() {
 }
 
 /* ── Main dashboard ─────────────────────────────────────────────────────── */
+// "Maybe the same person": other accounts used on the same device (strong
+// sign) or the same internet connection around the same time (weak sign —
+// shared Wi-Fi or mobile data can be a coincidence). Information only.
+function LinkedAccounts({ links }) {
+  if (!links?.length) return null;
+  const names = (kind) => links.filter((l) => l.kind === kind).map((l) => "@" + l.username).join(", ");
+  const device = names("device");
+  const network = names("network");
+  return (
+    <div className="mt-1 space-y-0.5" data-testid="linked-accounts">
+      {device && <p className="text-[11.5px] font-bold text-amber-700 dark:text-amber-400">⚠ იგივე მოწყობილობა: {device}</p>}
+      {network && <p className="text-[11px] font-medium text-muted-foreground">იგივე ინტერნეტი: {network} (შეიძლება დამთხვევა იყოს)</p>}
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const { user, loading, isAdminSession, logout } = useAuth();
   const [, setLocation] = useLocation();

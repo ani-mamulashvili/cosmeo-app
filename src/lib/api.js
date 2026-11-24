@@ -1,6 +1,7 @@
 import { encodeUploadPair, prepareImageFile, MAX_LISTING_BYTES } from "./imageUtils";
 import i18n from "@/i18n";
 import { translateServerMessage } from "./serverMessages";
+import { getDeviceId } from "./device";
 
 // Server messages are English; show them in the visitor's language.
 const say = (message) => translateServerMessage(message, i18n.language);
@@ -79,11 +80,12 @@ export const api = {
     },
   },
   auth: {
+    // Sign-up and login also send this browser's device code (src/lib/device.js).
     register: (body) =>
-      request("/auth/register", { method: "POST", body: JSON.stringify(body) }),
+      request("/auth/register", { method: "POST", body: JSON.stringify({ ...body, deviceId: getDeviceId() }) }),
     checkInvite: (code) => request(`/auth/invite/${encodeURIComponent(code)}`),
     login: (body) =>
-      request("/auth/login", { method: "POST", body: JSON.stringify(body) }),
+      request("/auth/login", { method: "POST", body: JSON.stringify({ ...body, deviceId: getDeviceId() }) }),
     // The admin gate: issues an 8-hour admin-scoped session, and only to a
     // full admin. Every refusal is the same generic 401.
     adminLogin: (body) =>

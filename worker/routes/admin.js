@@ -27,6 +27,7 @@ import { isDev } from "../lib/env.js";
 import { deleteMediaUrl } from "../lib/media.js";
 import { shapeListing, likePattern, IMAGES_SQL } from "../lib/listings.js";
 import { sendWaitlistLinkEmail, sendWaitlistVipInvite } from "../lib/email.js";
+import { linkedAccounts } from "../lib/accountSignals.js";
 
 const admin = new Hono();
 
@@ -310,7 +311,9 @@ admin.get("/users", async (c) => {
      ORDER BY u.created_at DESC, u.id DESC
      LIMIT ?${params.length - 1} OFFSET ?${params.length}`
   ).bind(...params).all();
-  return c.json(results.map((r) => shapeUser(r)));
+  // "Maybe the same person": other accounts on the same device / network.
+  const links = await linkedAccounts(c.env.DB, results.map((r) => r.id));
+  return c.json(results.map((r) => ({ ...shapeUser(r), linked_accounts: links[r.id] || [] })));
 });
 
 // POST /api/admin/users/:id/verify — toggles the "Verified Creator" badge.

@@ -37,9 +37,17 @@ Ask first if unsure — this is the one command here that cannot be taken back c
 - The daily clean-up job only **counts** unused photos (see Observability logs, `[media-cleanup]`).
   It deletes only if the Worker setting `MEDIA_CLEANUP` is `delete`. Leave it unset until you have checked a few daily reports.
 
+## Fake or duplicate accounts
+- Admin dashboard → Users: "⚠ იგივე მოწყობილობა" = the account was used on the same phone/computer as another
+  account (strong sign). "იგივე ინტერნეტი" = same Wi-Fi or mobile connection around the same time (weak sign, can be a coincidence).
+- Nobody is blocked automatically; decide yourself (warn or ban). Device/network codes are scrambled, never raw IPs,
+  and are forgotten after 90 days without use or when the account is deleted.
+
 ## Secrets (names only — values live in Cloudflare and Bitwarden)
 - `JWT_SECRET` — set. Changing it signs everyone out.
 - `RESEND_API_KEY` — **not set yet**: verification and password-reset emails are not sent until it is.
+- `TURNSTILE_SECRET_KEY` — optional, for the "I'm human" check on sign-up. It only switches on when the
+  public site key is also in `wrangler.jsonc` (`TURNSTILE_SITE_KEY`); with only one of the two, sign-up works without the check.
 Set or change with `npx.cmd wrangler secret put NAME` (hidden prompt) — never in a file or chat.
 
 ## Deploying

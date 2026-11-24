@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { Mail, CheckCircle2, Loader2, ShieldCheck, Eye, EyeOff } from "lucide-react";
@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useTranslation } from "react-i18next";
 import { useAuthStyles } from "@/lib/authStyles";
 import AuthLayout from "@/components/AuthLayout";
+import HumanCheck from "@/components/HumanCheck";
 
 function isValidEmail(str) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str.trim());
@@ -15,7 +16,7 @@ function isValidEmail(str) {
 
 export default function Register() {
   const { t } = useTranslation();
-  const { register, setUser } = useAuth();
+  const { register, setUser, turnstileSiteKey } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const s = useAuthStyles();
@@ -31,6 +32,9 @@ export default function Register() {
   const [ageError, setAgeError] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({ username: "", email: "", password: "", general: "" });
   const [emailTaken, setEmailTaken] = useState(false);
+  // "I'm human" check (shown only when it is set up on the server).
+  const [humanToken, setHumanToken] = useState(null);
+  const humanCheckRef = useRef(null);
 
   function clearFieldError(field) {
     setFieldErrors((prev) => ({ ...prev, [field]: "" }));
@@ -50,6 +54,10 @@ export default function Register() {
     if (hasFieldErrors) setFieldErrors(errors);
     if (!ageConfirmed) setAgeError(true);
     if (hasFieldErrors || !ageConfirmed) return;
+    if (turnstileSiteKey && !humanToken) {
+      setFieldErrors({ ...errors, general: t("reg_human_wait") });
+      return;
+    }
 
     setFieldErrors({ username: "", email: "", password: "", general: "" });
     setEmailTaken(false);
@@ -57,9 +65,11 @@ export default function Register() {
     setLoading(true);
 
     try {
-      await register(username.trim(), email.trim(), password);
+      await register(username.trim(), email.trim(), password, humanToken || undefined);
       setRegistered(true);
     } catch (err) {
+      // Each check token works once: get a fresh one for the next attempt.
+      humanCheckRef.current?.reset();
       const raw = err.message || "";
       if (raw === "email_taken") {
         setEmailTaken(true);
@@ -222,7 +232,7 @@ export default function Register() {
               {emailTaken && (
                 <p className="text-[12px] mt-0.5" style={s.mutedStyle}>
                   <Link href="/login" className="font-bold hover:opacity-80" style={s.linkStyle}>
-                    Log in instead →
+                    {t("reg_login_instead")} →
                   </Link>
                 </p>
               )}
@@ -293,6 +303,10 @@ export default function Register() {
             <ShieldCheck className="h-3.5 w-3.5" />{t("readSafetyGuide")}
           </Link>
         </p>
+
+        {turnstileSiteKey && (
+          <HumanCheck ref={humanCheckRef} siteKey={turnstileSiteKey} dark={s.isDark} onToken={setHumanToken} />
+        )}
 
         {/* General error */}
         {fieldErrors.general && (

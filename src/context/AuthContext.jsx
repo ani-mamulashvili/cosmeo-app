@@ -44,11 +44,16 @@ export function AuthProvider({ children }) {
   // arrives, only to redirect again once it does. Two client-side redirects
   // for what should be a single page load.
   const [configLoaded, setConfigLoaded] = useState(false);
+  // Public key for the "I'm human" check on sign-up; null when not set up.
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState(null);
 
   useEffect(() => {
     fetch("/api/config")
       .then(r => r.json())
-      .then(cfg => setWaitlistEnabled(cfg.waitlistEnabled !== false))
+      .then(cfg => {
+        setWaitlistEnabled(cfg.waitlistEnabled !== false);
+        setTurnstileSiteKey(typeof cfg.turnstileSiteKey === "string" ? cfg.turnstileSiteKey : null);
+      })
       .catch(() => {}) // keep the safe default (gate enforced) on failure
       .finally(() => setConfigLoaded(true));
   }, []);
@@ -107,9 +112,9 @@ export function AuthProvider({ children }) {
     return u;
   };
 
-  const register = async (username, email, password) => {
+  const register = async (username, email, password, turnstileToken) => {
     const inviteCode = sessionStorage.getItem(INVITE_CODE_KEY) || undefined;
-    const { user: u, token } = await api.auth.register({ username, email, password, inviteCode });
+    const { user: u, token } = await api.auth.register({ username, email, password, inviteCode, turnstileToken });
     sessionStorage.removeItem(INVITE_CODE_KEY);
     storeSession(token, "user");
     setIsAdminSession(false);
@@ -138,7 +143,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, adminLogin, isAdminSession, register, logout, deleteAccount, setUser, waitlistEnabled, configLoaded }}>
+    <AuthContext.Provider value={{ user, loading, login, adminLogin, isAdminSession, register, logout, deleteAccount, setUser, waitlistEnabled, configLoaded, turnstileSiteKey }}>
       {children}
     </AuthContext.Provider>
   );

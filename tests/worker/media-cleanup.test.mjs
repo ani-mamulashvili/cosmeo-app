@@ -125,7 +125,7 @@ await test("C5", "off mode does nothing; the Worker's scheduled() entry runs the
   assert.equal(s.scanned, 0); assert.deepEqual(await keys(), before);
   const waits = [];
   worker.scheduled({ cron: "17 3 * * *" }, { DB, MEDIA }, { waitUntil: (p) => waits.push(p) });
-  assert.equal(waits.length, 1); await Promise.all(waits);
+  assert.equal(waits.length, 2, "media clean-up + forgetting old sign-up codes"); await Promise.all(waits);
   assert.deepEqual(await keys(), before, "scheduled run without MEDIA_CLEANUP deletes nothing");
   const res = await worker.fetch(new Request("http://localhost/api/health"), { DB, MEDIA, JWT_SECRET: "test-only-jwt-secret-0123456789abcdef-xyz" }, { waitUntil() {}, passThroughOnException() {} });
   assert.equal(res.status, 200); assert.equal((await res.json()).ok, true);

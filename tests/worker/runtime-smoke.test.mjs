@@ -60,8 +60,8 @@ if (up) {
   await test("GET /api/health → Worker JSON", async () => {
     const b = await (await fetch(BASE + "/api/health")).json(); assert.equal(b.ok, true);
   });
-  await test("GET /api/config → {waitlistEnabled:true} (no Google)", async () => {
-    assert.deepEqual(await (await fetch(BASE + "/api/config")).json(), { waitlistEnabled: true });
+  await test("GET /api/config → {waitlistEnabled:true, turnstileSiteKey:null} (no Google)", async () => {
+    assert.deepEqual(await (await fetch(BASE + "/api/config")).json(), { waitlistEnabled: true, turnstileSiteKey: null });
   });
   await test("GET and POST unknown /api path → JSON 401 from the gate (not index.html)", async () => {
     for (const method of ["GET", "POST"]) {

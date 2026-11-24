@@ -67,7 +67,7 @@ const payloadOf = (jwt) => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url"
 const one = (sql, ...b) => DB.prepare(sql).bind(...b).first();
 const exec = (sql, ...b) => DB.prepare(sql).bind(...b).run();
 async function resetDb() {
-  for (const t of ["message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "admin_auth_log", "users"]) await exec(`DELETE FROM ${t}`);
+  for (const t of ["message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "admin_auth_log", "account_signals", "users"]) await exec(`DELETE FROM ${t}`);
 }
 async function newUser(f) {
   const cols = Object.keys(f); const vals = Object.values(f);
@@ -228,7 +228,7 @@ await test("A9", "Google is gone: /api/auth/google and /api/auth/admin-google �
     const r = await call("POST", p, { credential: "x" }); assert.equal(r.status, 404, p); assert.deepEqual(r.body, { error: "Not found" });
   }
   const cfg = await call("GET", "/api/config");
-  assert.deepEqual(cfg.body, { waitlistEnabled: true });
+  assert.deepEqual(cfg.body, { waitlistEnabled: true, turnstileSiteKey: null });
 });
 await test("A10", "ATTACK: registering the admin's email gives nothing — WAITLIST, user scope, gate refuses (not_admin), nothing promoted", async () => {
   await resetDb();
@@ -477,6 +477,126 @@ await test("E1", "email: one Resend call with the link; logs never contain the t
   assert.ok(!logs.some((l) => l.includes(tok) || l.includes("mailer@example.com")));
   const none = await withMail(() => call("POST", "/api/auth/forgot-password", { email: "mailer@example.com" }));
   assert.equal(none.length, 0, "no key → nothing sent");
+});
+
+// ── sign-up protection (migration 0005, worker/lib/accountSignals.js) ───────
+const signals = await imp("worker/lib/accountSignals.js");
+const reg = (username, email, extra = {}, opts) => call("POST", "/api/auth/register", { username, email, password: "pw123456", ...extra }, undefined, opts);
+
+await test("S1", "one inbox = one account: Gmail dots/+tags and +tags elsewhere count as the same email", async () => {
+  await resetDb();
+  assert.equal((await reg("anik", "anik@gmail.com")).status, 201);
+  for (const variant of ["Ani.K@gmail.com", "a.n.i.k+cosplay@googlemail.com", "ANIK+2@GMAIL.COM"]) {
+    const r = await reg("anik_" + variant.length, variant);
+    assert.equal(r.status, 409, variant); assert.equal(r.body.error, "email_taken");
+  }
+  assert.equal((await reg("nino", "nino@outlook.com")).status, 201);
+  assert.equal((await reg("nino2", "nino+shop@outlook.com")).body.error, "email_taken");
+  assert.equal((await reg("ni.no", "ni.no@outlook.com")).status, 201, "dots only matter for Gmail");
+  assert.equal((await reg("anik3", "anik3@gmail.com")).status, 201, "a different inbox is fine");
+  // Deleting the account frees the inbox again.
+  const login = await call("POST", "/api/auth/login", { email: "anik@gmail.com", password: "pw123456" });
+  assert.equal((await call("POST", "/api/auth/delete-account", { confirmation: "DELETE" }, login.body.token)).status, 200);
+  assert.equal((await reg("anik_again", "a.nik@gmail.com")).status, 201);
+});
+
+await test("S2", "the SQL rule (triggers + backfill) and the JavaScript rule give the same 'same inbox' form", async () => {
+  await resetDb();
+  const emails = ["Plain@Example.com", "a.b.c@gmail.com", "A.B+x+y@googlemail.com", "x+@yahoo.com", "+only@gmail.com", "dots.stay@mail.ru", "no-at-sign", "two@at@sign.ge", "ა.ბ+გ@gmail.com"];
+  for (const [i, email] of emails.entries()) await newUser({ username: `u${i}`, email, password_hash: "x", access_status: "VIP" });
+  const check = async (label) => {
+    for (const email of emails) {
+      const row = await one("SELECT email_canonical FROM users WHERE email = ?1", email);
+      assert.equal(row.email_canonical, signals.canonicalEmail(email), `${label}: ${email}`);
+    }
+  };
+  await check("insert trigger");
+  await exec("UPDATE users SET email = email || '.ge' WHERE username = 'u0'");
+  assert.equal((await one("SELECT email_canonical FROM users WHERE username = 'u0'")).email_canonical, "plain@example.com.ge", "update trigger");
+  await exec("UPDATE users SET email = 'Plain@Example.com' WHERE username = 'u0'");
+  // The migration's one-off backfill for accounts that existed before it.
+  const migration = fs.readFileSync(path.join(REPO, "migrations/0005_signup_protection.sql"), "utf8");
+  const backfill = migration.match(/UPDATE users SET email_canonical =[\s\S]*?END;/)[0];
+  await exec("UPDATE users SET email_canonical = NULL");
+  await exec(backfill.slice(0, -1));
+  await check("backfill");
+});
+
+await test("S3", "device and network are remembered (scrambled) at sign-up and login; the admin sees linked accounts", async () => {
+  await resetDb();
+  const device = "11111111-2222-4333-8444-555555555555";
+  const a = await reg("main_acc", "main@example.com", { deviceId: device }, { ip: "203.0.113.7" });
+  const b = await reg("second_acc", "second@example.com", { deviceId: device }, { ip: "198.51.100.9" });
+  const c = await reg("same_wifi", "wifi@example.com", { deviceId: "99999999-2222-4333-8444-555555555555" }, { ip: "203.0.113.7" });
+  const d = await reg("stranger", "stranger@example.com", { deviceId: "not a device id!" }, { ip: "192.0.2.44" });
+  for (const r of [a, b, c, d]) assert.equal(r.status, 201, r.text);
+  const rows = await DB.prepare("SELECT * FROM account_signals").all();
+  assert.ok(rows.results.every((r) => /^[0-9a-f]{64}$/.test(r.value_hash)), "only scrambled codes");
+  assert.ok(!JSON.stringify(rows.results).includes("203.0.113.7") && !JSON.stringify(rows.results).includes(device), "never the raw IP or device code");
+  assert.equal((await one("SELECT count(*) AS n FROM account_signals WHERE user_id = ?1", d.body.user.id)).n, 1, "invalid device code ignored, network kept");
+  // Login on the same device again updates last_seen instead of adding rows.
+  const before = (await one("SELECT count(*) AS n FROM account_signals")).n;
+  assert.equal((await call("POST", "/api/auth/login", { email: "main@example.com", password: "pw123456", deviceId: device }, undefined, { ip: "203.0.113.7" })).status, 200);
+  assert.equal((await one("SELECT count(*) AS n FROM account_signals")).n, before);
+  // IPv6: the same home connection (/64) with a changing ending counts as one network.
+  assert.equal(signals.networkOf("2001:db8:aa:1:1111:2222:3333:4444"), signals.networkOf("2001:0db8:00aa:0001::9"));
+  assert.notEqual(signals.networkOf("2001:db8:aa:1::1"), signals.networkOf("2001:db8:aa:2::1"));
+  assert.equal(signals.networkOf("::ffff:192.0.2.1"), "192.0.2.1");
+  // second_acc also logs in from main_acc's connection: already linked by device,
+  // so no extra "same network" line for that pair.
+  assert.equal((await call("POST", "/api/auth/login", { email: "second@example.com", password: "pw123456", deviceId: device }, undefined, { ip: "203.0.113.7" })).status, 200);
+  // Admin list: who is linked to whom.
+  await makeAdmin();
+  const tok = (await gate(ADMIN_EMAIL, STRONG)).body.token;
+  const list = await call("GET", "/api/admin/users", undefined, tok);
+  assert.equal(list.status, 200, list.text);
+  const links = Object.fromEntries(list.body.map((u) => [u.username, u.linked_accounts.map((l) => `${l.kind}:${l.username}`).sort()]));
+  assert.deepEqual(links.main_acc, ["device:second_acc", "network:same_wifi"]);
+  assert.deepEqual(links.second_acc, ["device:main_acc", "network:same_wifi"]);
+  assert.deepEqual(links.same_wifi, ["network:main_acc", "network:second_acc"]);
+  assert.deepEqual(links.stranger, []);
+  // Deleting an account deletes its codes; the link disappears for the others.
+  assert.equal((await call("POST", "/api/auth/delete-account", { confirmation: "DELETE" }, b.body.token)).status, 200);
+  assert.equal((await one("SELECT count(*) AS n FROM account_signals WHERE user_id = ?1", b.body.user.id)).n, 0);
+  const after = await call("GET", "/api/admin/users", undefined, tok);
+  assert.deepEqual(after.body.find((u) => u.username === "main_acc").linked_accounts.map((l) => l.username), ["same_wifi"]);
+});
+
+await test("S4", "daily job forgets codes not seen for 90 days", async () => {
+  await resetDb();
+  const u = await newUser({ username: "old", email: "old@example.com", password_hash: "x", access_status: "VIP" });
+  const old = new Date(Date.now() - 91 * 86400000).toISOString(), recent = new Date(Date.now() - 89 * 86400000).toISOString();
+  await exec("INSERT INTO account_signals (user_id, kind, value_hash, first_seen, last_seen) VALUES (?1, 'device', ?2, ?3, ?3)", u.id, "a".repeat(64), old);
+  await exec("INSERT INTO account_signals (user_id, kind, value_hash, first_seen, last_seen) VALUES (?1, 'network', ?2, ?3, ?3)", u.id, "b".repeat(64), recent);
+  await signals.pruneSignals(baseEnv());
+  const left = await DB.prepare("SELECT kind FROM account_signals").all();
+  assert.deepEqual(left.results.map((r) => r.kind), ["network"]);
+});
+
+await test("S5", "'I'm human' check: off unless both keys are set; refuses missing/failed tokens; 503 when Cloudflare can't be reached", async () => {
+  await resetDb();
+  const env = { ...baseEnv(), TURNSTILE_SITE_KEY: "site-key-test", TURNSTILE_SECRET_KEY: "secret-test" };
+  assert.equal((await call("GET", "/api/config")).body.turnstileSiteKey, null, "not set up → no check");
+  assert.equal((await call("GET", "/api/config", undefined, undefined, { env: { ...baseEnv(), TURNSTILE_SITE_KEY: "site-key-test" } })).body.turnstileSiteKey, null, "half set up → no check");
+  assert.equal((await call("GET", "/api/config", undefined, undefined, { env })).body.turnstileSiteKey, "site-key-test");
+  const realFetch = globalThis.fetch; const seen = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url) !== "https://challenges.cloudflare.com/turnstile/v0/siteverify") return realFetch(url, init);
+    const token = init.body.get("response"); seen.push({ secret: init.body.get("secret"), ip: init.body.get("remoteip") });
+    if (token === "down") throw new Error("network down");
+    return new Response(JSON.stringify(token === "good" ? { success: true } : { success: false, "error-codes": ["invalid-input-response"] }), { headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const missing = await reg("bot1", "bot1@example.com", {}, { env });
+    assert.equal(missing.status, 400); assert.match(missing.body.error, /not a robot/);
+    assert.equal((await reg("bot2", "bot2@example.com", { turnstileToken: "bad" }, { env })).status, 400);
+    assert.equal((await reg("bot3", "bot3@example.com", { turnstileToken: "down" }, { env })).status, 503);
+    const ok = await reg("human", "human@example.com", { turnstileToken: "good" }, { env, ip: "203.0.113.50" });
+    assert.equal(ok.status, 201, ok.text);
+    assert.equal(seen.at(-1).secret, "secret-test"); assert.equal(seen.at(-1).ip, "203.0.113.50");
+    assert.equal((await one("SELECT count(*) AS n FROM users WHERE username LIKE 'bot%'")).n, 0, "no account for refused checks");
+    assert.equal((await reg("nocheck", "nocheck@example.com")).status, 201, "without keys sign-up works as before");
+  } finally { globalThis.fetch = realFetch; }
 });
 
 await proxy.dispose();

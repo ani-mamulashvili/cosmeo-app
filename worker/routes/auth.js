@@ -26,6 +26,7 @@ import { isDisposableEmail, DISPOSABLE_EMAIL_ERROR } from "../lib/disposableEmai
 import { rateLimit, hitLimit, clientIp } from "../lib/rateLimit.js";
 import { deleteMediaUrl, mediaUrlForKey, mediaKeyFromUrl } from "../lib/media.js";
 import { imageInfo } from "../lib/imageInfo.js";
+import { canonicalEmail, recordSignals, checkHuman } from "../lib/accountSignals.js";
 import { requireAuth } from "../middleware/auth.js";
 import { adminRefusalReason, logAdminAuth } from "../lib/adminAuth.js";
 
@@ -104,6 +105,12 @@ function ownAvatarKey(url, userId) {
   return key && key.startsWith(`avatars/${userId}-`) ? key : null;
 }
 
+// Work that must not delay the answer (e.g. remembering the device).
+function inBackground(c, promise) {
+  try { c.executionCtx.waitUntil(promise); } catch { return promise; }
+  return undefined;
+}
+
 // ── routes ───────────────────────────────────────────────────────────────────
 
 export function createAuthRoutes() {
@@ -112,7 +119,7 @@ export function createAuthRoutes() {
   // POST /api/auth/register — everyone lands on the WAITLIST unless they bring
   // an active invite code (→ VIP). Invalid/missing codes are not an error.
   auth.post("/register", registerLimiter, async (c) => {
-    const { username, email, password, bio, inviteCode } = await readJson(c);
+    const { username, email, password, bio, inviteCode, deviceId, turnstileToken } = await readJson(c);
     if (!username || !email || !password || typeof username !== "string" || typeof email !== "string" || typeof password !== "string") {
       return c.json({ error: "Username, email and password are required" }, 400);
     }
@@ -121,9 +128,15 @@ export function createAuthRoutes() {
     if (username.length > 30) return c.json({ error: "Username must be 30 characters or fewer" }, 400);
     const normalisedEmail = email.trim().toLowerCase();
     if (isDisposableEmail(normalisedEmail)) return c.json({ error: DISPOSABLE_EMAIL_ERROR }, 400);
+    // "I'm human" check (Cloudflare Turnstile), when it is set up.
+    const notHuman = await checkHuman(c, turnstileToken);
+    if (notHuman) return c.json({ error: notHuman.error }, notHuman.status);
     const db = c.env.DB;
     try {
-      if (await first(db, "SELECT id FROM users WHERE email = ?1", normalisedEmail)) return c.json({ error: "email_taken" }, 409);
+      // One inbox = one account: Ani.K+x@gmail.com counts as anik@gmail.com.
+      if (await first(db, "SELECT id FROM users WHERE email = ?1 OR email_canonical = ?2", normalisedEmail, canonicalEmail(normalisedEmail))) {
+        return c.json({ error: "email_taken" }, 409);
+      }
       if (await first(db, "SELECT id FROM users WHERE username = ?1", username)) return c.json({ error: "username_taken" }, 409);
 
       const accessStatus = await resolveAccessStatus(db, inviteCode);
@@ -141,6 +154,7 @@ export function createAuthRoutes() {
       } catch (emailErr) {
         console.error("Email send error (non-fatal):", emailErr.message);
       }
+      await inBackground(c, recordSignals(c, user.id, deviceId));
 
       return c.json({ user: shapeUser(user), token: await generateToken(c.env, user) }, 201);
     } catch (err) {
@@ -167,7 +181,7 @@ export function createAuthRoutes() {
   // never admin powers). Unknown account, deleted account, account without a
   // password and wrong password all get the same 401 after the same hashing.
   auth.post("/login", loginLimiter, async (c) => {
-    const { email, password } = await readJson(c);
+    const { email, password, deviceId } = await readJson(c);
     if (!email || !password || typeof email !== "string" || typeof password !== "string") {
       return c.json({ error: "Email and password are required" }, 400);
     }
@@ -188,6 +202,7 @@ export function createAuthRoutes() {
     if (!(await verifyPassword(password, user.password_hash))) return c.json({ error: LOGIN_FAILED }, 401);
     // Checked only after the password is verified (no probing of suspended accounts).
     if (bool(user.is_banned)) return c.json({ error: "This account has been suspended." }, 403);
+    await inBackground(c, recordSignals(c, user.id, deviceId));
     return c.json({ user: shapeUser(user), token: await generateToken(c.env, user) });
   });
 
@@ -366,6 +381,7 @@ export function createAuthRoutes() {
       db.prepare(`UPDATE listings SET is_active = 0, status = 'deleted' WHERE seller_id = ?1 AND status <> 'deleted' AND ${mine}`).bind(user.id, marker),
       db.prepare(`DELETE FROM listing_images WHERE listing_id IN (SELECT id FROM listings WHERE seller_id = ?1) AND ${mine}`).bind(user.id, marker),
       db.prepare(`DELETE FROM waitlist WHERE email = ?3 AND ${mine}`).bind(user.id, marker, String(user.email).toLowerCase()),
+      db.prepare(`DELETE FROM account_signals WHERE user_id = ?1 AND ${mine}`).bind(user.id, marker),
       db.prepare(
         `INSERT INTO account_deletion_log (user_id, email, username, was_admin, listings_removed, images_removed, waitlist_removed)
          SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8 WHERE ${mine}`

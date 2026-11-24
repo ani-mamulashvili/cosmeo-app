@@ -15,6 +15,8 @@ const EXACT = {
   "Email required": "შეიყვანე ელ-ფოსტა",
   "Please enter a valid email address.": "შეიყვანე სწორი ელ-ფოსტის მისამართი.",
   "Please use a permanent email address.": "გამოიყენე მუდმივი ელ-ფოსტის მისამართი.",
+  "Please confirm you're not a robot and try again.": "დაადასტურე, რომ რობოტი არ ხარ, და სცადე თავიდან.",
+  "The security check is temporarily unavailable. Please try again in a minute.": "უსაფრთხოების შემოწმება დროებით მიუწვდომელია. სცადე ერთ წუთში.",
   "Username, email and password are required": "შეიყვანე მომხმარებლის სახელი, ელ-ფოსტა და პაროლი",
   "Username must be at least 2 characters": "მომხმარებლის სახელი უნდა იყოს მინიმუმ 2 სიმბოლო",
   "Username must be 30 characters or fewer": "მომხმარებლის სახელი უნდა იყოს მაქსიმუმ 30 სიმბოლო",

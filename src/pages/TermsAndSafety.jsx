@@ -353,6 +353,8 @@ export default function TermsAndSafety() {
                   <Rule n={1}>{t("tos_t8_r1")}</Rule>
                   <Rule n={2}>{t("tos_t8_r2")}</Rule>
                   <Rule n={3}>{t("tos_t8_r3")}</Rule>
+                  <Rule n={4}>{t("tos_t8_r4")}</Rule>
+                  <Rule n={5}>{t("tos_t8_r5")}</Rule>
                 </div>
               </Section>
 

@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { ConfigError } from "./lib/env.js";
 import { getJwtSecret } from "./lib/tokens.js";
 import { apiGate } from "./middleware/auth.js";
+import { turnstileEnabled } from "./lib/accountSignals.js";
 import { createAuthRoutes } from "./routes/auth.js";
 import mediaRoutes from "./routes/media.js";
 import adminRoutes from "./routes/admin.js";
@@ -24,6 +25,8 @@ export function createApp() {
   app.get("/api/config", (c) =>
     c.json({
       waitlistEnabled: c.env?.PUBLIC_LAUNCH !== "true",
+      // Public key for the "I'm human" check on sign-up (null when not set up).
+      turnstileSiteKey: turnstileEnabled(c.env) ? c.env.TURNSTILE_SITE_KEY : null,
     })
   );
 
