@@ -77,6 +77,9 @@
   // Admins use email + password only; no admin setting is needed here.
   "vars": {
     "CLIENT_URL": "https://www.cosmeo.shop",
-    "PUBLIC_LAUNCH": "false"
+    "PUBLIC_LAUNCH": "false",
+    // Paid extras through Bank of Georgia: "true" only once the secrets
+    // BOG_CLIENT_ID and BOG_CLIENT_SECRET are set (wrangler secret put).
+    "PAYMENTS_ENABLED": "false"
   }
 }

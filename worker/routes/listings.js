@@ -19,8 +19,13 @@ import { IMAGES_SQL, FAVORITED_COUNT_SQL, shapeListing, likePattern, UPLOAD_KEY_
 import { mediaKeyFromUrl, deleteMediaUrl } from "../lib/media.js";
 import { MAX_IMAGES_PER_LISTING } from "./upload.js";
 import { notBlockedBy } from "../lib/blocks.js";
+import { paymentsEnabled } from "../lib/bog.js";
 
 const BETA_ACTIVE_LISTING_LIMIT = 3;
+// Only free listings count toward the 3: paid extra listings have paid_until set.
+const FREE_ACTIVE = "is_active = 1 AND paid_until IS NULL";
+// A boosted listing is shown first in the catalog while boosted_until is ahead.
+const IS_BOOSTED_SQL = "(l.boosted_until IS NOT NULL AND l.boosted_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))";
 const RENTAL_DURATIONS = ["1_day", "3_days", "1_week", "custom"];
 const DELIVERY_METHODS = ["pickup", "shipping", "both"];
 const INCLUDED_ITEM_OPTIONS = ["costume", "wig", "shoes", "props", "armor", "accessories", "other"];
@@ -140,10 +145,10 @@ listings.get("/", async (c) => {
             u.username AS seller_username, u.avatar_url AS seller_avatar, u.rating AS seller_rating,
             u.review_count AS seller_review_count, u.location AS seller_location,
             u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
-            ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}
+            ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted
      FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE ${where.join(" AND ")}
-     ORDER BY l.is_featured DESC, l.created_at DESC, l.id DESC
+     ORDER BY ${IS_BOOSTED_SQL} DESC, l.is_featured DESC, l.created_at DESC, l.id DESC
      LIMIT ?${params.length - 1} OFFSET ?${params.length}`, ...params);
   return c.json(rows.map(shapeListing));
 });
@@ -151,7 +156,7 @@ listings.get("/", async (c) => {
 // GET /api/listings/me — the seller's own listings (all statuses except deleted).
 listings.get("/me", async (c) => {
   const rows = await all(c.env.DB,
-    `SELECT l.*, ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}
+    `SELECT l.*, ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted
      FROM listings l
      WHERE l.seller_id = ?1 AND l.status <> 'deleted'
      ORDER BY l.created_at DESC, l.id DESC`, c.get("userId"));
@@ -201,11 +206,13 @@ listings.get("/:id", async (c) => {
             u.review_count AS seller_review_count, u.bio AS seller_bio, u.sales_count AS seller_sales, u.created_at AS seller_created_at,
             u.location AS seller_location, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
             u.is_banned AS seller_is_banned, u.deleted_at AS seller_deleted_at,
-            ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL},
+            ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted,
             EXISTS (SELECT 1 FROM favorites WHERE user_id = ?2 AND listing_id = l.id) AS is_favorited
      FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE l.id = ?1 AND l.status <> 'deleted'`, id, userId ?? 0);
   if (!row) return c.json({ error: "Listing not found" }, 404);
+  // A listing waiting to be paid for is only visible to its seller.
+  if (bool(row.awaiting_payment) && row.seller_id !== userId) return c.json({ error: "Listing not found" }, 404);
   // A suspended (or deleted) seller's listing is only visible to that seller.
   if ((bool(row.seller_is_banned) || row.seller_deleted_at) && row.seller_id !== userId) {
     return c.json({ error: "Listing not found" }, 404);
@@ -264,12 +271,16 @@ listings.post("/", async (c) => {
   const me = await first(db, "SELECT email_verified, access_status FROM users WHERE id = ?1", userId);
   if (!bool(me?.email_verified)) return c.json({ error: "email_not_verified" }, 403);
   const isAdmin = me.access_status === "ADMIN";
-  if (!isAdmin) {
-    const n = await first(db, "SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND is_active = 1", userId);
+  const body = await readJson(c);
+  // Over the free limit, { extra: true } creates it hidden until the extra
+  // listing is paid for (only while payments are switched on).
+  const extra = body.extra === true && paymentsEnabled(c.env) && !isAdmin;
+  if (!isAdmin && !extra) {
+    const n = await first(db, `SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND ${FREE_ACTIVE}`, userId);
     if (n.n >= BETA_ACTIVE_LISTING_LIMIT) return c.json({ error: "listing_limit_reached" }, 403);
   }
 
-  const parsed = createListingSchema.safeParse(await readJson(c));
+  const parsed = createListingSchema.safeParse(body);
   if (!parsed.success) {
     const firstIssue = parsed.error.errors[0];
     return c.json({ error: firstIssue.message, details: parsed.error.errors }, 400);
@@ -278,7 +289,10 @@ listings.post("/", async (c) => {
   const imageError = await checkImages(c, d.images);
   if (imageError) return c.json({ error: imageError }, 400);
 
-  const values = [userId, ...columnValues(d), isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT];
+  // An "extra" request under the free limit simply makes a normal listing.
+  const freeCount = (await first(db, `SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND ${FREE_ACTIVE}`, userId)).n;
+  const needsPayment = extra && freeCount >= BETA_ACTIVE_LISTING_LIMIT;
+  const values = [userId, ...columnValues(d), isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT, needsPayment ? 1 : 0];
   // The beta limit is re-checked INSIDE the insert, so two parallel requests
   // can't both slip under it.
   const inserted = await first(db,
@@ -287,9 +301,9 @@ listings.post("/", async (c) => {
         category, fandom, brand, size, condition, location,
         deposit_amount, rental_duration, rental_duration_custom,
         height_range, measurements, shoe_size, included_items,
-        care_instructions, delivery_method, damage_policy)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23
-     WHERE ?24 = 1 OR (SELECT count(*) FROM listings WHERE seller_id = ?1 AND is_active = 1) < ?25
+        care_instructions, delivery_method, damage_policy, is_active, awaiting_payment)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, 1 - ?26, ?26
+     WHERE ?24 = 1 OR ?26 = 1 OR (SELECT count(*) FROM listings WHERE seller_id = ?1 AND ${FREE_ACTIVE}) < ?25
      RETURNING id`, ...values);
   if (!inserted) return c.json({ error: "listing_limit_reached" }, 403);
 
@@ -442,13 +456,13 @@ listings.patch("/:id/available", async (c) => {
   const db = c.env.DB;
   const isAdmin = await isAdminUser(db, userId);
   if (!isAdmin) {
-    const n = await first(db, "SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND is_active = 1", userId);
+    const n = await first(db, `SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND ${FREE_ACTIVE}`, userId);
     if (n.n >= BETA_ACTIVE_LISTING_LIMIT) return c.json({ error: "listing_limit_reached" }, 403);
   }
   const row = await first(db,
     `UPDATE listings SET status = 'active', is_active = 1, sold_at = NULL
      WHERE id = ?1 AND seller_id = ?2 AND status = 'sold' AND is_flagged = 0
-       AND (?3 = 1 OR (SELECT count(*) FROM listings WHERE seller_id = ?2 AND is_active = 1) < ?4)
+       AND (?3 = 1 OR paid_until IS NOT NULL OR (SELECT count(*) FROM listings WHERE seller_id = ?2 AND ${FREE_ACTIVE}) < ?4)
      RETURNING id`, id, userId, isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT);
   if (!row) { const r = await refusalFor(db, id, userId); return c.json(r.body, r.status); }
   return c.json({ success: true, status: "active" });

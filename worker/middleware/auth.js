@@ -67,7 +67,8 @@ function fullAccessRefusal(c, user) {
 
 // Every /api route except these prefixes needs a login AND full access.
 // /api/admin is NOT public: it passes this gate and then requireAdmin.
-export const PUBLIC_API_PREFIXES = ["/api/auth", "/api/waitlist", "/api/health", "/api/config", "/api/media"];
+// /api/payments/callback is called by the bank (no login); its signature is checked instead.
+export const PUBLIC_API_PREFIXES = ["/api/auth", "/api/waitlist", "/api/health", "/api/config", "/api/media", "/api/payments/callback"];
 
 // Every refusal is returned directly from this function (never lost in a
 // nested next()).

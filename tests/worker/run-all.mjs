@@ -16,6 +16,7 @@ const SUITES = [
   "admin-routes.test.mjs",
   "marketplace.test.mjs",
   "messages.test.mjs",
+  "payments.test.mjs",
   "community.test.mjs",
   "media-cleanup.test.mjs",
   "translations.test.mjs",
