@@ -8,6 +8,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "@/hooks/useAuth";
+import { payNow } from "@/lib/payNow";
 import ConfirmModal from "@/components/ConfirmModal";
 import { getThumbUrl } from "@/lib/imageUtils";
 import Price from "@/components/Price";
@@ -26,6 +28,13 @@ export function MyListings() {
   const markSoldBusy = useRef(false);
   const [markingSoldId, setMarkingSoldId] = useState(null);
   const { toast } = useToast();
+  const { payments } = useAuth();
+  const [payingId, setPayingId] = useState(null);
+  const payExtra = async (l) => {
+    setPayingId(l.id);
+    try { await payNow("extra_listing", l.id); }
+    catch (err) { toast({ title: t("err_generic"), description: err.message, variant: "destructive" }); setPayingId(null); }
+  };
   const [, setLocation] = useLocation();
 
   const fetchMyListings = () => {
@@ -188,7 +197,11 @@ export function MyListings() {
                     <div className="flex-1 min-w-0">
                       <p className="font-extrabold text-sm text-foreground line-clamp-1 leading-tight">{l.title}</p>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-green-100 text-green-700">{t("pr_active")}</span>
+                        {l.awaiting_payment ? (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-700" data-testid={`awaiting-${l.id}`}>{t("pay_waiting")}</span>
+                        ) : (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-green-100 text-green-700">{t("pr_active")}</span>
+                        )}
                         {l.price && l.is_for_sale && (
                           <span className="text-xs font-bold text-primary"><Price value={l.price} /></span>
                         )}
@@ -198,6 +211,17 @@ export function MyListings() {
                       </div>
                     </div>
                     <div className="flex flex-col gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
+                      {l.awaiting_payment && payments?.enabled && (
+                        <button
+                          onClick={() => payExtra(l)}
+                          disabled={payingId === l.id}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-400 text-white text-[11px] font-black hover:bg-amber-500 transition-colors whitespace-nowrap disabled:opacity-50"
+                          data-testid={`pay-${l.id}`}
+                        >
+                          {t("pay_extra_btn", { price: payments.products.extra_listing.amount })}
+                        </button>
+                      )}
+                      {!l.awaiting_payment && (
                       <button
                         onClick={() => handleMarkSold(l)}
                         disabled={markingSoldId === l.id}
@@ -206,6 +230,7 @@ export function MyListings() {
                         <CheckCircle2 className="h-3 w-3" />
                         {t("pr_btn_mark_sold")}
                       </button>
+                      )}
                       <button
                         onClick={() => setLocation(`/sell/${l.id}`)}
                         className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary/10 text-primary text-[11px] font-bold hover:bg-primary/15 transition-colors"

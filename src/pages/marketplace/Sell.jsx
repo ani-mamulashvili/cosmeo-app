@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { ChevronLeft, Sparkles, MailCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/useToast";
-import { useLocation, useParams } from "wouter";
+import { useLocation, useParams, useSearch } from "wouter";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
@@ -13,7 +13,11 @@ import { SellForm } from "./sell/SellForm";
 export default function Sell() {
   const params = useParams();
   const editId = /^\d+$/.test(params?.id || "") ? Number(params.id) : null;
-  const { user, setUser } = useAuth();
+  const { user, setUser, payments } = useAuth();
+  // /sell?extra=1: an extra (paid) listing over the free 3, when payments are on.
+  const extraOffer = payments?.enabled ? payments.products?.extra_listing : null;
+  const search = useSearch();
+  const wantsExtra = Boolean(extraOffer) && new URLSearchParams(search).get("extra") === "1";
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const { t } = useTranslation();
@@ -24,7 +28,8 @@ export default function Sell() {
   useEffect(() => {
     if (!user?.email_verified) return;
     api.listings.me()
-      .then(listings => setActiveListingCount(listings.filter(l => l.is_active).length))
+      // Only free listings count toward the 3 (paid extra listings have paid_until).
+      .then(listings => setActiveListingCount(listings.filter(l => l.is_active && !l.paid_until).length))
       .catch(() => setActiveListingCount(0));
   }, [user?.id, user?.email_verified]);
 
@@ -172,7 +177,7 @@ export default function Sell() {
   // own operator/owner account. Mirrors the same exemption enforced
   // server-side in POST /api/listings.
   // Editing doesn't add a listing, so the 3-listing limit doesn't apply to it.
-  if (!editId && user && user.email_verified && user.access_status !== "ADMIN" && activeListingCount >= 3) {
+  if (!editId && !wantsExtra && user && user.email_verified && user.access_status !== "ADMIN" && activeListingCount >= 3) {
     return (
       <div className="flex flex-col h-full bg-background">
         {/* Header */}
@@ -210,6 +215,15 @@ export default function Sell() {
             </div>
 
             <div className="w-full flex flex-col gap-3 mt-1">
+              {extraOffer && (
+                <Button
+                  onClick={() => setLocation("/sell?extra=1")}
+                  data-testid="button-extra-listing"
+                  className="w-full h-12 rounded-2xl bg-amber-400 hover:bg-amber-500 text-white font-extrabold text-[14px]"
+                >
+                  {t("extra_listing_btn", { price: extraOffer.amount, days: extraOffer.days })}
+                </Button>
+              )}
               <Button
                 onClick={() => setLocation("/profile")}
                 data-testid="button-go-to-listings"
@@ -238,7 +252,7 @@ export default function Sell() {
     return null;
   }
 
-  return <SellForm editId={editId} />;
+  return <SellForm editId={editId} extra={wantsExtra} />;
 }
 
 // The listing form lives in its own component so that every hook it uses is

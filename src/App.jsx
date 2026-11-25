@@ -20,6 +20,7 @@ const Home = lazy(() => import("@/pages/marketplace/Home"));
 const Browse = lazy(() => import("@/pages/marketplace/Browse"));
 const ItemDetail = lazy(() => import("@/pages/marketplace/ItemDetail"));
 const SellerPage = lazy(() => import("@/pages/marketplace/SellerPage"));
+const PaymentResult = lazy(() => import("@/pages/account/PaymentResult"));
 const Sell = lazy(() => import("@/pages/marketplace/Sell"));
 const Messages = lazy(() => import("@/pages/messages/Messages"));
 const Profile = lazy(() => import("@/pages/account/Profile"));
@@ -416,6 +417,7 @@ function AppShell() {
             <Route path="/chat/:id"><ProtectedRoute component={Chat} /></Route>
             <Route path="/profile"><ProtectedRoute component={Profile} /></Route>
             <Route path="/u/:username"><ProtectedRoute component={SellerPage} /></Route>
+            <Route path="/payment/:id"><ProtectedRoute component={PaymentResult} /></Route>
             <Route path="/wishlist"><ProtectedRoute component={Wishlist} /></Route>
             <Route path="/invite/:code" component={Invite} />
             <Route path="/terms" component={TermsAndSafety} />

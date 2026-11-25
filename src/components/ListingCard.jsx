@@ -103,6 +103,15 @@ export default function ListingCard({ listing, index = 0 }) {
               <Heart className={cn("h-4 w-4 transition-colors", isLiked ? "fill-secondary text-secondary" : "")} />
             </button>
 
+            {/* Boosted (paid) listing — labelled, top left */}
+            {listing.is_boosted && (
+              <div className="absolute left-2.5 top-2.5">
+                <span className="text-[10px] font-black bg-amber-400 text-white px-2 py-0.5 rounded-full shadow" data-testid="chip-boosted">
+                  {t("boosted_tag")}
+                </span>
+              </div>
+            )}
+
             {/* Ships across Georgia — bottom left */}
             {ships && (
               <div className="absolute left-2.5 bottom-2.5">

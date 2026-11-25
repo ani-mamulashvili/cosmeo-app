@@ -11,8 +11,8 @@ import { DetailsStep } from "./DetailsStep";
 import { PriceStep } from "./PriceStep";
 
 // editId: edit that listing instead of creating a new one.
-export function SellForm({ editId = null }) {
-  const form = useSellForm({ editId });
+export function SellForm({ editId = null, extra = false }) {
+  const form = useSellForm({ editId, extra });
   const {
     setLocation, t, step, direction, success, isUploading, STEP_LABELS, goNext, goBack, loadingEdit,
   } = form;

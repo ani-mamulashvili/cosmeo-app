@@ -46,6 +46,8 @@ export function AuthProvider({ children }) {
   const [configLoaded, setConfigLoaded] = useState(false);
   // Public key for the "I'm human" check on sign-up; null when not set up.
   const [turnstileSiteKey, setTurnstileSiteKey] = useState(null);
+  // Paid extras: { enabled: false } until payments are switched on server-side.
+  const [payments, setPayments] = useState({ enabled: false });
 
   useEffect(() => {
     fetch("/api/config")
@@ -53,6 +55,7 @@ export function AuthProvider({ children }) {
       .then(cfg => {
         setWaitlistEnabled(cfg.waitlistEnabled !== false);
         setTurnstileSiteKey(typeof cfg.turnstileSiteKey === "string" ? cfg.turnstileSiteKey : null);
+        if (cfg.payments?.enabled) setPayments(cfg.payments);
       })
       .catch(() => {}) // keep the safe default (gate enforced) on failure
       .finally(() => setConfigLoaded(true));
@@ -143,7 +146,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, adminLogin, isAdminSession, register, logout, deleteAccount, setUser, waitlistEnabled, configLoaded, turnstileSiteKey }}>
+    <AuthContext.Provider value={{ user, loading, login, adminLogin, isAdminSession, register, logout, deleteAccount, setUser, waitlistEnabled, configLoaded, turnstileSiteKey, payments }}>
       {children}
     </AuthContext.Provider>
   );

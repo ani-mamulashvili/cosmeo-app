@@ -18,6 +18,7 @@ import Price from "@/components/Price";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
 import MemberSince from "@/components/MemberSince";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { payNow } from "@/lib/payNow";
 import { ImageGallery } from "@/pages/marketplace/item/ImageGallery";
 import { CONDITION_KEYS, labelFor } from "@/pages/marketplace/item/detailParts";
 import { SellerReviewModal } from "@/pages/marketplace/item/SellerReviewModal";
@@ -28,7 +29,8 @@ export default function ItemDetail() {
   const { t, i18n } = useTranslation();
   const { id } = useParams();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, payments } = useAuth();
+  const [paying, setPaying] = useState(false);
   const [, setLocation] = useLocation();
 
   const [listing, setListing] = useState(null);
@@ -199,8 +201,28 @@ export default function ItemDetail() {
 
   // ── Shared CTA block — rendered once in the sticky right panel, used on
   // both mobile (flows right after the gallery) and desktop (sticky sidebar).
+  // Paid boost: listing first in the catalog for a few days.
+  const boostOffer = payments?.enabled && isOwner && !isSold && listing.is_active && payments.products?.boost;
+  const startBoost = async () => {
+    setPaying(true);
+    try { await payNow("boost", listing.id); }
+    catch (err) { toast({ title: t("err_generic"), description: err.message, variant: "destructive" }); setPaying(false); }
+  };
+
   const ctaBlock = isOwner ? (
     <div className="flex flex-col gap-3">
+    {boostOffer && (
+      <Button
+        className="w-full h-12 rounded-2xl bg-amber-400 hover:bg-amber-500 text-white font-black text-sm"
+        onClick={startBoost}
+        disabled={paying}
+        data-testid="btn-boost"
+      >
+        {listing.is_boosted
+          ? t("boost_extend", { price: payments.products.boost.amount, days: payments.products.boost.days, date: new Date(listing.boosted_until).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short" }) })
+          : t("boost_btn", { price: payments.products.boost.amount, days: payments.products.boost.days })}
+      </Button>
+    )}
     {!isSold && (
       <Button
         variant="outline"

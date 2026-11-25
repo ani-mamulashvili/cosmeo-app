@@ -13,10 +13,12 @@ import { validateListingTitle } from "../../../../shared/titleValidation.js";
 import { CATEGORIES } from "./sellOptions";
 import { useAuth } from "@/hooks/useAuth";
 import { loadDraft, saveDraft, clearDraft } from "./sellDraft";
+import { payNow } from "@/lib/payNow";
 
 // editId: the listing being edited (the form opens with its values and
 // "Publish" saves the changes), or nothing for a new listing.
-export function useSellForm({ editId = null } = {}) {
+// extra: over the free 3 — the listing is created hidden and the member pays for it.
+export function useSellForm({ editId = null, extra = false } = {}) {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const { t } = useTranslation();
@@ -516,8 +518,18 @@ export function useSellForm({ editId = null } = {}) {
         setLocation(`/item/${editId}`);
         return;
       }
-      await api.listings.create(payload);
+      const created = await api.listings.create(extra ? { ...payload, extra: true } : payload);
       clearDraft(user?.id);
+      if (created?.awaiting_payment) {
+        // Hidden until paid: straight to the bank's payment page.
+        try {
+          await payNow("extra_listing", created.id);
+        } catch (err) {
+          toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
+          setLocation("/profile");
+        }
+        return;
+      }
       setSuccess(true);
       toast({ title: t("listingPublished"), description: t("itemIsLive") });
       window.dispatchEvent(new Event("kosmeo:listingChanged"));

@@ -34,6 +34,10 @@ Worth knowing:
   and other apps (`worker/lib/sharePreview.js`; default picture `public/share-card.jpg`).
 - **New-message emails:** at most one per chat every 3 hours, only while unread, never
   the message text, at most 60 a day; members switch them off in Settings.
+- **Paid extras (switched off):** boosts and extra listings through Bank of Georgia online
+  payments (`worker/lib/bog.js`, `worker/routes/payments.js`). On only when `PAYMENTS_ENABLED`
+  is `"true"` and the secrets `BOG_CLIENT_ID` / `BOG_CLIENT_SECRET` are set. Members pay on the
+  bank's page; an extra is switched on only by the bank's signed "completed" message.
 - A **daily job** (03:17 UTC) counts photos no listing uses
   (`worker/jobs/cleanupMedia.js`); it deletes nothing unless `MEDIA_CLEANUP=delete`.
 

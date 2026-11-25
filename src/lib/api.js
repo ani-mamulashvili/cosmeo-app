@@ -134,6 +134,13 @@ export const api = {
     profile: (username) => request(`/users/${encodeURIComponent(username)}`),
   },
 
+  // Paid extras (Bank of Georgia). start → { payment_id, redirect_url }.
+  payments: {
+    start: (product, listingId, lang) =>
+      request("/payments/start", { method: "POST", body: JSON.stringify({ product, listing_id: listingId, lang }) }),
+    get: (id) => request(`/payments/${id}`),
+  },
+
   reviews: {
     forSeller: (userId) => request(`/reviews/${userId}`),
     forBuyer: (userId) => request(`/reviews/buyer/${userId}`),
