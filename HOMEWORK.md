@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 26 Nov 2026: step 1, cleanup, reorganization, blocking, list batches 1–3 merged)
+# Cosmeo — homework & handover (updated 26 Nov 2026: step 1, cleanup, reorganization, blocking, list batches 1–3 and payments (off) merged)
 
 
 ## Where things are
@@ -16,8 +16,9 @@
   live database just before (restore point taken 02:52 UTC). Checked after deploy: pages and API respond, custom domains
   + daily clean-up schedule (03:17 UTC, log-only) in place, human check correctly off (no Turnstile keys yet).
   Previous version for rollback: `491efb5b` (before that: `1bd80339`). A code rollback keeps the `0005` database change, which is fine.
-- **Waiting to be deployed:** items 14–20 below are in `main` but NOT live yet. They need database updates `0006`
-  (account type), `0007` (blocking) and `0008` (message emails) BEFORE the deploy — one command applies all three, see homework 1.
+- **Waiting to be deployed:** items 14–21 below are in `main` but NOT live yet. They need database updates `0006`
+  (account type), `0007` (blocking), `0008` (message emails) and `0009` (payments) BEFORE the deploy — one
+  command applies all four, see homework 1.
 
 ## Done today
 1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
@@ -79,9 +80,13 @@
     Sell form remembers an unfinished new listing on that device for 24 hours ("Start over" to clear it); Home
     header without the tagline; the "Commission" tab hidden (`SHOW_COMMISSION` in Home.jsx); **size (XS–2XL or
     other) on every listing** and **catalog filters by size and brand**. Drafts were tried and dropped (owner).
+21. Payments (in `main`, **switched off**; database update `0009`): Bank of Georgia online payments for
+    **boost** (2 ლ / 3 days, listing first in the catalog with a "ტოპ" label) and **extra listing** (2 ლ / 30 days
+    over the free 3; hidden until paid; expires and can be renewed). Members pay on the bank's page; only the
+    bank's signed "completed" message switches an extra on. Turned on by homework 9.
 
 ## Homework (owner, on the PC / in browsers)
-1. **Deploy the new `main`** (items 14–20). FIRST apply database updates 0006, 0007 and 0008 (one command):
+1. **Deploy the new `main`** (items 14–21). FIRST apply database updates 0006, 0007, 0008 and 0009 (one command):
    `npx.cmd wrangler d1 migrations apply cosmeo --remote` — then deploy as below. Afterwards check: Sell asks
    "how does the buyer get it?", catalog has a "Shipping" filter, Settings has "I am a…", your own listing has an
    "Edit" button, tapping a seller opens their page, Settings has "Email me about new messages", and
@@ -101,6 +106,12 @@
 8. **Optional — turn on the human check (Cloudflare Turnstile, free):** Cloudflare → Turnstile → Add widget for
    `cosmeo.shop` → put the *site key* in `wrangler.jsonc` as `TURNSTILE_SITE_KEY` (a coding session can do this) and
    set the *secret key* yourself with `npx.cmd wrangler secret put TURNSTILE_SECRET_KEY` → deploy. Both are needed; until then it stays off.
+9. **Payments (after the business account):** register as individual entrepreneur → Bank of Georgia business
+   account → apply for Online Payments (ask: fee per payment, deposit, monthly fee, foreign cards, a test mode).
+   Give the bank the callback address `https://www.cosmeo.shop/api/payments/callback`. When the bank sends the
+   keys, add them yourself (never in chat or GitHub): `npx.cmd wrangler secret put BOG_CLIENT_ID` and
+   `npx.cmd wrangler secret put BOG_CLIENT_SECRET`; then a coding session sets `PAYMENTS_ENABLED` to `"true"`
+   in `wrangler.jsonc`, you deploy, and we try one small real payment.
 
 ## Running the site (added 23 Nov, evening)
 - Emergency guide: **OPERATIONS.md** (logs, rollback, database restore, secrets).
