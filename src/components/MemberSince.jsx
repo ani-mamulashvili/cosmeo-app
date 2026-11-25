@@ -21,12 +21,12 @@ export default function MemberSince({ createdAt, sales = 0, className = "" }) {
   const salesText = Number(sales) > 0 ? t("trust_sales", { count: Number(sales) }) : t("trust_no_sales");
   return (
     <p
-      className={`flex items-center gap-1 text-[11.5px] font-semibold ${isNew ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"} ${className}`}
+      className={`flex items-start gap-1 text-[11.5px] leading-snug font-semibold ${isNew ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"} ${className}`}
       title={isNew ? t("trust_new_member_hint") : undefined}
       data-testid={isNew ? "member-new" : "member-since"}
     >
-      <Clock className="h-3 w-3 shrink-0" />
-      <span className="truncate">{since} · {salesText}</span>
+      <Clock className="h-3 w-3 shrink-0 mt-[2px]" />
+      <span className="min-w-0">{since} · {salesText}</span>
     </p>
   );
 }

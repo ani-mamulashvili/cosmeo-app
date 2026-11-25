@@ -42,7 +42,7 @@ export default function Profile() {
       icon: Star,
       count: user.review_count || null,
       color: "bg-yellow-100 text-yellow-600",
-      href: null,
+      href: `/u/${encodeURIComponent(user.username)}`,
     },
   ];
 

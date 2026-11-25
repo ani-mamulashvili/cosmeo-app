@@ -16,6 +16,7 @@ import reviewsRoutes from "./routes/reviews.js";
 import reportsRoutes from "./routes/reports.js";
 import notificationsRoutes from "./routes/notifications.js";
 import blocksRoutes from "./routes/blocks.js";
+import usersRoutes from "./routes/users.js";
 
 export function createApp() {
   const app = new Hono();
@@ -55,6 +56,8 @@ export function createApp() {
   app.route("/api/reports", reportsRoutes);
   app.route("/api/notifications", notificationsRoutes);
   app.route("/api/blocks", blocksRoutes);
+  // Public member pages (/u/:username in the app).
+  app.route("/api/users", usersRoutes);
   // Admin-only API: apiGate (above) checks the session; the router then
   // requires an admin-scoped token and the full admin definition.
   app.route("/api/admin", adminRoutes);

@@ -150,7 +150,9 @@ listings.get("/me", async (c) => {
   return c.json(rows.map(shapeListing));
 });
 
-// GET /api/listings/user/:userId — a seller's public listings.
+// GET /api/listings/user/:userId — a seller's listings for their public page:
+// others see live and sold listings only (never switched-off or flagged ones);
+// the seller sees all of their own except deleted.
 listings.get("/user/:userId", async (c) => {
   const sellerId = parseId(c.req.param("userId"));
   if (!sellerId) return c.json([]);
@@ -158,7 +160,8 @@ listings.get("/user/:userId", async (c) => {
   const rows = await all(c.env.DB,
     `SELECT l.*, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type, ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}
      FROM listings l JOIN users u ON u.id = l.seller_id
-     WHERE l.seller_id = ?1 AND l.status <> 'deleted' ${self ? "" : `AND ${SELLER_VISIBLE}`}
+     WHERE l.seller_id = ?1 AND l.status <> 'deleted'
+       ${self ? "" : `AND ${SELLER_VISIBLE} AND l.is_flagged = 0 AND (l.status = 'sold' OR l.is_active = 1)`}
      ORDER BY l.created_at DESC, l.id DESC`, sellerId);
   return c.json(rows.map(shapeListing));
 });

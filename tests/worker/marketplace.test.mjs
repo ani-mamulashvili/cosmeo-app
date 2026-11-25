@@ -49,7 +49,7 @@ const one = (sql, ...b) => DB.prepare(sql).bind(...b).first();
 const rows = async (sql, ...b) => (await DB.prepare(sql).bind(...b).all()).results;
 const exec = (sql, ...b) => DB.prepare(sql).bind(...b).run();
 async function resetDb() {
-  for (const t of ["admin_action_log", "admin_auth_log", "message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "users"]) await exec(`DELETE FROM ${t}`);
+  for (const t of ["blocks", "admin_action_log", "admin_auth_log", "message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "users"]) await exec(`DELETE FROM ${t}`);
   let cursor;
   do { const l = await MEDIA.list({ cursor }); await Promise.all(l.objects.map((o) => MEDIA.delete(o.key))); cursor = l.truncated ? l.cursor : undefined; } while (cursor);
 }
@@ -401,6 +401,36 @@ await test("S3", "buyers: only the seller sees who messaged about the listing", 
   assert.deepEqual((await call("GET", `/api/listings/${ids.cape}/buyers`, undefined, a.token)).body.map((u) => u.username), ["bob"]);
   assert.equal((await call("GET", `/api/listings/${ids.cape}/buyers`, undefined, b.token)).status, 403);
   assert.equal((await call("GET", "/api/listings/abc/buyers", undefined, a.token)).status, 404);
+});
+
+// ═══ Public member page (/u/:username) ══════════════════════════════════════
+await test("P1", "member page: public fields only (never email, access, warnings, balance); listing count; is_me; any letter case; unknown / deleted / banned → 404", async () => {
+  await resetDb(); const { a, b, banned } = await seedMarket();
+  const r = await call("GET", "/api/users/alice", undefined, b.token);
+  assert.equal(r.status, 200);
+  assert.deepEqual(Object.keys(r.body).sort(), ["account_type", "active_listings", "avatar_url", "bio", "blocked_by_me", "buyer_rating", "buyer_review_count", "created_at", "id", "is_me", "is_verified", "location", "rating", "review_count", "sales_count", "username"].sort());
+  assert.equal(r.body.id, a.id); assert.equal(r.body.active_listings, 2, "cape + cheap; sold and deleted don't count");
+  assert.equal(r.body.is_me, false); assert.equal(r.body.is_verified, false); assert.equal(r.body.blocked_by_me, false);
+  assert.equal((await call("GET", "/api/users/ALICE", undefined, a.token)).body.is_me, true);
+  assert.equal((await call("GET", "/api/users/nobody", undefined, a.token)).status, 404);
+  assert.equal((await call("GET", `/api/users/${banned.username}`, undefined, a.token)).status, 404, "banned");
+  await exec("UPDATE users SET deleted_at = '2026-01-01T00:00:00Z' WHERE id = ?1", b.id);
+  assert.equal((await call("GET", "/api/users/bob", undefined, a.token)).status, 404, "deleted");
+  assert.equal((await call("GET", "/api/users/" + "x".repeat(40), undefined, a.token)).status, 404);
+  assert.equal((await call("GET", "/api/users/alice")).status, 401, "members only while the site is closed");
+});
+
+await test("P2", "member page: blocked_by_me only for the blocker; seller's listings for others = live + sold, never switched off or flagged", async () => {
+  await resetDb(); const { a, b, ids } = await seedMarket();
+  await call("POST", `/api/blocks/${b.id}`, undefined, a.token);
+  assert.equal((await call("GET", "/api/users/bob", undefined, a.token)).body.blocked_by_me, true);
+  assert.equal((await call("GET", "/api/users/alice", undefined, b.token)).body.blocked_by_me, false, "the blocked member is not told");
+  await exec("UPDATE listings SET is_flagged = 1 WHERE id = ?1", ids.cheap);
+  const hidden = await one("INSERT INTO listings (seller_id, title, description, category, is_for_sale, price, is_active) VALUES (?1, 'Paused', 'desc', 'outfit', 1, 5, 0) RETURNING id", a.id);
+  const seen = (await call("GET", `/api/listings/user/${a.id}`, undefined, b.token)).body.map((l) => l.id).sort((x, y) => x - y);
+  assert.deepEqual(seen, [ids.cape, ids.sold].sort((x, y) => x - y));
+  const own = (await call("GET", `/api/listings/user/${a.id}`, undefined, a.token)).body.map((l) => l.id);
+  assert.ok(own.includes(ids.cheap) && own.includes(hidden.id), "the seller still sees their own");
 });
 
 // ═══ Favorites ═══════════════════════════════════════════════════════════════

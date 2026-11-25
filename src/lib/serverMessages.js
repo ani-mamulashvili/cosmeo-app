@@ -56,6 +56,7 @@ const EXACT = {
   "You are sending messages too quickly. Please try again later.": "შეტყობინებებს ძალიან სწრაფად აგზავნი. სცადე ცოტა ხანში.",
   // Listings
   "Listing not found": "განცხადება ვერ მოიძებნა",
+  "Member not found": "წევრი ვერ მოიძებნა",
   "Invalid listing id": "განცხადება ვერ მოიძებნა",
   "Not found or not authorized": "ვერ მოიძებნა ან წვდომა არ გაქვს",
   "Please enter a descriptive title for your listing.": "ჩაწერე განცხადების გასაგები სათაური.",

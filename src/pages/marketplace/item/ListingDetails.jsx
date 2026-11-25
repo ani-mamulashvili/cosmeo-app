@@ -2,6 +2,7 @@
 // costume details, included items, size, condition, rental rules, handover
 // and the seller card.
 import { useState } from "react";
+import { Link } from "wouter";
 import { useTranslation } from "react-i18next";
 import { Star, MessageCircle, Calendar, Tag, Ruler, Truck, ListChecks, Sparkles, ChevronRight, ShieldCheck } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -119,6 +120,14 @@ export function ListingDetails({ listing, isOwner, onMessageSeller }) {
         {listing.seller_bio && (
           <p className="text-sm text-muted-foreground leading-relaxed font-medium mb-3">{listing.seller_bio}</p>
         )}
+        <Link
+          href={`/u/${encodeURIComponent(listing.seller_username || "")}`}
+          className="w-full h-11 mb-2 rounded-xl border border-border/60 hover:bg-muted/50 text-foreground font-bold text-sm flex items-center justify-center gap-1.5 transition-colors"
+          data-testid="seller-page-link"
+        >
+          {t("sp_see_profile")}
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </Link>
         {!isOwner && (
           <button
             onClick={onMessageSeller}

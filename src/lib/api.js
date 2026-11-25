@@ -131,6 +131,7 @@ export const api = {
 
   users: {
     search: (q) => request(`/auth/search-user?q=${encodeURIComponent(q)}`),
+    profile: (username) => request(`/users/${encodeURIComponent(username)}`),
   },
 
   reviews: {

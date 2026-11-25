@@ -15,7 +15,7 @@ import { BuyerReviewModal } from "@/pages/account/profile/BuyerReviewModal";
 
 // ── My Listings Panel ──────────────────────────────────────────────────────────
 export function MyListings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("active");
@@ -243,7 +243,7 @@ export function MyListings() {
             <AnimatePresence mode="popLayout">
               {soldListings.map((l, i) => {
                 const img = getThumbUrl(l.images?.[0] ?? null);
-                const soldDate = l.sold_at ? new Date(l.sold_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null;
+                const soldDate = l.sold_at ? new Date(l.sold_at).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short", year: "numeric" }) : null;
                 return (
                   <motion.div
                     key={l.id}

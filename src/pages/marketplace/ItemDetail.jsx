@@ -1,6 +1,6 @@
 import { useParams, Link, useLocation } from "wouter";
 import {
-  ChevronLeft, Share2, Heart, ShieldCheck, MapPin, Eye, Star, MessageCircle, Calendar, Tag, Pencil,
+  ChevronLeft, Share2, Heart, ShieldCheck, MapPin, Eye, Star, MessageCircle, Calendar, Tag, Pencil, ChevronRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +24,7 @@ import { ListingDetails } from "@/pages/marketplace/item/ListingDetails";
 import { QuickChat } from "@/pages/marketplace/item/QuickChat";
 
 export default function ItemDetail() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { id } = useParams();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -370,13 +370,17 @@ export default function ItemDetail() {
                 {listing.sold_at && (
                   <span className="flex items-center gap-1.5 text-amber-600">
                     <Calendar className="h-3.5 w-3.5" />
-                    Sold {new Date(listing.sold_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                    {t("id_sold_on", { date: new Date(listing.sold_at).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short", year: "numeric" }) })}
                   </span>
                 )}
               </div>
 
               {/* Seller profile preview + trust indicators */}
-              <div className="flex items-center gap-3 p-3 rounded-2xl bg-muted/40 border border-border/30">
+              <Link
+                href={`/u/${encodeURIComponent(listing.seller_username || "")}`}
+                className="flex items-center gap-3 p-3 rounded-2xl bg-muted/40 border border-border/30 hover:bg-muted/70 transition-colors"
+                data-testid="seller-link"
+              >
                 <Avatar className="h-11 w-11 border-2 border-primary/20 shrink-0">
                   <AvatarImage src={listing.seller_avatar} />
                   <AvatarFallback className="bg-primary/10 text-primary font-black">{sellerInitial}</AvatarFallback>
@@ -394,10 +398,8 @@ export default function ItemDetail() {
                   </div>
                   <MemberSince createdAt={listing.seller_created_at} sales={listing.seller_sales} className="mt-0.5" />
                 </div>
-                <div className="h-9 w-9 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
-                  <ShieldCheck className="h-4.5 w-4.5 text-primary" />
-                </div>
-              </div>
+                <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
+              </Link>
 
               {/* Price */}
               <div className="flex items-center gap-3 flex-wrap">
