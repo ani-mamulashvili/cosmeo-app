@@ -51,11 +51,14 @@ Worth knowing:
   pink (likes, badges), gold only for "top" and boosts — defined once as colour tokens in
   `src/index.css` and named in `tailwind.config.js` (`lavender`, `info`, `blush`, `gold`, each
   with `soft` and `ink`). Pastels are backgrounds; text uses the `ink` shades (all pass
-  contrast, light and dark). The signature gradient (`.btn-signature`, `.bg-signature`) is only
-  for main buttons and highlights. Five text sizes: `.type-display` (big headlines, Fredoka +
+  contrast, light and dark). The even lavender → light blue → light pink gradient
+  (`.btn-signature`, `.bg-signature`) is only for the special buttons and highlights: Sell,
+  Publish, event buttons and banners, waitlist and sign-in buttons, the desktop home hero.
+  Every other button is plain lavender (`.btn-lavender`). Five text sizes: `.type-display` (big headlines, Fredoka +
   Noto Sans Georgian, served from `public/fonts/`), `.type-title`, `.type-heading`,
   `.type-body`, `.type-caption`. Georgian texts speak to the member as "შენ".
-- **Logo:** `src/lib/brand.js` holds the artwork; `Logo` (moon + wordmark, always links home),
+- **Logo:** warm gradient — mostly lavender, a small periwinkle touch in the middle, ending in
+  light pink (`LOGO_STOPS` / `LOGO_COLORS` in `src/lib/brand.js`). `src/lib/brand.js` holds the artwork; `Logo` (moon + wordmark, always links home),
   `BrandMark` (bold for small sizes, `variant="fine"` for large) and `Wordmark` use it. After
   changing it, run `node scripts/make-icons.mjs` to rebuild the favicon and app icons.
 - A **daily job** (03:17 UTC) counts photos no listing uses
