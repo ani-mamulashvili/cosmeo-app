@@ -20,6 +20,7 @@
 import { Hono } from "hono";
 import { first, all, run, nowIso, bool, shapeUser, isUniqueError } from "../lib/db.js";
 import { usernameProblem } from "../../shared/usernameRules.js";
+import { checkImage, IMAGE_REFUSED } from "../lib/imageCheck.js";
 import { hashPassword, verifyPassword, burnPasswordCheck, MAX_PASSWORD_LENGTH } from "../lib/passwords.js";
 import { generateToken, randomHex, hashToken } from "../lib/tokens.js";
 import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/email.js";
@@ -314,6 +315,8 @@ export function createAuthRoutes() {
     if (info.width > AVATAR_LIMITS.maxWidth || info.height > AVATAR_LIMITS.maxHeight) {
       return c.json({ error: "Image dimensions are too large. Please refresh the page and try again." }, 400);
     }
+    // Automatic picture check (worker/lib/imageCheck.js).
+    if (!(await checkImage(c.env, bytes, "avatar")).allowed) return c.json({ error: IMAGE_REFUSED }, 400);
     const key = `avatars/${userId}-${Date.now()}-${randomHex(4)}${AVATAR_EXT[info.type]}`;
     try {
       await c.env.MEDIA.put(key, bytes, {
@@ -414,6 +417,7 @@ export function createAuthRoutes() {
     if (info.width > COVER_LIMITS.maxWidth || info.height > COVER_LIMITS.maxHeight) {
       return c.json({ error: "Image dimensions are too large. Please refresh the page and try again." }, 400);
     }
+    if (!(await checkImage(c.env, bytes, "cover")).allowed) return c.json({ error: IMAGE_REFUSED }, 400);
     const key = `covers/${userId}-${Date.now()}-${randomHex(4)}${AVATAR_EXT[info.type]}`;
     try {
       await c.env.MEDIA.put(key, bytes, {

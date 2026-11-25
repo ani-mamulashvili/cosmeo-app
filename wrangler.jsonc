@@ -62,6 +62,10 @@
 
   // R2 bucket for listing photos, avatars and chat images. Locally this is
   // simulated on disk; the real bucket is only used after deployment.
+  // Workers AI: checks uploaded pictures (worker/lib/imageCheck.js). Free up to
+  // 10,000 units a day; one check is about 30.
+  "ai": { "binding": "AI" },
+
   "r2_buckets": [
     {
       "binding": "MEDIA",

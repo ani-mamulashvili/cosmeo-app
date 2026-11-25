@@ -30,7 +30,7 @@ const port = 8787 + Math.floor(Math.random() * 500);
 const migr = (await import("node:child_process")).spawnSync(process.execPath, [wranglerBin, "d1", "migrations", "apply", "DB", "--local", "--persist-to", STATE], { cwd: REPO, env: { ...env, CI: "true" }, encoding: "utf8" });
 if (migr.status !== 0) console.log("migration apply failed:\n" + migr.stdout + migr.stderr);
 const DEV_SECRET = "dev-smoke-test-secret-" + Math.random().toString(36).slice(2) + "-0123456789";
-const child = spawn(process.execPath, [wranglerBin, "dev", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", STATE, "--log-level", "warn",
+const child = spawn(process.execPath, [wranglerBin, "dev", "--local", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", STATE, "--log-level", "warn",
   "--var", `JWT_SECRET:${DEV_SECRET}`, "--var", "APP_ENV:development", "--var", "CLIENT_URL:http://localhost"],
   { cwd: REPO, env, stdio: ["ignore", "pipe", "pipe"] });
 let log = "";
@@ -96,7 +96,7 @@ await new Promise((r) => setTimeout(r, 1000));
 // ── 2. local D1 + R2 via getPlatformProxy ────────────────────────────────────
 const req = createRequire(path.join(REPO, "package.json"));
 const { getPlatformProxy } = await import(pathToFileURL(req.resolve("wrangler")).href);
-const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), persist: { path: STATE } });
+const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), remoteBindings: false, persist: { path: STATE } });
 const { DB, MEDIA } = proxy.env;
 
 await test("D1 binding works (simple query); note: D1 blocks sqlite_version()", async () => {

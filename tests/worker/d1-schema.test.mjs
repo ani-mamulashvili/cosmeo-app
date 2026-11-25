@@ -40,7 +40,7 @@ await test("re-running apply is a no-op (migration tracked, not re-run)", async 
 const req = createRequire(path.join(REPO, "package.json"));
 const { getPlatformProxy } = await import(pathToFileURL(req.resolve("wrangler")).href);
 // `wrangler ... --persist-to X` stores data under X/v3; getPlatformProxy takes that inner folder.
-const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), persist: { path: path.join(STATE, "v3") } });
+const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), remoteBindings: false, persist: { path: path.join(STATE, "v3") } });
 const DB = proxy.env.DB;
 const all = async (sql, ...b) => (await DB.prepare(sql).bind(...b).all()).results;
 const one = async (sql, ...b) => DB.prepare(sql).bind(...b).first();

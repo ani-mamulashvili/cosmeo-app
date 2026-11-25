@@ -21,7 +21,7 @@ const req = createRequire(path.join(REPO, "package.json"));
 const imp = (p) => import(pathToFileURL(path.join(REPO, p)).href);
 const { getPlatformProxy } = await import(pathToFileURL(req.resolve("wrangler")).href);
 const sharp = (await import(pathToFileURL(req.resolve("sharp")).href)).default;
-const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), persist: { path: path.join(STATE, "v3") } });
+const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), remoteBindings: false, persist: { path: path.join(STATE, "v3") } });
 const { DB, MEDIA } = proxy.env;
 const { createApp } = await imp("worker/app.js");
 const { hashPassword } = await imp("worker/lib/passwords.js");
@@ -155,6 +155,21 @@ await test("U3", "multiple: 2 pairs → 2 urls in order; 6 → 400; images/thumb
   mixed.append("images", fileOf(await img(100, 100, "png"))); mixed.append("thumbs", fileOf(await img(50, 50)));
   assert.equal((await call("POST", "/api/upload/multiple", mixed, a.token)).status, 400);
   assert.equal((await MEDIA.list()).objects.length, before, "first (valid) pair was not stored either");
+});
+await test("U5", "listing photos go through the automatic picture check (small version); one refused photo stops the whole upload, nothing stored", async () => {
+  await resetDb();
+  const u = await userWithToken("checker");
+  const sizes = [];
+  const AI = { run: async (_m, input) => { sizes.push(input.image.length); return { response: sizes.length === 2 ? "UNSAFE" : "SAFE" }; } };
+  const f = new FormData();
+  for (let i = 0; i < 3; i++) { f.append("images", fileOf(await img(800, 600)), "p"); f.append("thumbs", fileOf(await img(300, 225)), "t"); }
+  const r = await call("POST", "/api/upload/multiple", f, u.token, { env: { ...baseEnv(), AI } });
+  assert.equal(r.status, 400); assert.match(r.body.error, /can't be used on Cosmeo/);
+  assert.equal(sizes.length, 2, "stops at the refused photo");
+  assert.equal((await MEDIA.list()).objects.length, 0, "nothing stored");
+  const g = new FormData(); g.append("images", fileOf(await img(800, 600)), "p"); g.append("thumbs", fileOf(await img(300, 225)), "t");
+  const ok = await call("POST", "/api/upload/multiple", g, u.token, { env: { ...baseEnv(), AI: { run: async () => ({ response: "SAFE" }) } } });
+  assert.equal(ok.status, 200, ok.text);
 });
 await test("U4", "upload rate limit: 60 requests per hour per user → 61st 429 with Retry-After; other users unaffected", async () => {
   await resetDb(); const a = await userWithToken("alice"); const b = await userWithToken("bob");

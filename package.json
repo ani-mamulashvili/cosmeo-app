@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite --port 5000 --host 0.0.0.0",
-    "dev:api": "wrangler dev --port 8787 --var APP_ENV:development --var CLIENT_URL:http://localhost:5000",
+    "dev:api": "wrangler dev --local --port 8787 --var APP_ENV:development --var CLIENT_URL:http://localhost:5000",
     "build": "vite build",
     "preview": "vite preview",
     "test:worker": "node tests/worker/run-all.mjs",

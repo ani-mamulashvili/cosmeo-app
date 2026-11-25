@@ -20,7 +20,7 @@ if (mig.status !== 0) { console.log(mig.stdout + mig.stderr); process.exit(1); }
 const req = createRequire(path.join(REPO, "package.json"));
 const imp = (p) => import(pathToFileURL(path.join(REPO, p)).href);
 const { getPlatformProxy } = await import(pathToFileURL(req.resolve("wrangler")).href);
-const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), persist: { path: path.join(STATE, "v3") } });
+const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), remoteBindings: false, persist: { path: path.join(STATE, "v3") } });
 const { DB, MEDIA } = proxy.env;
 const { createApp } = await imp("worker/app.js");
 const { hashPassword } = await imp("worker/lib/passwords.js");

@@ -23,7 +23,7 @@ const req = createRequire(path.join(REPO, "package.json"));
 const imp = (p) => import(pathToFileURL(path.join(REPO, p)).href);
 const sharp = (await import(pathToFileURL(req.resolve("sharp")).href)).default;
 const { getPlatformProxy } = await import(pathToFileURL(req.resolve("wrangler")).href);
-const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), persist: { path: path.join(STATE, "v3") } });
+const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), remoteBindings: false, persist: { path: path.join(STATE, "v3") } });
 const { DB, MEDIA } = proxy.env;
 const { createApp } = await imp("worker/app.js");
 const { hashPassword } = await imp("worker/lib/passwords.js");
@@ -451,6 +451,39 @@ await test("P2c", "cover photo: bytes checked, size limits, old file deleted on 
   const key3 = up3.body.cover_url.replace("/api/media/", "");
   assert.equal((await call("POST", "/api/auth/delete-account", { confirmation: "DELETE" }, r.body.token)).status, 200);
   assert.equal(await MEDIA.head(key3), null, "cover deleted with the account");
+});
+await test("P2d", "automatic picture check: UNSAFE refused (nothing stored); SAFE allowed; licence accepted once on first use; AI errors or IMAGE_CHECK=off never block", async () => {
+  await resetDb();
+  const { _resetForTests, IMAGE_CHECK_MODEL } = await imp("worker/lib/imageCheck.js"); _resetForTests();
+  const r = await call("POST", "/api/auth/register", { username: "pics", email: "pics@example.com", password: "pw123456" });
+  const pic = await sharp({ create: { width: 400, height: 300, channels: 3, background: { r: 90, g: 90, b: 90 } } }).webp().toBuffer();
+  const calls = [];
+  let mode = "agree-first";
+  const AI = { run: async (model, input) => {
+    calls.push(input.prompt === "agree" ? "agree" : "check"); assert.equal(model, IMAGE_CHECK_MODEL);
+    if (input.prompt === "agree") return { response: "ok" };
+    assert.ok(Array.isArray(input.image) && input.image.length > 100, "the picture is sent");
+    if (mode === "agree-first") { mode = "safe"; throw new Error("5016: Prior to using this model, you must submit the prompt 'agree'"); }
+    if (mode === "broken") throw new Error("3036: daily free allocation exceeded");
+    return { response: mode === "unsafe" ? "UNSAFE" : "SAFE" };
+  } };
+  const send = (field, path, env) => { const f = new FormData(); f.append(field, new Blob([pic], { type: "image/webp" }), "p"); return call("POST", path, f, r.body.token, { env: { ...baseEnv(), ...env } }); };
+  const ok = await send("avatar", "/api/auth/avatar", { AI });
+  assert.equal(ok.status, 200, ok.text); assert.deepEqual(calls, ["check", "agree", "check"], "licence accepted once, then checked");
+  mode = "unsafe";
+  const before = (await MEDIA.list()).objects.length;
+  for (const [field, path] of [["avatar", "/api/auth/avatar"], ["cover", "/api/auth/cover"]]) {
+    const bad = await send(field, path, { AI });
+    assert.equal(bad.status, 400, path); assert.match(bad.body.error, /can't be used on Cosmeo/);
+  }
+  assert.equal((await MEDIA.list()).objects.length, before, "refused pictures are not stored");
+  assert.equal(calls.filter((x) => x === "agree").length, 1, "never asked to agree again");
+  mode = "broken";
+  assert.equal((await send("cover", "/api/auth/cover", { AI })).status, 200, "an AI failure never blocks an upload");
+  mode = "unsafe"; const n = calls.length;
+  assert.equal((await send("cover", "/api/auth/cover", { AI, IMAGE_CHECK: "off" })).status, 200, "switched off");
+  assert.equal(calls.length, n, "…and the AI is not asked");
+  assert.equal((await send("cover", "/api/auth/cover", {})).status, 200, "no AI available (local) → allowed");
 });
 await test("P2", "avatar upload: bytes checked, stored with real type, old file deleted, media served", async () => {
   await resetDb();

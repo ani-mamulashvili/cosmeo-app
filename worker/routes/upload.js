@@ -18,6 +18,7 @@ import { imageInfo } from "../lib/imageInfo.js";
 import { hitLimit } from "../lib/rateLimit.js";
 import { randomHex } from "../lib/tokens.js";
 import { mediaUrlForKey } from "../lib/media.js";
+import { checkImage, IMAGE_REFUSED } from "../lib/imageCheck.js";
 
 export const MAX_IMAGES_PER_LISTING = 5;
 const LIMITS = {
@@ -112,6 +113,10 @@ upload.post("/multiple", async (c) => {
     const pair = await checkPair(fulls[i], thumbs[i]);
     if (pair.error) return c.json({ error: pair.error }, 400);
     pairs.push(pair);
+  }
+  // Automatic picture check on each photo's small version (worker/lib/imageCheck.js).
+  for (const pair of pairs) {
+    if (!(await checkImage(c.env, pair.thumb, "listing photo")).allowed) return c.json({ error: IMAGE_REFUSED }, 400);
   }
   const stored = [];
   try {

@@ -69,7 +69,7 @@ await test("B5", "second run (any email) → refused: an admin already exists; s
 await test("B6", "the bootstrapped admin signs in at the real admin gate and reads /api/admin/stats", async () => {
   const req = createRequire(path.join(REPO, "package.json"));
   const { getPlatformProxy } = await import(pathToFileURL(req.resolve("wrangler")).href);
-  const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), persist: { path: path.join(STATE, "v3") } });
+  const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jsonc"), remoteBindings: false, persist: { path: path.join(STATE, "v3") } });
   try {
     const { createApp } = await import(pathToFileURL(path.join(REPO, "worker/app.js")).href);
     const app = createApp();

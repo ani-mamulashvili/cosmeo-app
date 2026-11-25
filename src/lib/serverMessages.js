@@ -38,6 +38,7 @@ const EXACT = {
   "Invalid profile value": "პროფილის მონაცემი არასწორია",
   "Avatar upload failed": "პროფილის ფოტოს ატვირთვა ვერ მოხერხდა",
   "Cover upload failed": "ფონის ფოტოს ატვირთვა ვერ მოხერხდა",
+  "This picture can't be used on Cosmeo. If you think this is a mistake, write to hello@cosmeo.shop.": "ამ სურათის გამოყენება Cosmeo-ზე არ შეიძლება. თუ ფიქრობ, რომ ეს შეცდომაა, მოგვწერე hello@cosmeo.shop-ზე.",
   "User not found": "მომხმარებელი ვერ მოიძებნა",
   "Unauthorized": "საჭიროა ანგარიშზე შესვლა",
   "Forbidden": "წვდომა აკრძალულია",

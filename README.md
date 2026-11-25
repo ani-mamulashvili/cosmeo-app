@@ -38,6 +38,11 @@ Worth knowing:
   payments (`worker/lib/bog.js`, `worker/routes/payments.js`). On only when `PAYMENTS_ENABLED`
   is `"true"` and the secrets `BOG_CLIENT_ID` / `BOG_CLIENT_SECRET` are set. Members pay on the
   bank's page; an extra is switched on only by the bank's signed "completed" message.
+- **Automatic picture check:** profile pictures, cover photos and listing photos are checked by
+  Cloudflare Workers AI (`worker/lib/imageCheck.js`, model Llama 3.2 Vision) before they are stored;
+  clearly explicit or violent pictures are refused, costumes and props are fine. If the AI is
+  missing or fails, uploads go through (logged). `IMAGE_CHECK="off"` switches it off. Local runs
+  and tests use `--local` / `remoteBindings: false`, so they never call the real AI.
 - A **daily job** (03:17 UTC) counts photos no listing uses
   (`worker/jobs/cleanupMedia.js`); it deletes nothing unless `MEDIA_CLEANUP=delete`.
 
