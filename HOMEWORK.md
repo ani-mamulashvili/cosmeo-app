@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 25 Nov 2026: step 1, cleanup, reorganization and blocking merged)
+# Cosmeo — homework & handover (updated 25 Nov 2026: step 1, cleanup, reorganization, blocking and list batch 1 merged)
 
 
 ## Where things are
@@ -16,7 +16,7 @@
   live database just before (restore point taken 02:52 UTC). Checked after deploy: pages and API respond, custom domains
   + daily clean-up schedule (03:17 UTC, log-only) in place, human check correctly off (no Turnstile keys yet).
   Previous version for rollback: `491efb5b` (before that: `1bd80339`). A code rollback keeps the `0005` database change, which is fine.
-- **Waiting to be deployed:** items 14–17 below are in `main` but NOT live yet. They need database updates `0006`
+- **Waiting to be deployed:** items 14–18 below are in `main` but NOT live yet. They need database updates `0006`
   (account type) and `0007` (blocking) BEFORE the deploy — one command applies both, see homework 1.
 
 ## Done today
@@ -39,7 +39,7 @@
     (now "already verified"); a reset link used twice at the same instant could let the refused request set the
     password; a non-text profile location crashed the server; a seller's flagged listing said "not found" (now says
     moderators are checking it). Missing Georgian messages added. New suite `tests/worker/bug-review.test.mjs`.
-    Note: there is no "edit listing" feature in the site (only sold / available / delete).
+    (Since then: "Edit a listing" was added in item 18.)
 13. Sign-up protection (24 Nov, live in `e26922ed`, free, no phone checks): one inbox = one account (dots and
     "+extra" in an email no longer make a new account); the admin sees "maybe the same person as @x" when two accounts
     used the same browser or connection (stored only as scrambled codes, deleted after 90 days unused); optional
@@ -60,11 +60,17 @@
 17. Blocking (in `main`, not live): block button in the chat (with confirmation); blocked members can't message
     each other either way and the blocker no longer sees their listings; the blocked person is not told;
     Settings → "Blocked members" with Unblock. Database update `0007`.
+18. List batch 1 (in `main`, not live; no database update needed): "Member since" + number of sales next to sellers
+    (item page, chat header; accounts younger than 30 days show "New member · joined N days ago"); choose the cover
+    photo and the photo order in Sell; **Edit a listing** (Edit button on the item page and in My listings; owner
+    only; removed photos are deleted from storage); the old address `cosmeo.kosmeo.workers.dev` switched off
+    (takes effect at the deploy). Also translated: "Rate this seller", the My listings "Active / Sold" tabs.
 
 ## Homework (owner, on the PC / in browsers)
-1. **Deploy the new `main`** (items 14–17). FIRST apply database updates 0006 and 0007 (one command):
+1. **Deploy the new `main`** (items 14–18). FIRST apply database updates 0006 and 0007 (one command):
    `npx.cmd wrangler d1 migrations apply cosmeo --remote` — then deploy as below. Afterwards check: Sell asks
-   "how does the buyer get it?", catalog has a "Shipping" filter, Settings has "I am a…".
+   "how does the buyer get it?", catalog has a "Shipping" filter, Settings has "I am a…", your own listing has an
+   "Edit" button, and https://cosmeo.kosmeo.workers.dev no longer opens the site.
    Deploy steps (PowerShell, one command at a time):
    `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run lint` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
    Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → pick the previous version (now `491efb5b`) → Rollback.
@@ -91,10 +97,10 @@
 - **Step 2 — Deals:** "we have a deal" from the chat, the seller marks it sold to that buyer, the buyer confirms;
   reviews only after a confirmed deal. Then **step 3 — ranks and boosts** (Newbie, Hero, Champion, Legend;
   free monthly boosts; plan in branch `plan-ranks-verification`).
-- Waiting for the owner: include the three anti-scam extras in step 2 ("member since" + confirmed deals shown;
-  no links in chat for accounts younger than 7 days; "check your bank app, not a screenshot" tip)?
-- Before opening: edit listing, share previews (photo + price when a listing link is shared),
-  public seller page.
+- Anti-scam extras: "member since" + sales shown — done (item 18). "Check your bank app, not a screenshot" tip —
+  owner said Later. No links in chat for accounts younger than 7 days — not decided yet.
+- Before opening: share previews (photo + price when a listing link is shared), public seller page, email when
+  someone messages you, waitlist page that explains Cosmeo (full list: "Change list" tab in the roadmap doc).
 - **Invite codes in the admin dashboard:** parked by the owner (the waitlist tab can already email VIP invites).
 - ~~Switch off `cosmeo.kosmeo.workers.dev`~~ — done in code (`workers_dev: false`); takes effect at the next deploy.
 - Later, when it's quiet: split Home.jsx (667 lines) and Chat.jsx (647 lines) like the other big pages.
