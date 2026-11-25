@@ -338,6 +338,19 @@ export function useSellForm() {
     });
   };
 
+  // Photo order: the first photo is the cover buyers see in the catalog. The
+  // order here is the order saved with the listing.
+  const moveImage = (from, to) => {
+    setUploadedImages(prev => {
+      if (to < 0 || to >= prev.length || from === to) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  };
+  const makeCover = (idx) => moveImage(idx, 0);
+
   const onPublish = async () => {
     console.debug('[sell:publish] onPublish fired — step=%d | uploadedImages:', step,
       uploadedImages.map(i => ({ id: i.id?.slice(0, 8), status: i.status, url: i.url, previewUrl: i.previewUrl?.slice(0, 40) })));
@@ -478,6 +491,6 @@ export function useSellForm() {
     uploadErrors, imageError, uploading, submitting, success, isUploading, priceErrors,
     setPriceErrors, listingTypeError, setListingTypeError, salePriceRef, rentPriceRef,
     listingTypeRef, fileInputRef, register, getValues, errors, STEP_LABELS, goNext, goBack,
-    handleFileSelect, removeImage, onPublish, activeCat,
+    handleFileSelect, removeImage, moveImage, makeCover, onPublish, activeCat,
   };
 }

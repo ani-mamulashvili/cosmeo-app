@@ -1,13 +1,13 @@
 // Sell form — Step 1 of 3: category and photos.
 import { motion } from "framer-motion";
-import { Camera, X, AlertTriangle } from "lucide-react";
+import { Camera, X, AlertTriangle, Star, ChevronLeft, ChevronRight } from "lucide-react";
 import { MAX_IMAGES_PER_LISTING, IMAGE_ACCEPT } from "@/lib/imageUtils";
 import { CATEGORIES } from "./sellOptions";
 
 export function PhotoStep({ form }) {
   const {
     t, category, setCategory, uploadedImages, uploadErrors, imageError, uploading, isUploading,
-    fileInputRef, handleFileSelect, removeImage,
+    fileInputRef, handleFileSelect, removeImage, moveImage, makeCover,
   } = form;
   return (
     <>
@@ -114,9 +114,41 @@ export function PhotoStep({ form }) {
               <button type="button" onClick={() => removeImage(i)} className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/50 flex items-center justify-center">
                 <X className="h-3 w-3 text-white" />
               </button>
+              {/* Cover badge / make cover, and move left / right */}
+              {uploadedImages.length > 1 && img.status !== "uploading" && (
+                <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1">
+                  {i === 0 ? (
+                    <span className="h-6 px-2 rounded-full bg-primary text-white text-[10px] font-bold flex items-center gap-1" data-testid="cover-badge">
+                      <Star className="h-3 w-3 fill-white" />{t("sl_cover")}
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => makeCover(i)} aria-label={t("sl_make_cover")} title={t("sl_make_cover")}
+                      className="h-6 w-6 rounded-full bg-black/50 flex items-center justify-center" data-testid={`make-cover-${i}`}>
+                      <Star className="h-3 w-3 text-white" />
+                    </button>
+                  )}
+                  <div className="flex gap-1">
+                    {i > 0 && (
+                      <button type="button" onClick={() => moveImage(i, i - 1)} aria-label={t("sl_move_left")}
+                        className="h-6 w-6 rounded-full bg-black/50 flex items-center justify-center">
+                        <ChevronLeft className="h-3.5 w-3.5 text-white" />
+                      </button>
+                    )}
+                    {i < uploadedImages.length - 1 && (
+                      <button type="button" onClick={() => moveImage(i, i + 1)} aria-label={t("sl_move_right")}
+                        className="h-6 w-6 rounded-full bg-black/50 flex items-center justify-center">
+                        <ChevronRight className="h-3.5 w-3.5 text-white" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
+        {uploadedImages.length > 1 && (
+          <p className="mt-2 text-[11px] text-muted-foreground font-medium">{t("sl_photo_order_hint")}</p>
+        )}
 
         {uploadErrors.length > 0 && (
           <div className="mt-3 flex items-start gap-2 rounded-2xl border border-error/30 bg-error/5 p-3 text-error">
