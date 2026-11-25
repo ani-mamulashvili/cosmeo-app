@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 26 Nov 2026: step 1, cleanup, reorganization, blocking, list batches 1–3 and payments (off) merged)
+# Cosmeo — homework & handover (updated 26 Nov 2026: step 1, cleanup, reorganization, blocking, list batches 1–3, payments (off), cover photos and picture check merged)
 
 
 ## Where things are
@@ -16,9 +16,9 @@
   live database just before (restore point taken 02:52 UTC). Checked after deploy: pages and API respond, custom domains
   + daily clean-up schedule (03:17 UTC, log-only) in place, human check correctly off (no Turnstile keys yet).
   Previous version for rollback: `491efb5b` (before that: `1bd80339`). A code rollback keeps the `0005` database change, which is fine.
-- **Waiting to be deployed:** items 14–21 below are in `main` but NOT live yet. They need database updates `0006`
-  (account type), `0007` (blocking), `0008` (message emails) and `0009` (payments) BEFORE the deploy — one
-  command applies all four, see homework 1.
+- **Waiting to be deployed:** items 14–22 below are in `main` but NOT live yet. They need database updates `0006`
+  (account type), `0007` (blocking), `0008` (message emails), `0009` (payments) and `0010` (cover photo) BEFORE
+  the deploy — one command applies all five, see homework 1.
 
 ## Done today
 1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
@@ -84,12 +84,19 @@
     **boost** (2 ლ / 3 days, listing first in the catalog with a "ტოპ" label) and **extra listing** (2 ლ / 30 days
     over the free 3; hidden until paid; expires and can be renewed). Members pay on the bank's page; only the
     bank's signed "completed" message switches an extra on. Turned on by homework 9.
+22. Cover photos + picture check (in `main`, not live; database update `0010`): members upload their own cover
+    photo (Settings → "ფონის ფოტო"), shown on Profile and their public page, fading into the card. Profile
+    pictures, covers and listing photos are checked by Cloudflare Workers AI (free up to 10,000 units/day, ~30 per
+    check); clearly explicit or violent pictures are refused, costumes/props/fake blood are fine; if the AI is down
+    uploads still go through. Meta's Llama licence is accepted automatically on first use (owner agreed). Also:
+    Terms section 11 "Paid services & refunds", contact hello@cosmeo.shop, cleaner catalog filter pills.
 
 ## Homework (owner, on the PC / in browsers)
-1. **Deploy the new `main`** (items 14–21). FIRST apply database updates 0006, 0007, 0008 and 0009 (one command):
+1. **Deploy the new `main`** (items 14–22). FIRST apply database updates 0006–0010 (one command):
    `npx.cmd wrangler d1 migrations apply cosmeo --remote` — then deploy as below. Afterwards check: Sell asks
    "how does the buyer get it?", catalog has a "Shipping" filter, Settings has "I am a…", your own listing has an
-   "Edit" button, tapping a seller opens their page, Settings has "Email me about new messages", and
+   "Edit" button, tapping a seller opens their page, Settings has "Email me about new messages" and a cover photo,
+   uploading a normal cosplay photo works (Cloudflare → AI → Workers AI shows a little usage), and
    https://cosmeo.kosmeo.workers.dev no longer opens the site.
    Deploy steps (PowerShell, one command at a time):
    `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run lint` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
@@ -115,6 +122,8 @@
 
 10. **Make hello@cosmeo.shop receive mail** (the Terms tell members to write there): Cloudflare → cosmeo.shop →
    Email → Email Routing → forward hello@cosmeo.shop to your own inbox (free). Then send it a test email.
+11. **Child-abuse image scanning (free, 5 minutes):** Cloudflare → cosmeo.shop → Caching → Configuration →
+   CSAM Scanning Tool → Configure → enter your email.
 ## Running the site (added 23 Nov, evening)
 - Emergency guide: **OPERATIONS.md** (logs, rollback, database restore, secrets).
 - After the next deploy: turn on **Workers Issues** notifications (Workers & Pages → cosmeo → Observability) so Cloudflare emails you on errors.
