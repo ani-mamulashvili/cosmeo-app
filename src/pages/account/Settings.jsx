@@ -273,7 +273,7 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* ── I am a… (cosplayer / crafter / studio) ───────────────────── */}
+        {/* ── I am a… (cosplayer / crafter / shop; stored as "studio") ─── */}
         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-3" data-testid="account-type-card">
           <p className="text-sm font-bold text-foreground">{t("acct_title")}</p>
           <div className="grid grid-cols-3 gap-2">
