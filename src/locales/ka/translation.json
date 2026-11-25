@@ -602,6 +602,9 @@
   "sl_err_handover": "აირჩიე, როგორ მიიღებს მყიდველი ნივთს.",
   "sl_handover_title": "როგორ მიიღებს მყიდველი ნივთს?",
   "sl_edit_title": "განცხადების რედაქტირება",
+  "sl_draft_restored": "შენი დაუსრულებელი განცხადება შევინახეთ.",
+  "sl_draft_discard": "თავიდან დაწყება",
+  "set_dark_mode": "მუქი რეჟიმი",
   "id_details": "დეტალები",
   "id_safety_tips": "უსაფრთხოების რჩევები",
   "set_preparing_photo": "ფოტო მზადდება…",
@@ -700,7 +703,6 @@
   "switchToLight": "ღია რეჟიმზე გადართვა",
   "welcomeBackBadge": "მოგესალმებით",
   "brand_tagline": "cosmeo — საქართველოს ქოსფლეის მარკეტფლეისი",
-  "home_tagline_short": "ქოსფლეი + მეორადი",
   "al_attempts_logged": "უნებართვო შესვლის მცდელობები აღირიცხება.",
   "pr_new_listing": "+ ახალი"
 }

@@ -1,4 +1,6 @@
 // Sell form — Step 2 of 3: title, description, fandom, brand, city.
+import { useState } from "react";
+import { Plus } from "lucide-react";
 import CityPicker from "@/components/CityPicker";
 import { Input } from "@/components/ui/input";
 import { BRAND_OPTIONS } from "./sellOptions";
@@ -7,6 +9,9 @@ export function DetailsStep({ form }) {
   const {
     t, city, setCity, brand, setBrand, register, errors, activeCat,
   } = form;
+  // Brand rarely matters for cosplay: behind a small link, open when already set.
+  const [brandOpen, setBrandOpen] = useState(false);
+  const showBrand = brandOpen || !!brand;
   return (
     <>
       <div>
@@ -55,7 +60,14 @@ export function DetailsStep({ form }) {
           />
         </div>
 
-        {/* Brand / Maker */}
+        {/* Brand / Maker (optional, folded) */}
+        {!showBrand && (
+          <button type="button" onClick={() => setBrandOpen(true)}
+            className="self-start flex items-center gap-1 text-xs font-bold text-primary hover:underline" data-testid="add-brand">
+            <Plus className="h-3.5 w-3.5" />{t("brandLabel")}
+          </button>
+        )}
+        {showBrand && (
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-bold text-foreground">
             {t("brandLabel")}
@@ -72,6 +84,7 @@ export function DetailsStep({ form }) {
             ))}
           </select>
         </div>
+        )}
 
         {/* Location */}
         <div className="flex flex-col gap-1.5">

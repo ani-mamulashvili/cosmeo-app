@@ -5,12 +5,12 @@ import { Toaster } from "@/components/ui/toaster";
 import BottomNav from "@/components/BottomNav";
 import WaitlistLanding from "@/pages/info/WaitlistLanding";
 import { INVITE_CODE_KEY } from "@/lib/inviteSession";
+import { setPageTitle } from "@/hooks/usePageTitle";
 import { AuthProvider } from "@/context/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import NotificationBell from "@/components/NotificationBell";
 import RestrictedScreen from "@/components/RestrictedScreen";
-import ThemeToggle from "@/components/ThemeToggle";
 import BrandMark from "@/components/BrandMark";
 
 // Pages load on demand: visitors only download the page they open. The landing
@@ -111,6 +111,13 @@ const ONBOARDING_ROUTES = ["/onboarding"];
 
 // Routes that additionally hide the bottom tab bar (but NOT the desktop nav)
 // "/" is the waitlist landing — it's a standalone pre-auth page, no bottom nav.
+// Browser-tab titles: address prefix → text key ("Messages — Cosmeo").
+const PAGE_TITLE_KEYS = [
+  ["/home", "home"], ["/browse", "browse"], ["/sell", "listAnItem"], ["/messages", "messages"],
+  ["/chat", "messages"], ["/profile", "profile"], ["/wishlist", "wishlistLabel"], ["/settings", "editProfile"],
+  ["/terms", "tos_pageTitle"], ["/login", "signIn"], ["/register", "createAccountBtn"], ["/admin", "adminPanel"],
+];
+
 const HIDE_BOTTOM_NAV_EXTRA = ["/chat/", "/terms", "/item/", "/admin", "/"];
 
 // Routes where the page renders its own LanguageSwitcher — suppress the
@@ -288,7 +295,6 @@ function DesktopNav() {
 
       <div className="flex items-center gap-4 shrink-0">
         <LanguageSwitcher />
-        <ThemeToggle />
         {user && <NotificationBell />}
         {user ? (
           <Link href="/profile">
@@ -312,6 +318,7 @@ function AppShell() {
   usePrefetchPages();
   const [location] = useLocation();
   const { user } = useAuth();
+  const { t } = useTranslation();
 
   // Auth routes hide everything (desktop nav, bottom nav, floating lang switcher).
   const isAuthRoute = AUTH_ROUTES.some(r => location.startsWith(r));
@@ -321,6 +328,14 @@ function AppShell() {
 
   // Some non-auth routes also hide the bottom nav (chat, terms).
   const hideBottomNav = isAuthRoute || isOnboardingRoute || HIDE_BOTTOM_NAV_EXTRA.some(r => location.startsWith(r));
+
+  // Browser-tab title for each page. Item and member pages set their own
+  // (the item's title / @name) once their data has loaded.
+  useEffect(() => {
+    if (location.startsWith("/item/") || location.startsWith("/u/")) return;
+    const key = PAGE_TITLE_KEYS.find(([prefix]) => location === prefix || location.startsWith(prefix + "/"))?.[1];
+    setPageTitle(key ? t(key) : null);
+  }, [location, t]);
 
   // Show the floating mobile LanguageSwitcher only when the current page does
   // NOT provide its own (and we're not on an auth/onboarding page).

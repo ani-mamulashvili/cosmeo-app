@@ -17,6 +17,7 @@ import ConfirmModal from "@/components/ConfirmModal";
 import Price from "@/components/Price";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
 import MemberSince from "@/components/MemberSince";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { ImageGallery } from "@/pages/marketplace/item/ImageGallery";
 import { CONDITION_KEYS, labelFor } from "@/pages/marketplace/item/detailParts";
 import { SellerReviewModal } from "@/pages/marketplace/item/SellerReviewModal";
@@ -31,6 +32,7 @@ export default function ItemDetail() {
   const [, setLocation] = useLocation();
 
   const [listing, setListing] = useState(null);
+  usePageTitle(listing?.title ?? null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isLiked, setIsLiked] = useState(false);

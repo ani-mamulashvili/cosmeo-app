@@ -602,6 +602,9 @@
   "sl_err_handover": "Please choose how the buyer gets the item.",
   "sl_handover_title": "How does the buyer get it?",
   "sl_edit_title": "Edit listing",
+  "sl_draft_restored": "We kept your unfinished listing.",
+  "sl_draft_discard": "Start over",
+  "set_dark_mode": "Dark mode",
   "id_details": "Details",
   "id_safety_tips": "Safety tips",
   "set_preparing_photo": "Preparing photo…",
@@ -700,7 +703,6 @@
   "switchToLight": "Switch to light mode",
   "welcomeBackBadge": "Welcome back",
   "brand_tagline": "cosmeo — Georgia's Cosplay Marketplace",
-  "home_tagline_short": "Cosplay + secondhand",
   "al_attempts_logged": "Unauthorized access attempts are logged.",
   "pr_new_listing": "+ New"
 }

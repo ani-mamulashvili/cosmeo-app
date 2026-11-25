@@ -7,11 +7,21 @@ import { CATEGORIES } from "./sellOptions";
 export function PhotoStep({ form }) {
   const {
     t, category, setCategory, uploadedImages, uploadErrors, imageError, uploading, isUploading,
-    fileInputRef, handleFileSelect, removeImage, moveImage, makeCover,
+    fileInputRef, handleFileSelect, removeImage, moveImage, makeCover, draftRestored, discardDraft,
   } = form;
   return (
     <>
       <h2 className="text-2xl font-black text-foreground">{t("whatAreYouSelling")}</h2>
+
+      {/* A half-finished listing was kept from last time */}
+      {draftRestored && (
+        <div className="flex items-center gap-3 rounded-2xl bg-primary/5 border border-primary/20 px-4 py-3" data-testid="draft-note">
+          <p className="flex-1 text-xs font-semibold text-foreground">{t("sl_draft_restored")}</p>
+          <button type="button" onClick={discardDraft} className="text-xs font-bold text-primary hover:underline shrink-0" data-testid="draft-discard">
+            {t("sl_draft_discard")}
+          </button>
+        </div>
+      )}
 
       <div>
         <p className="text-sm font-bold text-foreground mb-3">

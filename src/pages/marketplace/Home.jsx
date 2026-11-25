@@ -48,6 +48,10 @@ const MARKETPLACE_TYPES = [
     iconBg: "bg-[#FFE4CC] text-[#6E4A3C]",
   },
 ];
+// "Commission" (order a custom costume) stays hidden until crafters take orders;
+// switch this to true to show the tab again.
+const SHOW_COMMISSION = false;
+const VISIBLE_TYPES = MARKETPLACE_TYPES.filter((type) => SHOW_COMMISSION || type.id !== "commission");
 
 const CATEGORIES = [
   { id: "all",          icon: LayoutGrid, tKey: "all",          text: "text-violet-700",   activeBg: "bg-primary/10 text-primary ring-1 ring-primary/30" },
@@ -269,7 +273,6 @@ export default function Home() {
             <BrandMark className="h-14 w-14 max-[399px]:h-11 max-[399px]:w-11 max-[379px]:h-9 max-[379px]:w-9 shrink-0" />
             <div className="min-w-0 max-[339px]:hidden">
               <h1 className="text-3xl max-[399px]:text-[26px] max-[379px]:text-[22px] font-black tracking-tight text-foreground leading-none">cosmeo</h1>
-              <p className="text-[11px] max-[379px]:text-[10px] font-semibold text-muted-foreground mt-0.5 tracking-wide">{t("home_tagline_short")}</p>
             </div>
           </div>
           <HeaderControls />
@@ -382,7 +385,7 @@ export default function Home() {
 
           {/* Nav actions — mobile: sleek segmented control / desktop: stacked list */}
           <div className="flex md:hidden items-center gap-1 bg-muted/70 rounded-2xl p-1">
-            {MARKETPLACE_TYPES.map(type => {
+            {VISIBLE_TYPES.map(type => {
               const active = marketplaceType === type.id;
               return (
                 <motion.button
@@ -405,7 +408,7 @@ export default function Home() {
             <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-2 pb-1">
               {t("browseLabel", "Browse")}
             </span>
-            {MARKETPLACE_TYPES.map(type => {
+            {VISIBLE_TYPES.map(type => {
               const active = marketplaceType === type.id;
               return (
                 <motion.button

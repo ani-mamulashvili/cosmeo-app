@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { validateListingTitle } from "../../../../shared/titleValidation.js";
 import { CATEGORIES } from "./sellOptions";
 import { useAuth } from "@/hooks/useAuth";
+import { loadDraft, saveDraft, clearDraft } from "./sellDraft";
 
 // editId: the listing being edited (the form opens with its values and
 // "Publish" saves the changes), or nothing for a new listing.
@@ -188,7 +189,7 @@ export function useSellForm({ editId = null } = {}) {
   // step entirely.
   const navigatingRef = useRef(false);
 
-  const { register, trigger, getValues, reset, formState: { errors } } = useForm({
+  const { register, trigger, getValues, reset, watch, formState: { errors } } = useForm({
     resolver: zodResolver(detailsSchema),
     mode: "onBlur",
   });
@@ -516,6 +517,7 @@ export function useSellForm({ editId = null } = {}) {
         return;
       }
       await api.listings.create(payload);
+      clearDraft(user?.id);
       setSuccess(true);
       toast({ title: t("listingPublished"), description: t("itemIsLive") });
       window.dispatchEvent(new Event("kosmeo:listingChanged"));
@@ -531,6 +533,60 @@ export function useSellForm({ editId = null } = {}) {
   };
 
   // The chosen category (its icon, colours and name).
+  // ── Remember an unfinished new listing on this device (sellDraft.js) ─────
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [draftChecked, setDraftChecked] = useState(Boolean(editId));
+  const draftFields = {
+    category, city, isForSale, isForRent, salePrice, rentPrice, brand, depositAmount, rentalDuration,
+    rentalDurationCustom, sizeOption, sizeCustom, heightRange, measurements, shoeSize, includedItems,
+    condition, careInstructions, deliveryMethod, damagePolicy,
+  };
+  const DRAFT_SETTERS = {
+    category: setCategory, city: setCity, isForSale: setIsForSale, isForRent: setIsForRent,
+    salePrice: setSalePrice, rentPrice: setRentPrice, brand: setBrand, depositAmount: setDepositAmount,
+    rentalDuration: setRentalDuration, rentalDurationCustom: setRentalDurationCustom, sizeOption: setSizeOption,
+    sizeCustom: setSizeCustom, heightRange: setHeightRange, measurements: setMeasurements, shoeSize: setShoeSize,
+    includedItems: setIncludedItems, condition: setCondition, careInstructions: setCareInstructions,
+    deliveryMethod: setDeliveryMethod, damagePolicy: setDamagePolicy,
+  };
+  const [title = "", description = "", fandom = ""] = watch(["title", "description", "fandom"]);
+  const doneImages = uploadedImages.filter((img) => img.status === "done" && img.url).map((img) => img.url);
+
+  // Restore once, for a new listing.
+  useEffect(() => {
+    if (editId || draftChecked || !user?.id) return;
+    const d = loadDraft(user.id);
+    if (d) {
+      for (const [k, set] of Object.entries(DRAFT_SETTERS)) if (k in d) set(d[k]);
+      if (Array.isArray(d.images)) setUploadedImages(d.images.map((url) => ({ id: url, url, previewUrl: null, status: "done" })));
+      reset({ title: d.title || "", description: d.description || "", fandom: d.fandom || "" });
+      setDraftRestored(true);
+    }
+    setDraftChecked(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: once, when the member is known
+  }, [editId, user?.id]);
+
+  // Save shortly after each change (only once there is something worth keeping).
+  const draftSnapshot = JSON.stringify({ ...draftFields, title, description, fandom, images: doneImages });
+  useEffect(() => {
+    if (editId || !draftChecked || success || !user?.id) return;
+    const data = JSON.parse(draftSnapshot);
+    if (!data.category && !data.images.length && !data.title && !data.description) return;
+    const timer = setTimeout(() => saveDraft(user.id, data), 400);
+    return () => clearTimeout(timer);
+  }, [draftSnapshot, editId, draftChecked, success, user?.id]);
+
+  // "Start over": forget the draft and empty the form.
+  const discardDraft = () => {
+    clearDraft(user?.id);
+    for (const [k, set] of Object.entries(DRAFT_SETTERS)) {
+      set(k === "isForSale" ? true : k === "isForRent" ? false : k === "includedItems" ? [] : "");
+    }
+    setUploadedImages([]);
+    reset({ title: "", description: "", fandom: "" });
+    setDraftRestored(false);
+  };
+
   const activeCat = CATEGORIES.find(c => c.id === category);
 
   // Everything the steps and the frame display or call.
@@ -548,5 +604,6 @@ export function useSellForm({ editId = null } = {}) {
     setPriceErrors, listingTypeError, setListingTypeError, salePriceRef, rentPriceRef,
     listingTypeRef, fileInputRef, register, getValues, errors, STEP_LABELS, goNext, goBack,
     handleFileSelect, removeImage, moveImage, makeCover, onPublish, activeCat, editId, loadingEdit,
+    draftRestored, discardDraft,
   };
 }

@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
 import { BlockedMembers } from "@/pages/account/settings/BlockedMembers";
 import { MessageEmails } from "@/pages/account/settings/MessageEmails";
+import { DarkMode } from "@/pages/account/settings/DarkMode";
 import { USERNAME_PATTERN, USERNAME_MAX, usernameProblem } from "../../../shared/usernameRules.js";
 
 const GEO_CITIES = [
@@ -295,6 +296,9 @@ export default function Settings() {
 
         {/* ── Email me about new messages ────────────────────────────── */}
         <MessageEmails />
+
+        {/* ── Dark mode ──────────────────────────────────────────────── */}
+        <DarkMode />
 
         {/* ── Blocked members ────────────────────────────────────────── */}
         <BlockedMembers />

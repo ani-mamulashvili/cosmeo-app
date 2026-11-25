@@ -17,6 +17,7 @@ import ReportSheet from "@/components/ReportSheet";
 import MemberMenu from "@/components/MemberMenu";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 function Stars({ value }) {
   return (
@@ -68,6 +69,7 @@ export default function SellerPage() {
   const [blockConfirmOpen, setBlockConfirmOpen] = useState(false);
   const [blockBusy, setBlockBusy] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  usePageTitle(profile ? `@${profile.username}` : null);
 
   useEffect(() => {
     let alive = true;
