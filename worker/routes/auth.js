@@ -56,7 +56,7 @@ const ACCOUNT_TYPES = ["cosplayer", "maker", "studio"];
 const USERNAME_ERRORS = {
   required: "Username, email and password are required",
   short: "Username must be at least 2 characters",
-  long: "Username must be 20 characters or fewer",
+  long: "Username must be 15 characters or fewer",
   chars: "Username may only contain letters, numbers, underscores, and dots",
 };
 // Avatars arrive already shrunk to max 512 px by the browser (encodeAvatar in
@@ -346,7 +346,7 @@ export function createAuthRoutes() {
     const db = c.env.DB;
     if (username !== undefined) {
       const trimmed = (typeof username === "string" ? username : "").trim();
-      // A longer name from before the 20-character limit may be kept as it is.
+      // A longer name from before the 15-character limit may be kept as it is.
       const current = (await first(db, "SELECT username FROM users WHERE id = ?1", userId))?.username;
       const problem = usernameProblem(trimmed, { current });
       if (problem) return c.json({ error: USERNAME_ERRORS[problem] }, 400);

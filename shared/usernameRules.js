@@ -1,13 +1,14 @@
 // Username rules, shared by the API (sign-up, profile change) and the
 // website (sign-up form, Settings) so both always agree.
-//   - 2 to 20 characters: short enough to show in full next to badges;
-//   - only English letters, numbers, "_" and ".";
+//   - 2 to 15 characters: short enough to show in full next to badges;
+//   - only English letters (a–z, A–Z), numbers, "_" and "." — no Georgian
+//     letters, spaces, emoji or other symbols;
 //   - names differing only in capital letters count as the same name
 //     (the API checks that: "Ani" and "ani" can't both exist).
-// Members who registered before the 20-character limit keep their longer
+// Members who registered before the 15-character limit keep their longer
 // name until they change it (pass it as `current`).
 export const USERNAME_MIN = 2;
-export const USERNAME_MAX = 20;
+export const USERNAME_MAX = 15;
 export const USERNAME_PATTERN = /^[a-zA-Z0-9_.]+$/;
 
 // → null when fine, else "required" | "short" | "long" | "chars".

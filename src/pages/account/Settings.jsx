@@ -36,7 +36,7 @@ export default function Settings() {
       .string()
       .min(2, t("usernameMin"))
       .regex(USERNAME_PATTERN, t("usernamePattern"))
-      // 20 at most — a longer name from before the limit may stay as it is.
+      // 15 at most — a longer name from before the limit may stay as it is.
       .refine((v) => usernameProblem(v, { current: user?.username }) !== "long", t("usernameMax")),
     bio: z.string().max(200, t("bioMax")),
     location: z.string(),
