@@ -18,7 +18,7 @@ One **Cloudflare Worker** named `cosmeo` serves everything:
 | API | Hono on the Worker, all routes under `/api` | `worker/` |
 | Database | Cloudflare **D1** `cosmeo` (SQLite) | schema in `migrations/` |
 | Photos | Cloudflare **R2** bucket `cosmeo-media-prod`, served at `/api/media/…` | — |
-| Email | Resend (verification, password reset, waitlist) | `worker/lib/email.js` |
+| Email | Resend (verification, password reset, waitlist, new-message emails) | `worker/lib/email.js`, `worker/lib/messageEmail.js` |
 
 Worth knowing:
 - **Sign-in is email + password only.** Passwords: PBKDF2 (Web Crypto). Sessions:
@@ -29,6 +29,11 @@ Worth knowing:
   image and a thumbnail; the Worker only checks the bytes (`worker/lib/imageInfo.js`).
 - **Server messages are in English;** their Georgian versions live in
   `src/lib/serverMessages.js` (a test fails if one is missing).
+- **Link previews:** `/item/:id` and `/u/:username` run the Worker first, which puts that
+  item's or member's photo, title and price into `index.html` for Messenger, Instagram
+  and other apps (`worker/lib/sharePreview.js`; default picture `public/share-card.jpg`).
+- **New-message emails:** at most one per chat every 3 hours, only while unread, never
+  the message text, at most 60 a day; members switch them off in Settings.
 - A **daily job** (03:17 UTC) counts photos no listing uses
   (`worker/jobs/cleanupMedia.js`); it deletes nothing unless `MEDIA_CLEANUP=delete`.
 
@@ -39,12 +44,12 @@ src/                         website (React)
   App.jsx                    routes, page loading, access rules (waitlist, admin)
   pages/
     auth/                    sign-in, sign-up, password reset, email check, invite, welcome slides
-    marketplace/             home, catalog, item page, sell, wishlist
+    marketplace/             home, catalog, item page, member page (/u/name), sell, wishlist
       item/                  item page parts: gallery, details, quick chat, rate the seller
       sell/                  sell form: useSellForm (data + logic), one file per step
     account/                 profile and settings
       profile/               my listings, rate the buyer
-      settings/              blocked members
+      settings/              blocked members, new-message emails switch
     messages/                inbox and chat
     admin/                   admin sign-in and dashboard
       tabs/                  one file per dashboard tab

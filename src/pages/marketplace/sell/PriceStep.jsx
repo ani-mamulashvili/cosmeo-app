@@ -101,7 +101,7 @@ export function PriceStep({ form }) {
           {isForRent && (
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
               <div className="relative">
-                <LariAdornment className="text-secondary" />
+                <LariAdornment className="text-secondary" suffix={t("perDay")} />
                 <input
                   ref={rentPriceRef}
                   type="number"
@@ -111,9 +111,8 @@ export function PriceStep({ form }) {
                   onChange={e => { setRentPrice(e.target.value); if (priceErrors.rent) setPriceErrors(p => ({ ...p, rent: "" })); }}
                   placeholder="0"
                   aria-invalid={!!priceErrors.rent}
-                  className="w-full h-14 rounded-2xl bg-muted border-none pl-4 pr-14 text-2xl font-black text-foreground outline-none focus:ring-2 focus:ring-secondary/25 transition-shadow"
+                  className="w-full h-14 rounded-2xl bg-muted border-none pl-4 pr-28 text-2xl font-black text-foreground outline-none focus:ring-2 focus:ring-secondary/25 transition-shadow"
                 />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-bold">{t("perDay")}</span>
               </div>
               {priceErrors.rent && (
                 <p className="text-xs text-error font-semibold mt-2 flex items-center gap-1.5">

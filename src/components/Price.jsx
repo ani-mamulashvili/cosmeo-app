@@ -22,7 +22,8 @@ export function LariMark({ className = "" }) {
 
 // For price inputs: the unit sits inside the box on the right ("45 ლ").
 // Pair with right padding on the input (pr-14).
-export function LariAdornment({ className = "" }) {
+// suffix: e.g. "/ day" after the sign for rental prices.
+export function LariAdornment({ className = "", suffix = null }) {
   const unit = useLariUnit();
   return (
     <span
@@ -30,6 +31,7 @@ export function LariAdornment({ className = "" }) {
       className={`absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none ${unit === "GEL" ? "text-sm font-extrabold tracking-wide" : "font-georgian text-lg font-semibold"} ${className}`}
     >
       {unit}
+      {suffix && <span className="ml-1 font-sans text-sm font-bold text-muted-foreground">{suffix}</span>}
     </span>
   );
 }

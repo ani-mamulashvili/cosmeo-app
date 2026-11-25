@@ -117,7 +117,7 @@ const HIDE_BOTTOM_NAV_EXTRA = ["/chat/", "/terms", "/item/", "/admin", "/"];
 // floating mobile one to avoid duplication.  Prefix-matched for /settings/*.
 // /chat is also listed here so the floating switcher is never shown inside chat.
 // "/home" owns a lang switcher the same way "/" did before the waitlist split.
-const OWN_LANG_ROUTES = ["/", "/home", "/sell", "/browse", "/messages", "/profile", "/wishlist", "/settings", "/terms", "/item", "/chat", "/admin"];
+const OWN_LANG_ROUTES = ["/", "/home", "/sell", "/browse", "/messages", "/profile", "/wishlist", "/settings", "/terms", "/item", "/chat", "/admin", "/u"];
 
 // Routes that render a fully standalone page (own header/chrome) — the
 // global desktop nav and phone-frame shell must not wrap these.
