@@ -19,7 +19,7 @@ const EXACT = {
   "The security check is temporarily unavailable. Please try again in a minute.": "უსაფრთხოების შემოწმება დროებით მიუწვდომელია. სცადე ერთ წუთში.",
   "Username, email and password are required": "შეიყვანე მომხმარებლის სახელი, ელ-ფოსტა და პაროლი",
   "Username must be at least 2 characters": "მომხმარებლის სახელი უნდა იყოს მინიმუმ 2 სიმბოლო",
-  "Username must be 30 characters or fewer": "მომხმარებლის სახელი უნდა იყოს მაქსიმუმ 30 სიმბოლო",
+  "Username must be 20 characters or fewer": "მომხმარებლის სახელი უნდა იყოს მაქსიმუმ 20 სიმბოლო",
   "Username may only contain letters, numbers, underscores, and dots": "მომხმარებლის სახელში დასაშვებია მხოლოდ ასოები, ციფრები, ქვედა ტირე და წერტილი",
   "That username is already taken": "ეს მომხმარებლის სახელი უკვე დაკავებულია",
   "Password must be at least 6 characters": "პაროლი უნდა იყოს მინიმუმ 6 სიმბოლო",

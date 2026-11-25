@@ -65,6 +65,7 @@ const tokenFrom = (mail) => mail.text.match(/token=([0-9a-f]+)/)[1];
 const payloadOf = (jwt) => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString("utf8"));
 const one = (sql, ...b) => DB.prepare(sql).bind(...b).first();
 const exec = (sql, ...b) => DB.prepare(sql).bind(...b).run();
+const count = async (table) => (await DB.prepare(`SELECT count(*) AS n FROM ${table}`).first()).n;
 async function resetDb() {
   for (const t of ["message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "admin_auth_log", "account_signals", "users"]) await exec(`DELETE FROM ${t}`);
 }
@@ -402,6 +403,27 @@ await test("P1", "/me shape and PATCH /me validation", async () => {
   }
   const ok = await call("PATCH", "/api/auth/me", { username: "new.name", bio: "hi", location: "Tbilisi" }, r.body.token);
   assert.equal(ok.status, 200); assert.equal(ok.body.username, "new.name");
+});
+await test("P1b", "usernames: 2–20 letters, numbers, _ and . on sign-up and in Settings; 'Ani' = 'ani'; spaces trimmed; a longer name from before the limit may be kept", async () => {
+  await resetDb();
+  const reg = (username, n) => call("POST", "/api/auth/register", { username, email: `u${n}@example.com`, password: "pw123456" });
+  for (const [name, msg] of [["a", /at least 2/], ["antoniobanderqs3947829292", /20 characters/], ["bad name", /letters, numbers/], ["emoji😀", /letters, numbers/], ["ანი", /letters, numbers/]]) {
+    const r = await reg(name, Math.random()); assert.equal(r.status, 400, name); assert.match(r.body.error, msg, name);
+  }
+  assert.equal(await count("users"), 0, "nothing created");
+  const ok = await reg("  Ani.Cosplay  ", 1);
+  assert.equal(ok.status, 201); assert.equal(ok.body.user.username, "Ani.Cosplay", "spaces trimmed");
+  assert.equal((await reg("x".repeat(20), 2)).status, 201, "exactly 20 is fine");
+  assert.deepEqual((await reg("ani.cosplay", 3)).body, { error: "username_taken" }, "capital letters don't make a new name");
+  // Settings
+  const other = await reg("bob", 4);
+  assert.equal((await call("PATCH", "/api/auth/me", { username: "ANI.COSPLAY" }, other.body.token)).status, 409);
+  assert.match((await call("PATCH", "/api/auth/me", { username: "y".repeat(21) }, other.body.token)).body.error, /20 characters/);
+  // an old 25-character name can stay while other fields change, but not be swapped for another long one
+  await exec("UPDATE users SET username = ?1 WHERE id = ?2", "legacy_name_with_25_chars", other.body.user.id);
+  const keep = await call("PATCH", "/api/auth/me", { username: "legacy_name_with_25_chars", bio: "hello" }, other.body.token);
+  assert.equal(keep.status, 200); assert.equal(keep.body.bio, "hello");
+  assert.equal((await call("PATCH", "/api/auth/me", { username: "another_name_with_25_char" }, other.body.token)).status, 400);
 });
 await test("P2", "avatar upload: bytes checked, stored with real type, old file deleted, media served", async () => {
   await resetDb();

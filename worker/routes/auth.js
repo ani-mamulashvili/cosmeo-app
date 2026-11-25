@@ -19,6 +19,7 @@
 // use D1 batches (all-or-nothing).
 import { Hono } from "hono";
 import { first, all, run, nowIso, bool, shapeUser, isUniqueError } from "../lib/db.js";
+import { usernameProblem } from "../../shared/usernameRules.js";
 import { hashPassword, verifyPassword, burnPasswordCheck, MAX_PASSWORD_LENGTH } from "../lib/passwords.js";
 import { generateToken, randomHex, hashToken } from "../lib/tokens.js";
 import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/email.js";
@@ -51,6 +52,13 @@ const ADMIN_LOGIN_IP_MAX = 10;
 const ADMIN_LOGIN_ACCOUNT_MAX = 5;
 const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status, account_type, message_emails";
 const ACCOUNT_TYPES = ["cosplayer", "maker", "studio"];
+// Messages for shared/usernameRules.js (Georgian versions in src/lib/serverMessages.js).
+const USERNAME_ERRORS = {
+  required: "Username, email and password are required",
+  short: "Username must be at least 2 characters",
+  long: "Username must be 20 characters or fewer",
+  chars: "Username may only contain letters, numbers, underscores, and dots",
+};
 // Avatars arrive already shrunk to max 512 px by the browser (encodeAvatar in
 // src/lib/imageUtils.js); the limits below leave room for that.
 const AVATAR_LIMITS = { maxWidth: 1024, maxHeight: 1024, maxBytes: 1024 * 1024 };
@@ -137,7 +145,9 @@ export function createAuthRoutes() {
     }
     if (password.length < 6) return c.json({ error: "Password must be at least 6 characters" }, 400);
     if (password.length > MAX_PASSWORD_LENGTH) return c.json({ error: "Password is too long" }, 400);
-    if (username.length > 30) return c.json({ error: "Username must be 30 characters or fewer" }, 400);
+    const nameProblem = usernameProblem(username);
+    if (nameProblem) return c.json({ error: USERNAME_ERRORS[nameProblem] }, 400);
+    const cleanUsername = username.trim();
     const normalisedEmail = email.trim().toLowerCase();
     if (isDisposableEmail(normalisedEmail)) return c.json({ error: DISPOSABLE_EMAIL_ERROR }, 400);
     // "I'm human" check (Cloudflare Turnstile), when it is set up.
@@ -149,7 +159,8 @@ export function createAuthRoutes() {
       if (await first(db, "SELECT id FROM users WHERE email = ?1 OR email_canonical = ?2", normalisedEmail, canonicalEmail(normalisedEmail))) {
         return c.json({ error: "email_taken" }, 409);
       }
-      if (await first(db, "SELECT id FROM users WHERE username = ?1", username)) return c.json({ error: "username_taken" }, 409);
+      // "Ani" and "ani" count as the same name.
+      if (await first(db, "SELECT id FROM users WHERE username = ?1 COLLATE NOCASE", cleanUsername)) return c.json({ error: "username_taken" }, 409);
 
       const accessStatus = await resolveAccessStatus(db, inviteCode);
       const hashedPassword = await hashPassword(password);
@@ -157,7 +168,7 @@ export function createAuthRoutes() {
         `INSERT INTO users (username, email, password_hash, bio, email_verified, access_status)
          VALUES (?1, ?2, ?3, ?4, 0, ?5)
          RETURNING id, username, email, bio, avatar_url, rating, review_count, sales_count, email_verified, access_status, created_at, session_version`,
-        username, normalisedEmail, hashedPassword, typeof bio === "string" ? bio : "", accessStatus);
+        cleanUsername, normalisedEmail, hashedPassword, typeof bio === "string" ? bio : "", accessStatus);
 
       // The verification link is delivered by email only — never in the response.
       try {
@@ -335,10 +346,11 @@ export function createAuthRoutes() {
     const db = c.env.DB;
     if (username !== undefined) {
       const trimmed = (typeof username === "string" ? username : "").trim();
-      if (trimmed.length < 2) return c.json({ error: "Username must be at least 2 characters" }, 400);
-      if (trimmed.length > 30) return c.json({ error: "Username must be 30 characters or fewer" }, 400);
-      if (!/^[a-zA-Z0-9_.]+$/.test(trimmed)) return c.json({ error: "Username may only contain letters, numbers, underscores, and dots" }, 400);
-      if (await first(db, "SELECT id FROM users WHERE username = ?1 AND id != ?2", trimmed, userId)) {
+      // A longer name from before the 20-character limit may be kept as it is.
+      const current = (await first(db, "SELECT username FROM users WHERE id = ?1", userId))?.username;
+      const problem = usernameProblem(trimmed, { current });
+      if (problem) return c.json({ error: USERNAME_ERRORS[problem] }, 400);
+      if (await first(db, "SELECT id FROM users WHERE username = ?1 COLLATE NOCASE AND id != ?2", trimmed, userId)) {
         return c.json({ error: "That username is already taken" }, 409);
       }
     }

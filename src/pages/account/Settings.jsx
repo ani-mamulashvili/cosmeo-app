@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
 import { BlockedMembers } from "@/pages/account/settings/BlockedMembers";
 import { MessageEmails } from "@/pages/account/settings/MessageEmails";
+import { USERNAME_PATTERN, USERNAME_MAX, usernameProblem } from "../../../shared/usernameRules.js";
 
 const GEO_CITIES = [
   "Tbilisi", "Kutaisi", "Batumi", "Rustavi",
@@ -34,8 +35,9 @@ export default function Settings() {
     username: z
       .string()
       .min(2, t("usernameMin"))
-      .max(30, t("usernameMax"))
-      .regex(/^[a-zA-Z0-9_.]+$/, t("usernamePattern")),
+      .regex(USERNAME_PATTERN, t("usernamePattern"))
+      // 20 at most — a longer name from before the limit may stay as it is.
+      .refine((v) => usernameProblem(v, { current: user?.username }) !== "long", t("usernameMax")),
     bio: z.string().max(200, t("bioMax")),
     location: z.string(),
     account_type: z.enum(["cosplayer", "maker", "studio"]),
@@ -200,6 +202,7 @@ export default function Settings() {
               </span>
               <Input
                 {...register("username")}
+                maxLength={Math.max(USERNAME_MAX, user.username?.length || 0)}
                 aria-invalid={!!errors.username}
                 placeholder="your_handle"
                 autoCapitalize="none"
@@ -270,7 +273,7 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* ── I am a… (cosplayer / costume maker / studio) ─────────────── */}
+        {/* ── I am a… (cosplayer / crafter / studio) ───────────────────── */}
         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-3" data-testid="account-type-card">
           <p className="text-sm font-bold text-foreground">{t("acct_title")}</p>
           <div className="grid grid-cols-3 gap-2">

@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useAuthStyles } from "@/lib/authStyles";
 import AuthLayout from "@/components/AuthLayout";
 import HumanCheck from "@/components/HumanCheck";
+import { usernameProblem, USERNAME_MAX } from "../../../shared/usernameRules.js";
 
 function isValidEmail(str) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str.trim());
@@ -44,7 +45,8 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const errors = { username: "", email: "", password: "", general: "" };
-    if (!username.trim()) errors.username = t("usernameRequired");
+    const nameProblem = usernameProblem(username);
+    if (nameProblem) errors.username = t({ required: "usernameRequired", short: "usernameMin", long: "usernameMax", chars: "usernamePattern" }[nameProblem]);
     if (!email.trim()) errors.email = t("emailRequired");
     else if (!isValidEmail(email)) errors.email = t("emailInvalid");
     if (!password) errors.password = t("passwordRequired");
@@ -198,6 +200,10 @@ export default function Register() {
             placeholder={t("usernamePlaceholder")}
             value={username}
             onChange={(e) => { setUsername(e.target.value); clearFieldError("username"); }}
+            maxLength={USERNAME_MAX}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             autoComplete="username"
             className={s.inputClass + " !py-2.5"}
             style={fieldErrors.username ? s.inputErrorStyle : s.inputStyle}
