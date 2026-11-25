@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 25 Nov 2026: step 1, cleanup and reorganization merged)
+# Cosmeo — homework & handover (updated 25 Nov 2026: step 1, cleanup, reorganization and blocking merged)
 
 
 ## Where things are
@@ -16,8 +16,8 @@
   live database just before (restore point taken 02:52 UTC). Checked after deploy: pages and API respond, custom domains
   + daily clean-up schedule (03:17 UTC, log-only) in place, human check correctly off (no Turnstile keys yet).
   Previous version for rollback: `491efb5b` (before that: `1bd80339`). A code rollback keeps the `0005` database change, which is fine.
-- **Waiting to be deployed:** items 14–16 below are in `main` but NOT live yet. They need database update `0006`
-  (account type) BEFORE the deploy — see homework 1.
+- **Waiting to be deployed:** items 14–17 below are in `main` but NOT live yet. They need database updates `0006`
+  (account type) and `0007` (blocking) BEFORE the deploy — one command applies both, see homework 1.
 
 ## Done today
 1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
@@ -57,9 +57,12 @@
 16. Reorganization (in `main`, not live): code checker (`npm run lint`, 0 problems; it caught a "Mark as sold" bug
     before release); pages grouped into folders; admin dashboard, item page, profile and Sell form split into
     small files (see the folder map in README.md). No visible change. Tests: 11 of 11 suites pass.
+17. Blocking (in `main`, not live): block button in the chat (with confirmation); blocked members can't message
+    each other either way and the blocker no longer sees their listings; the blocked person is not told;
+    Settings → "Blocked members" with Unblock. Database update `0007`.
 
 ## Homework (owner, on the PC / in browsers)
-1. **Deploy the new `main`** (items 14–16). FIRST apply database update 0006:
+1. **Deploy the new `main`** (items 14–17). FIRST apply database updates 0006 and 0007 (one command):
    `npx.cmd wrangler d1 migrations apply cosmeo --remote` — then deploy as below. Afterwards check: Sell asks
    "how does the buyer get it?", catalog has a "Shipping" filter, Settings has "I am a…".
    Deploy steps (PowerShell, one command at a time):
@@ -90,7 +93,7 @@
   free monthly boosts; plan in branch `plan-ranks-verification`).
 - Waiting for the owner: include the three anti-scam extras in step 2 ("member since" + confirmed deals shown;
   no links in chat for accounts younger than 7 days; "check your bank app, not a screenshot" tip)?
-- Before opening: block button, edit listing, share previews (photo + price when a listing link is shared),
+- Before opening: edit listing, share previews (photo + price when a listing link is shared),
   public seller page.
 - **Invite codes in the admin dashboard:** parked by the owner (the waitlist tab can already email VIP invites).
 - Switch off `cosmeo.kosmeo.workers.dev` (`workers_dev: false` in wrangler.jsonc + deploy).
