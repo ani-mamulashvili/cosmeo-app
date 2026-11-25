@@ -106,6 +106,8 @@
 8. **Optional — turn on the human check (Cloudflare Turnstile, free):** Cloudflare → Turnstile → Add widget for
    `cosmeo.shop` → put the *site key* in `wrangler.jsonc` as `TURNSTILE_SITE_KEY` (a coding session can do this) and
    set the *secret key* yourself with `npx.cmd wrangler secret put TURNSTILE_SECRET_KEY` → deploy. Both are needed; until then it stays off.
+10. **Make hello@cosmeo.shop receive mail** (the Terms tell members to write there): Cloudflare → cosmeo.shop →
+   Email → Email Routing → forward hello@cosmeo.shop to your own inbox (free). Then send it a test email.
 9. **Payments (after the business account):** register as individual entrepreneur → Bank of Georgia business
    account → apply for Online Payments (ask: fee per payment, deposit, monthly fee, foreign cards, a test mode).
    Give the bank the callback address `https://www.cosmeo.shop/api/payments/callback`. When the bank sends the
@@ -129,7 +131,7 @@
 - Anti-scam extras: "member since" + sales shown — done (item 18). "Check your bank app, not a screenshot" tip —
   owner said Later. No links in chat for accounts younger than 7 days — not decided yet.
 - Done in batch 2: share previews, public seller page, message emails (full list: "Change list" tab in the roadmap doc).
-- Open questions for the owner: Terms contact email says hello@cosmeo.ge — should it be hello@cosmeo.shop?
+- Terms now have section 11 "Paid services & refunds"; contact email is hello@cosmeo.shop (src/lib/contact.js).
 - **Invite codes in the admin dashboard:** parked by the owner (the waitlist tab can already email VIP invites).
 - ~~Switch off `cosmeo.kosmeo.workers.dev`~~ — done in code (`workers_dev: false`); takes effect at the next deploy.
 - Later, when it's quiet: split Home.jsx (667 lines) and Chat.jsx (647 lines) like the other big pages.
