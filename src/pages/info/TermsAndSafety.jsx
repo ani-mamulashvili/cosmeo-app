@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearch } from "wouter";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import {
   ChevronLeft, ShieldCheck, Users, MapPin, AlertTriangle, ChevronDown, ScrollText, Star, Camera,
   MessageCircle, Truck, Wrench,
@@ -387,13 +388,21 @@ export default function TermsAndSafety() {
                 <p className="mt-1">{t("tos_t10_p2")}</p>
               </Section>
 
+              <Section icon={ScrollText}    titleKey="tos_t11_title" accent="primary"
+                open={!!openSections["tos_t11_title"]} onToggle={() => toggleSection("tos_t11_title")}>
+                <p>{t("tos_t11_p1")}</p>
+                <div className="space-y-2 mt-2">
+                  {[1, 2, 3, 4, 5, 6].map((n) => <Rule key={n} n={n}>{t(`tos_t11_r${n}`, { email: CONTACT_EMAIL })}</Rule>)}
+                </div>
+              </Section>
+
               <div className="mt-4 rounded-2xl border border-border/50 bg-muted/50 px-4 py-3 text-[12.5px] text-muted-foreground text-center">
                 {t("tos_contactLine")}{" "}
                 <a
-                  href="mailto:hello@cosmeo.ge"
+                  href={`mailto:${CONTACT_EMAIL}`}
                   className="text-primary font-bold underline underline-offset-2"
                 >
-                  hello@cosmeo.ge
+                  {CONTACT_EMAIL}
                 </a>
               </div>
             </motion.div>
