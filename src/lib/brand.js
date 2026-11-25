@@ -10,6 +10,17 @@ export const PALETTE = {
   night: "#110F26", navy: "#2A2356", paper: "#F7F6FB",
 };
 
+// Logo gradient: mostly lavender, a small warm periwinkle touch in the middle
+// (about 15%), ending in light pink. Same stops everywhere (site, icons,
+// share picture). "deep" reads on white; "pastel" glows on navy / is the
+// app-icon tile.
+export const LOGO_STOPS = [0, 0.42, 0.5, 0.58, 1];
+export const LOGO_COLORS = {
+  deep:   ["#8E7BEA", "#8E7BEA", "#93A2EC", "#BE8CD7", "#E58DB8"],
+  pastel: ["#C3B4F8", "#C3B4F8", "#B7C4F6", "#DDB5EC", "#F5B8D6"],
+  tile:   ["#B9A7F5", "#B9A7F5", "#AFC0F4", "#D6B1EA", "#F5B8D6"],
+};
+
 // The "cosmeo" wordmark: Nunito Black letters, slightly tightened, as one
 // path (so it looks the same everywhere, even before fonts load).
 export const WORDMARK = {

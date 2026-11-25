@@ -65,7 +65,7 @@ export function SellerReviewModal({ listing, onClose, onSubmitted }) {
                   {t("rv_you_rated")} <span className="text-foreground font-extrabold">@{listing.seller_username}</span> {rating}/5 ★
                 </p>
                 <Button onClick={onClose}
-                  className="mt-8 w-full h-14 rounded-2xl btn-signature font-bold text-base">
+                  className="mt-8 w-full h-14 rounded-2xl btn-lavender font-bold text-base">
                   {t("rv_done")}
                 </Button>
               </motion.div>
@@ -113,7 +113,7 @@ export function SellerReviewModal({ listing, onClose, onSubmitted }) {
                   />
                 </div>
                 <Button onClick={submit} disabled={loading || rating === 0}
-                  className="w-full h-14 rounded-2xl btn-signature font-bold text-base disabled:opacity-40">
+                  className="w-full h-14 rounded-2xl btn-lavender font-bold text-base disabled:opacity-40">
                   {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><Star className="h-4 w-4 mr-1.5" />{t("rv_submit")}</>}
                 </Button>
               </motion.div>

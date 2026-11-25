@@ -97,7 +97,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                   {t("rv_you_rated")} <span className="text-foreground font-extrabold">@{selectedBuyer?.username}</span> {t("pr_as_buyer")}
                 </p>
                 <Button onClick={onClose}
-                  className="mt-8 w-full h-14 rounded-2xl btn-signature font-bold text-base">
+                  className="mt-8 w-full h-14 rounded-2xl btn-lavender font-bold text-base">
                   {t("rv_done")}
                 </Button>
               </motion.div>
@@ -237,7 +237,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                     {t("skip")}
                   </Button>
                   <Button onClick={submit} disabled={loading || rating === 0 || !selectedBuyer}
-                    className="flex-[2] h-13 rounded-2xl btn-signature font-bold disabled:opacity-40">
+                    className="flex-[2] h-13 rounded-2xl btn-lavender font-bold disabled:opacity-40">
                     {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><Star className="h-4 w-4 mr-1.5" />{t("rv_submit")}</>}
                   </Button>
                 </div>

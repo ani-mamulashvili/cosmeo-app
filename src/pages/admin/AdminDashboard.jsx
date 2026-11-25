@@ -53,7 +53,7 @@ export default function AdminDashboard() {
       {/* ── Header ── */}
       <div className="sticky top-0 md:top-16 z-30 bg-card/95 backdrop-blur-xl border-b border-border px-4 md:px-8 py-5">
         <div className="max-w-5xl mx-auto flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl btn-signature flex items-center justify-center shrink-0">
+          <div className="h-11 w-11 rounded-2xl btn-lavender flex items-center justify-center shrink-0">
             <ShieldCheck size={20} className="text-white" />
           </div>
           <div className="flex-1">

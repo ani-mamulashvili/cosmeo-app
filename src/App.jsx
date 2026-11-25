@@ -290,7 +290,7 @@ function DesktopNav() {
         {user && <NotificationBell />}
         {user ? (
           <Link href="/profile">
-            <div className="h-9 w-9 rounded-full btn-signature flex items-center justify-center font-black text-sm cursor-pointer hover:opacity-90 transition-opacity">
+            <div className="h-9 w-9 rounded-full btn-lavender flex items-center justify-center font-black text-sm cursor-pointer hover:opacity-90 transition-opacity">
               {user.username?.charAt(0).toUpperCase()}
             </div>
           </Link>

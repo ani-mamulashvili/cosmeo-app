@@ -78,9 +78,12 @@
     /* Text on the pastel signature gradient (main buttons) */
     --on-pastel:           250 42% 18%;   /* #221D41  7:1+ on all three pastels */
 
-    /* Logo gradient (a bit deeper than the pastels so it reads on white) */
+    /* Logo gradient (src/lib/brand.js): mostly lavender, a small warm
+       periwinkle touch (b) in the middle, then lavender-pink (m) to pink.
+       A bit deeper than the pastels so it reads on white. */
     --logo-a: #8E7BEA;
-    --logo-b: #5FA3DD;
+    --logo-b: #93A2EC;
+    --logo-m: #BE8CD7;
     --logo-c: #E58DB8;
 
     --destructive:         0 72% 48%;
@@ -134,7 +137,8 @@
     --on-pastel:           247 41% 13%;
 
     --logo-a: #C3B4F8;
-    --logo-b: #A9D4F5;
+    --logo-b: #B7C4F6;
+    --logo-m: #DDB5EC;
     --logo-c: #F5B8D6;
 
     --destructive:         0 70% 62%;
@@ -258,7 +262,7 @@
 /* ── Gradient text ───────────────────────────────────────────────────────
    Apply to headings or labels that should carry the brand gradient.       */
 .gradient-text {
-  background: linear-gradient(120deg, var(--logo-a) 0%, var(--logo-b) 100%);
+  background: linear-gradient(90deg, var(--logo-a) 0%, var(--logo-a) 42%, var(--logo-b) 50%, var(--logo-m) 58%, var(--logo-c) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -266,8 +270,21 @@
 
 /* ── Glow button ─────────────────────────────────────────────────────────
    Supplement to existing primary button styles with gradient + glow.     */
-/* ── Signature gradient: lavender → light blue → light pink ─────────────
-   Only for important things: the logo, main buttons, hero / highlights.
+/* ── Plain lavender button: every normal button ─────────────────────── */
+.btn-lavender {
+  background-color: hsl(var(--lavender));
+  color: hsl(var(--on-pastel));
+  box-shadow: 0 3px 12px hsl(var(--lavender) / 0.35);
+  transition: filter 150ms ease, transform 150ms ease;
+}
+.btn-lavender:hover { filter: brightness(0.96); }
+.btn-lavender:active { transform: scale(0.98); }
+.dark .btn-lavender { box-shadow: none; }
+
+/* ── Signature gradient: even lavender → light blue → light pink ───────
+   ONLY for the few special things: the Sell / Publish buttons, event buttons
+   and banners, the waitlist and sign-in buttons, the desktop home hero.
+   (The logo has its own warmer gradient: --logo-*.)
    Text on it is always the deep "on-pastel" navy (7:1 or better).        */
 .bg-signature {
   background-image: linear-gradient(120deg, hsl(var(--lavender)) 0%, hsl(var(--info)) 55%, hsl(var(--blush)) 100%);
@@ -294,7 +311,7 @@
 
 /* Logo on an always-dark night background (waitlist, dark sign-in pages):
    use the glowing pastel logo colours whatever the theme. */
-.logo-night { --logo-a: #C3B4F8; --logo-b: #A9D4F5; --logo-c: #F5B8D6; }
+.logo-night { --logo-a: #C3B4F8; --logo-b: #B7C4F6; --logo-m: #DDB5EC; --logo-c: #F5B8D6; }
 
 @layer components {
 /* ── Type scale: five sizes, one per role ───────────────────────────────

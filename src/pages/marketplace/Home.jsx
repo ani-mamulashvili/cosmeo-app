@@ -171,7 +171,7 @@ function CommissionComingSoon({ t }) {
         {t("commissionComingSoonDesc", "Commission listings will let you hire skilled creators for custom cosplay, props, and handmade pieces. Stay tuned!")}
       </p>
       <Link href="/sell">
-        <button className="h-11 px-7 rounded-2xl btn-signature text-sm font-bold">
+        <button className="h-11 px-7 rounded-2xl btn-lavender text-sm font-bold">
           {t("sellBtn")}
         </button>
       </Link>
@@ -582,7 +582,7 @@ export default function Home() {
                     <p className="text-lg font-bold text-foreground mb-1">{t("noListingsYet")}</p>
                     <p className="text-sm text-muted-foreground mb-6">{t("beFirstToList")}</p>
                     <Link href="/sell">
-                      <button className="px-6 py-3 rounded-2xl btn-signature text-sm font-bold">
+                      <button className="px-6 py-3 rounded-2xl btn-lavender text-sm font-bold">
                         {t("sellBtn")}
                       </button>
                     </Link>

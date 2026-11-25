@@ -115,7 +115,7 @@ export function MyListings() {
         <p className="text-sm text-muted-foreground mb-4">{t("startSelling")}</p>
         <button
           onClick={() => setLocation("/sell")}
-          className="px-6 py-3 rounded-2xl btn-signature font-bold text-sm hover:opacity-90 transition-opacity"
+          className="px-6 py-3 rounded-2xl btn-lavender font-bold text-sm hover:opacity-90 transition-opacity"
         >
           {t("createListing")}
         </button>

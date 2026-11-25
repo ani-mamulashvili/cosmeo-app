@@ -372,7 +372,7 @@ export default function Chat() {
                       <div
                         className={`px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug ${
  isMine
- ?"btn-signature rounded-br-sm"
+ ?"btn-lavender rounded-br-sm"
  :"bg-muted text-foreground rounded-bl-sm"
  }`}
                       >
@@ -478,7 +478,7 @@ export default function Chat() {
               sending ||
               pendingImage?.status === "uploading"
             }
-            className="h-10 w-10 rounded-xl btn-signature flex items-center justify-center disabled:opacity-40 transition-opacity"
+            className="h-10 w-10 rounded-xl btn-lavender flex items-center justify-center disabled:opacity-40 transition-opacity"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </motion.button>

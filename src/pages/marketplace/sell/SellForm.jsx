@@ -124,7 +124,7 @@ export function SellForm({ editId = null, extra = false, initialEventId = null }
               // handler — the browser's native `disabled` attribute blocks
               // it outright, independent of the navigatingRef guard.
               disabled={step === 0 && isUploading}
-              className="w-full h-14 rounded-2xl btn-signature font-extrabold text-base hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full h-14 rounded-2xl btn-lavender font-extrabold text-base hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {step === 0 && isUploading ? (
                 <>

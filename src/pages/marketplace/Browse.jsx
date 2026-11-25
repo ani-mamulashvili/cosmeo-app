@@ -359,7 +359,7 @@ export default function Browse() {
                   <Button
                     type="button"
                     onClick={applyFilters}
-                    className="flex-[2] h-14 rounded-2xl btn-signature font-bold text-base"
+                    className="flex-[2] h-14 rounded-2xl btn-lavender font-bold text-base"
                   >
                     {t("applyFilters")}
                   </Button>

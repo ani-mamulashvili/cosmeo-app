@@ -39,7 +39,7 @@ export default function HeaderControls({ variant = "avatar" }) {
         <Link href="/profile">
           <motion.div
             whileTap={{ scale: 0.92 }}
-            className="h-[34px] w-[34px] rounded-full btn-signature flex items-center justify-center cursor-pointer shrink-0"
+            className="h-[34px] w-[34px] rounded-full btn-lavender flex items-center justify-center cursor-pointer shrink-0"
             aria-label={t("profile") || "Profile"}
           >
             {user.avatar_url ? (

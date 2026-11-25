@@ -75,7 +75,7 @@ export default function Profile() {
           <div className="flex flex-col items-center -mt-14 pb-6 px-6">
             <Avatar className="h-28 w-28 border-4 border-white shadow-xl">
               <AvatarImage src={user.avatar_url} />
-              <AvatarFallback className="btn-signature text-3xl font-black">
+              <AvatarFallback className="btn-lavender text-3xl font-black">
                 {initial}
               </AvatarFallback>
             </Avatar>

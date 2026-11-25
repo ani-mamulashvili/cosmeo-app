@@ -153,7 +153,7 @@ export default function ReportSheet({ open, onClose, conversationId, reportedUse
                   <button
                     onClick={submit}
                     disabled={submitting}
-                    className="mt-3 w-full py-3.5 rounded-2xl btn-signature font-extrabold text-[14px] disabled:opacity-50 transition-opacity"
+                    className="mt-3 w-full py-3.5 rounded-2xl btn-lavender font-extrabold text-[14px] disabled:opacity-50 transition-opacity"
                   >
                     {submitting ? (
                       <span className="flex items-center justify-center gap-2">

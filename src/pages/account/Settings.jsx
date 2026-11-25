@@ -162,7 +162,7 @@ export default function Settings() {
           >
             <Avatar className="h-24 w-24 border-4 border-white shadow-xl">
               <AvatarImage src={avatarPreview || user.avatar_url} />
-              <AvatarFallback className="btn-signature text-2xl font-black">
+              <AvatarFallback className="btn-lavender text-2xl font-black">
                 {initial}
               </AvatarFallback>
             </Avatar>

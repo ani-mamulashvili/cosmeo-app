@@ -122,7 +122,7 @@ export default function Sell() {
                 onClick={handleResend}
                 disabled={resending}
                 data-testid="button-resend-verification"
-                className="w-full h-12 rounded-2xl btn-signature font-extrabold text-[14px] hover:opacity-90 transition-opacity disabled:opacity-60"
+                className="w-full h-12 rounded-2xl btn-lavender font-extrabold text-[14px] hover:opacity-90 transition-opacity disabled:opacity-60"
               >
                 {resending ? (
                   <span className="flex items-center gap-2">
@@ -230,7 +230,7 @@ export default function Sell() {
               <Button
                 onClick={() => setLocation("/profile")}
                 data-testid="button-go-to-listings"
-                className="w-full h-12 rounded-2xl btn-signature font-extrabold text-[14px] hover:opacity-90 transition-opacity"
+                className="w-full h-12 rounded-2xl btn-lavender font-extrabold text-[14px] hover:opacity-90 transition-opacity"
               >
                 {t("goToMyListings")}
               </Button>

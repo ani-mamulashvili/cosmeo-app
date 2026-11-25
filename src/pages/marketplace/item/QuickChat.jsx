@@ -151,7 +151,7 @@ export function QuickChat({ listing, open, onClose }) {
                       <div
                         className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug ${
  isMine
- ?"btn-signature rounded-br-md"
+ ?"btn-lavender rounded-br-md"
  :"bg-muted text-foreground rounded-bl-md"
  }`}
                       >
@@ -180,7 +180,7 @@ export function QuickChat({ listing, open, onClose }) {
                   whileTap={{ scale: 0.9 }}
                   onClick={sendMessage}
                   disabled={!messageText.trim() || sending}
-                  className="h-9 w-9 rounded-xl btn-signature flex items-center justify-center disabled:opacity-40 transition-opacity"
+                  className="h-9 w-9 rounded-xl btn-lavender flex items-center justify-center disabled:opacity-40 transition-opacity"
                 >
                   {sending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

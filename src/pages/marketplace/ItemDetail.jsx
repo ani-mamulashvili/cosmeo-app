@@ -290,7 +290,7 @@ export default function ItemDetail() {
       )}
       {listing.is_for_sale && listing.price && (
         <Button
-          className="flex-[2] h-14 rounded-2xl btn-signature font-black text-lg hover:opacity-90 transition-opacity"
+          className="flex-[2] h-14 rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
           onClick={openChat}
         >
           <MessageCircle className="h-5 w-5 mr-1.5" />
@@ -299,7 +299,7 @@ export default function ItemDetail() {
       )}
       {!listing.is_for_sale && listing.is_for_rent && !listing.rent_price && (
         <Button
-          className="flex-1 h-14 rounded-2xl btn-signature font-black text-lg hover:opacity-90 transition-opacity"
+          className="flex-1 h-14 rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
           onClick={openChat}
         >
           <MessageCircle className="h-5 w-5 mr-1.5" />

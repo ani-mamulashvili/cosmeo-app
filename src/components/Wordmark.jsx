@@ -1,11 +1,12 @@
 import { useId } from "react";
 import { WORDMARK } from "@/lib/brand";
+import { LOGO_STOP_VARS } from "@/components/logoGradient";
 
 /**
  * The "cosmeo" wordmark — always lowercase, round Nunito Black letters, drawn
  * as one shape (src/lib/brand.js) so it looks the same everywhere.
  *
- *   tone="brand" (default): soft lavender → light blue gradient
+ *   tone="brand" (default): the logo gradient (lavender, a touch of periwinkle, pink)
  *   tone="white": plain white, for dark photos
  *   tone="ink":   deep navy, for pastel / signature-gradient backgrounds
  *
@@ -21,8 +22,7 @@ export default function Wordmark({ className = "h-7", tone = "brand", title = "c
       {tone === "brand" && (
         <defs>
           <linearGradient id={`wm-${id}`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="var(--logo-a)" />
-            <stop offset="100%" stopColor="var(--logo-b)" />
+            {LOGO_STOP_VARS.map(([o, v]) => <stop key={o} offset={o} stopColor={v} />)}
           </linearGradient>
         </defs>
       )}

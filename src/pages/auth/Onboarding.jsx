@@ -168,7 +168,7 @@ export default function Onboarding() {
             <div className="space-y-3">
               <Button
                 onClick={finish}
-                className="w-full h-14 rounded-2xl text-base font-black btn-signature"
+                className="w-full h-14 rounded-2xl text-base font-black btn-lavender"
               >
                 {t("getStarted")}
               </Button>
@@ -179,7 +179,7 @@ export default function Onboarding() {
           ) : (
             <Button
               onClick={() => { setDirection(1); setPage((p) => p + 1); setTimerKey((k) => k + 1); }}
-              className="w-full h-14 rounded-2xl text-base font-black btn-signature flex items-center justify-center gap-2"
+              className="w-full h-14 rounded-2xl text-base font-black btn-lavender flex items-center justify-center gap-2"
             >
               {t("next")}
               <ChevronRight className="h-5 w-5" />
@@ -329,7 +329,7 @@ export default function Onboarding() {
             <div className="flex flex-col gap-3">
               <Button
                 onClick={finish}
-                className="w-full h-13 rounded-2xl text-base font-black btn-signature"
+                className="w-full h-13 rounded-2xl text-base font-black btn-lavender"
               >
                 {t("getStarted")}
               </Button>

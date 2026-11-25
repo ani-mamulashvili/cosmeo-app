@@ -8,18 +8,19 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { MARK, PALETTE } from "../src/lib/brand.js";
+import { MARK, PALETTE, LOGO_STOPS, LOGO_COLORS } from "../src/lib/brand.js";
 
 const out = (name) => fileURLToPath(new URL(`../public/${name}`, import.meta.url));
 
-// The bold moon + star in deep navy on the signature gradient.
+// The bold moon + star in deep navy on the logo gradient (mostly lavender,
+// a small periwinkle touch in the middle, light pink).
 // radius: corner rounding of the tile (0 = square); scale: mark size (1 = full).
 function iconSvg({ radius = 15, scale = 1 } = {}) {
   const { moon, cut, star, spark } = MARK;
   const shift = (64 * (1 - scale)) / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 <defs>
-<linearGradient id="sig" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${PALETTE.lavender}"/><stop offset=".55" stop-color="${PALETTE.sky}"/><stop offset="1" stop-color="${PALETTE.pink}"/></linearGradient>
+<linearGradient id="sig" x1="0" y1="0" x2="1" y2="1">${LOGO_STOPS.map((o, i) => `<stop offset="${o}" stop-color="${LOGO_COLORS.tile[i]}"/>`).join("")}</linearGradient>
 <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><circle cx="${cut.cx}" cy="${cut.cy}" r="${cut.r}" fill="#000"/></mask>
 </defs>
 <rect width="64" height="64" rx="${radius}" fill="url(#sig)"/>

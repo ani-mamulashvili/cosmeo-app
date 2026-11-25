@@ -92,7 +92,7 @@ export default function Messages() {
             </p>
             {!search && (
               <Link href="/browse">
-                <button className="mt-5 px-6 py-3 rounded-2xl btn-signature font-bold text-sm hover:opacity-90 transition-opacity">
+                <button className="mt-5 px-6 py-3 rounded-2xl btn-lavender font-bold text-sm hover:opacity-90 transition-opacity">
                   {t("msg_browse")}
                 </button>
               </Link>

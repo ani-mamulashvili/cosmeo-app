@@ -105,7 +105,7 @@ function EventForm({ initial, onSaved, onCancel, toast }) {
         <textarea id="ev-desc" className={`${field} h-24 py-2.5 resize-none`} value={form.description} onChange={set("description")} maxLength={1000} data-testid="event-description" />
       </div>
       <button type="submit" disabled={saving}
-        className="h-12 rounded-xl btn-signature font-black text-[14px] flex items-center justify-center gap-2 disabled:opacity-60"
+        className="h-12 rounded-xl btn-lavender font-black text-[14px] flex items-center justify-center gap-2 disabled:opacity-60"
         data-testid="event-save">
         {saving && <Loader2 size={16} className="animate-spin" />} შენახვა
       </button>
@@ -164,7 +164,7 @@ export function EventsTab({ toast }) {
         />
       ) : (
         <button type="button" onClick={() => setEditing({})}
-          className="self-start flex items-center gap-1.5 px-4 h-10 rounded-xl btn-signature text-[13px] font-black"
+          className="self-start flex items-center gap-1.5 px-4 h-10 rounded-xl btn-lavender text-[13px] font-black"
           data-testid="event-add">
           <Plus size={15} /> ახალი ივენთი
         </button>

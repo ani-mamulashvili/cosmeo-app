@@ -200,7 +200,7 @@ export default function SellerPage() {
           <div className="flex flex-col items-center -mt-12 pb-6 px-6">
             <Avatar className="h-24 w-24 border-4 border-white shadow-xl">
               <AvatarImage src={profile.avatar_url} />
-              <AvatarFallback className="btn-signature text-2xl font-black">{initial}</AvatarFallback>
+              <AvatarFallback className="btn-lavender text-2xl font-black">{initial}</AvatarFallback>
             </Avatar>
             <h2 className="type-title mt-3 text-foreground flex items-center gap-1.5 flex-wrap justify-center">
               @{profile.username}
@@ -222,7 +222,7 @@ export default function SellerPage() {
                 onClick={toggleFollow}
                 disabled={followBusy}
                 className={`mt-3 h-10 px-6 rounded-full text-sm font-black flex items-center gap-1.5 transition-colors disabled:opacity-60 ${
- following ?"bg-muted text-foreground hover:bg-muted/70":"btn-signature hover:opacity-90"
+ following ?"bg-muted text-foreground hover:bg-muted/70":"btn-lavender hover:opacity-90"
  }`}
                 data-testid="follow-btn"
               >
