@@ -67,6 +67,39 @@ const createListingSchema = z.object({
   // two people then arrange delivery and payment is up to them.
   .refine((d) => !!d.delivery_method, { message: "Please choose how the buyer gets the item: pickup, shipping, or both.", path: ["delivery_method"] });
 
+// "Save as draft": everything optional (a draft may be half-finished), same
+// upper limits. Publishing a draft later uses the full rules above.
+const MAX_DRAFTS = 10;
+const draftListingSchema = z.object({
+  title: z.string().max(200).optional().default(""),
+  description: z.string().max(5000).optional().default(""),
+  category: z.enum(CATEGORIES).nullable().optional().catch(null).default(null),
+  is_for_sale: z.boolean().optional().default(true),
+  is_for_rent: z.boolean().optional().default(false),
+  price: z.number().min(0).max(MONEY_MAX).nullable().optional().catch(null).default(null),
+  rent_price: z.number().min(0).max(MONEY_MAX).nullable().optional().catch(null).default(null),
+  fandom: z.string().max(100).optional().default(""),
+  brand: z.string().max(255).optional().default(""),
+  size: z.string().max(50).optional().default(""),
+  condition: z.string().max(50).optional().default(""),
+  location: z.string().max(150).optional().default(""),
+  images: z.array(z.string().max(300)).max(MAX_IMAGES_PER_LISTING, `Maximum ${MAX_IMAGES_PER_LISTING} images per listing`).optional().default([]),
+  deposit_amount: z.number().min(0).max(MONEY_MAX).nullable().optional().catch(null).default(null),
+  rental_duration: z.enum(RENTAL_DURATIONS).nullable().optional().catch(null).default(null),
+  rental_duration_custom: z.string().max(100).optional().default(""),
+  height_range: z.string().max(100).optional().default(""),
+  measurements: z.string().max(1000).optional().default(""),
+  shoe_size: z.string().max(20).optional().default(""),
+  included_items: z.array(z.enum(INCLUDED_ITEM_OPTIONS)).max(INCLUDED_ITEM_OPTIONS.length).optional().catch([]).default([]),
+  care_instructions: z.string().max(2000).optional().default(""),
+  delivery_method: z.enum(DELIVERY_METHODS).nullable().optional().catch(null).default(null),
+  damage_policy: z.string().max(2000).optional().default(""),
+});
+const TOO_MANY_DRAFTS = "You can keep up to 10 drafts. Publish or delete one first.";
+
+// Catalog filters: standard sizes and brand codes (src/pages/marketplace/sell/sellOptions.js).
+const FILTER_SIZES = ["XS", "S", "M", "L", "XL"];
+
 const listings = new Hono();
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -122,6 +155,11 @@ listings.get("/", async (c) => {
   if (c.get("userId")) { params.push(c.get("userId")); where.push(notBlockedBy(params.length)); }
   // "Ships across Georgia" filter. Listings from before this option existed count as meet-in-person.
   if (c.req.query("ships") === "1") where.push("l.delivery_method IN ('shipping', 'both')");
+  // Size (XS–XL) and brand filters.
+  const size = c.req.query("size") || "";
+  if (FILTER_SIZES.includes(size)) { params.push(size); where.push(`l.size = ?${params.length}`); }
+  const brand = (c.req.query("brand") || "").slice(0, 50);
+  if (/^[a-z_]+$/.test(brand)) { params.push(brand); where.push(`l.brand = ?${params.length}`); }
   // Browse sends "rentals" / "sale" / "under50"; old display values still accepted.
   if (filter === "rentals" || filter === "Rentals") where.push("l.is_for_rent = 1");
   else if (filter === "sale" || filter === "For Sale") where.push("l.is_for_sale = 1");
@@ -202,7 +240,9 @@ listings.get("/:id", async (c) => {
   if ((bool(row.seller_is_banned) || row.seller_deleted_at) && row.seller_id !== userId) {
     return c.json({ error: "Listing not found" }, 404);
   }
-  const views = db.prepare("UPDATE listings SET views = views + 1 WHERE id = ?1").bind(id).run()
+  // A draft is private to its seller.
+  if (bool(row.is_draft) && row.seller_id !== userId) return c.json({ error: "Listing not found" }, 404);
+  const views = db.prepare("UPDATE listings SET views = views + 1 WHERE id = ?1 AND is_draft = 0").bind(id).run()
     .catch((err) => console.error("[listings] view count failed:", err?.message));
   try { c.executionCtx.waitUntil(views); } catch { await views; }
   const { seller_deleted_at: _omit, ...listing } = row;
@@ -256,12 +296,18 @@ listings.post("/", async (c) => {
   const me = await first(db, "SELECT email_verified, access_status FROM users WHERE id = ?1", userId);
   if (!bool(me?.email_verified)) return c.json({ error: "email_not_verified" }, 403);
   const isAdmin = me.access_status === "ADMIN";
-  if (!isAdmin) {
+  const body = await readJson(c);
+  // "Save as draft": private, may be incomplete, doesn't count toward the limit.
+  const asDraft = body.draft === true;
+  if (asDraft) {
+    const n = await first(db, "SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND is_draft = 1 AND status <> 'deleted'", userId);
+    if (n.n >= MAX_DRAFTS) return c.json({ error: TOO_MANY_DRAFTS }, 400);
+  } else if (!isAdmin) {
     const n = await first(db, "SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND is_active = 1", userId);
     if (n.n >= BETA_ACTIVE_LISTING_LIMIT) return c.json({ error: "listing_limit_reached" }, 403);
   }
 
-  const parsed = createListingSchema.safeParse(await readJson(c));
+  const parsed = (asDraft ? draftListingSchema : createListingSchema).safeParse(body);
   if (!parsed.success) {
     const firstIssue = parsed.error.errors[0];
     return c.json({ error: firstIssue.message, details: parsed.error.errors }, 400);
@@ -270,7 +316,7 @@ listings.post("/", async (c) => {
   const imageError = await checkImages(c, d.images);
   if (imageError) return c.json({ error: imageError }, 400);
 
-  const values = [userId, ...columnValues(d), isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT];
+  const values = [userId, ...columnValues(d), isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT, asDraft ? 0 : 1, asDraft ? 1 : 0];
   // The beta limit is re-checked INSIDE the insert, so two parallel requests
   // can't both slip under it.
   const inserted = await first(db,
@@ -279,9 +325,9 @@ listings.post("/", async (c) => {
         category, fandom, brand, size, condition, location,
         deposit_amount, rental_duration, rental_duration_custom,
         height_range, measurements, shoe_size, included_items,
-        care_instructions, delivery_method, damage_policy)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23
-     WHERE ?24 = 1 OR (SELECT count(*) FROM listings WHERE seller_id = ?1 AND is_active = 1) < ?25
+        care_instructions, delivery_method, damage_policy, is_active, is_draft)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?26, ?27
+     WHERE ?24 = 1 OR ?27 = 1 OR (SELECT count(*) FROM listings WHERE seller_id = ?1 AND is_active = 1) < ?25
      RETURNING id`, ...values);
   if (!inserted) return c.json({ error: "listing_limit_reached" }, 403);
 
@@ -293,8 +339,8 @@ listings.post("/", async (c) => {
     db.prepare("DELETE FROM listing_images WHERE listing_id = ?1").bind(inserted.id),
     db.prepare("DELETE FROM listings WHERE id = ?1").bind(inserted.id),
   ]);
-  let claimed;
-  try {
+  let claimed = 0;
+  if (d.images.length) try {
     const results = await db.batch(d.images.map((url, i) =>
       db.prepare(
         `INSERT INTO listing_images (listing_id, image_url, sort_order)
@@ -331,10 +377,29 @@ listings.patch("/:id", async (c) => {
   if (!id) return c.json({ error: "Not found or not authorized" }, 404);
   const db = c.env.DB;
   const userId = c.get("userId");
-  const own = await first(db, "SELECT id FROM listings WHERE id = ?1 AND seller_id = ?2 AND status <> 'deleted'", id, userId);
+  const own = await first(db, "SELECT id, is_draft FROM listings WHERE id = ?1 AND seller_id = ?2 AND status <> 'deleted'", id, userId);
   if (!own) return c.json({ error: "Not found or not authorized" }, 404);
 
-  const parsed = createListingSchema.safeParse(await readJson(c));
+  // Drafts: { draft: true } saves it again as a draft; without it the draft is
+  // published (full checks + the 3-listing limit). A published listing can't
+  // go back to being a draft.
+  const body = await readJson(c);
+  const asDraft = body.draft === true;
+  const wasDraft = bool(own.is_draft);
+  if (asDraft && !wasDraft) return c.json({ error: "Only a draft can be saved as a draft." }, 400);
+  const publishing = wasDraft && !asDraft;
+  let isAdmin = false;
+  if (publishing) {
+    const me = await first(db, "SELECT email_verified, access_status FROM users WHERE id = ?1", userId);
+    if (!bool(me?.email_verified)) return c.json({ error: "email_not_verified" }, 403);
+    isAdmin = me.access_status === "ADMIN";
+    if (!isAdmin) {
+      const n = await first(db, "SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND is_active = 1", userId);
+      if (n.n >= BETA_ACTIVE_LISTING_LIMIT) return c.json({ error: "listing_limit_reached" }, 403);
+    }
+  }
+
+  const parsed = (asDraft ? draftListingSchema : createListingSchema).safeParse(body);
   if (!parsed.success) {
     const firstIssue = parsed.error.errors[0];
     return c.json({ error: firstIssue.message, details: parsed.error.errors }, 400);
@@ -355,7 +420,13 @@ listings.patch("/:id", async (c) => {
     // everything if a new photo was taken by another listing in the meantime
     // (abs() of the smallest integer raises an error, rolling the batch back).
     await db.batch([
-      db.prepare(`UPDATE listings SET ${set} WHERE id = ?1 AND status <> 'deleted'`).bind(id, ...values),
+      db.prepare(`UPDATE listings SET ${set}${publishing ? ", is_draft = 0, is_active = 1, created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')" : ""}
+                  WHERE id = ?1 AND status <> 'deleted'`).bind(id, ...values),
+      // Publishing re-checks the limit inside the transaction (json('limit')
+      // raises an error, rolling everything back).
+      ...(publishing ? [db.prepare(
+        "SELECT CASE WHEN ?3 = 0 AND (SELECT count(*) FROM listings WHERE seller_id = ?1 AND is_active = 1) > ?2 THEN json('limit') ELSE 0 END"
+      ).bind(userId, BETA_ACTIVE_LISTING_LIMIT, isAdmin ? 1 : 0)] : []),
       db.prepare("DELETE FROM listing_images WHERE listing_id = ?1").bind(id),
       ...d.images.map((url, i) => db.prepare(
         `INSERT INTO listing_images (listing_id, image_url, sort_order)
@@ -367,6 +438,7 @@ listings.patch("/:id", async (c) => {
     ]);
   } catch (err) {
     if (/overflow/i.test(String(err?.message))) return c.json({ error: PHOTO_TAKEN }, 409);
+    if (/malformed JSON/i.test(String(err?.message))) return c.json({ error: "listing_limit_reached" }, 403);
     throw err;
   }
 

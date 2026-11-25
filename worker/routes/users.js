@@ -23,7 +23,7 @@ users.get("/:username", async (c) => {
   const me = c.get("userId");
   const row = await first(c.env.DB,
     `SELECT ${PUBLIC_COLUMNS},
-       (SELECT count(*) FROM listings l WHERE l.seller_id = u.id AND l.status = 'active') AS active_listings,
+       (SELECT count(*) FROM listings l WHERE l.seller_id = u.id AND l.status = 'active' AND l.is_active = 1 AND l.is_flagged = 0) AS active_listings,
        EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ?2 AND b.blocked_id = u.id) AS blocked_by_me
      FROM users u
      WHERE u.username = ?1 COLLATE NOCASE AND u.deleted_at IS NULL AND u.is_banned = 0

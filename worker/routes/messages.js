@@ -200,7 +200,7 @@ messages.post("/conversations", async (c) => {
   const listing = await first(
     db,
     `SELECT l.id, l.seller_id FROM listings l JOIN users u ON u.id = l.seller_id
-     WHERE l.id = ?1 AND l.status <> 'deleted' AND u.is_banned = 0 AND u.deleted_at IS NULL`,
+     WHERE l.id = ?1 AND l.status <> 'deleted' AND l.is_draft = 0 AND u.is_banned = 0 AND u.deleted_at IS NULL`,
     listingId
   );
   if (!listing) return c.json({ error: "Listing not found" }, 404);

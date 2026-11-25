@@ -403,6 +403,67 @@ await test("S3", "buyers: only the seller sees who messaged about the listing", 
   assert.equal((await call("GET", "/api/listings/abc/buyers", undefined, a.token)).status, 404);
 });
 
+// ═══ Drafts ══════════════════════════════════════════════════════════════════
+await test("D1", "drafts: half-finished saves are private (catalog, seller page, detail, favourites, chat, previews), don't count toward the limit, keep their photos", async () => {
+  await resetDb();
+  const seller = await userWithToken("drafter"); const other = await userWithToken("looker");
+  const urls = await uploadPhotos(seller.token, 1);
+  const r = await call("POST", "/api/listings", { draft: true, title: "Half done", images: urls }, seller.token);
+  assert.equal(r.status, 201, r.text); assert.equal(r.body.is_draft, true); assert.equal(r.body.is_active, false);
+  assert.equal((await call("POST", "/api/listings", { draft: true }, seller.token)).status, 201, "even an empty draft");
+  const id = r.body.id;
+  assert.deepEqual((await call("GET", "/api/listings", undefined, other.token)).body, [], "not in the catalog");
+  assert.deepEqual((await call("GET", `/api/listings/user/${seller.id}`, undefined, other.token)).body, [], "not on the seller page");
+  assert.equal((await call("GET", `/api/listings/${id}`, undefined, other.token)).status, 404, "detail: 404 for others");
+  assert.equal((await call("GET", `/api/listings/${id}`, undefined, seller.token)).status, 200, "the seller can open it");
+  assert.equal((await call("POST", "/api/favorites", { listing_id: id }, other.token)).status, 404);
+  assert.equal((await call("POST", "/api/messages/conversations", { listing_id: id, body: "hi" }, other.token)).status, 404);
+  assert.equal((await call("GET", "/api/users/drafter", undefined, other.token)).body.active_listings, 0);
+  const me = (await call("GET", "/api/listings/me", undefined, seller.token)).body;
+  assert.equal(me.filter((l) => l.is_draft).length, 2, "the seller's own list includes drafts");
+  assert.equal((await one("SELECT count(*) AS n FROM listing_images WHERE listing_id = ?1", id)).n, 1, "photo kept with the draft");
+  // drafts don't count: three real listings still fit
+  for (let i = 0; i < 3; i++) assert.equal((await call("POST", "/api/listings", validListing(await uploadPhotos(seller.token, 1)), seller.token)).status, 201);
+  // 10 drafts at most
+  for (let i = 0; i < 8; i++) await call("POST", "/api/listings", { draft: true }, seller.token);
+  const over = await call("POST", "/api/listings", { draft: true }, seller.token);
+  assert.equal(over.status, 400); assert.match(over.body.error, /up to 10 drafts/);
+});
+
+await test("D2", "drafts: saving again keeps it a draft; publishing checks everything and the limit; a published listing can't become a draft", async () => {
+  await resetDb();
+  const seller = await userWithToken("pub");
+  const urls = await uploadPhotos(seller.token, 1);
+  const id = (await call("POST", "/api/listings", { draft: true, title: "Wip", images: urls }, seller.token)).body.id;
+  const again = await call("PATCH", `/api/listings/${id}`, { draft: true, title: "Wip 2", images: urls, size: "M" }, seller.token);
+  assert.equal(again.status, 200); assert.equal(again.body.is_draft, true); assert.equal(again.body.title, "Wip 2");
+  assert.equal((await call("PATCH", `/api/listings/${id}`, { title: "Wip 3", images: urls }, seller.token)).status, 400, "publishing needs everything");
+  // fill the limit, then publishing is refused
+  for (let i = 0; i < 3; i++) await call("POST", "/api/listings", validListing(await uploadPhotos(seller.token, 1)), seller.token);
+  const full = await call("PATCH", `/api/listings/${id}`, validListing(urls), seller.token);
+  assert.equal(full.status, 403); assert.equal(full.body.error, "listing_limit_reached");
+  assert.equal((await one("SELECT is_draft FROM listings WHERE id = ?1", id)).is_draft, 1, "still a draft");
+  await exec("UPDATE listings SET status = 'sold', is_active = 0 WHERE seller_id = ?1 AND is_draft = 0", seller.id);
+  const pub = await call("PATCH", `/api/listings/${id}`, validListing(urls, { size: "M", brand: "uwowo" }), seller.token);
+  assert.equal(pub.status, 200, pub.text); assert.equal(pub.body.is_draft, false); assert.equal(pub.body.is_active, true);
+  assert.ok((await call("GET", "/api/listings", undefined, seller.token)).body.some((l) => l.id === id), "now in the catalog");
+  assert.equal((await call("PATCH", `/api/listings/${id}`, { draft: true, title: "back" }, seller.token)).status, 400, "can't un-publish into a draft");
+});
+
+await test("B4", "catalog filters: size (XS–XL) and brand; unknown values are ignored", async () => {
+  await resetDb();
+  const s = await userWithToken("sizer");
+  const mk = async (size, brand) => (await call("POST", "/api/listings", validListing(await uploadPhotos(s.token, 1), { size, brand }), s.token)).body.id;
+  await exec("UPDATE users SET access_status = 'ADMIN' WHERE id = ?1", s.id); // no 3-listing limit for this test
+  const a = await mk("M", "uwowo"); const b = await mk("L", "uwowo"); const c = await mk("M", "selfmade");
+  const ids = async (q) => (await call("GET", `/api/listings${q}`, undefined, s.token)).body.map((l) => l.id).sort((x, y) => x - y);
+  assert.deepEqual(await ids("?size=M"), [a, c].sort((x, y) => x - y));
+  assert.deepEqual(await ids("?brand=uwowo"), [a, b].sort((x, y) => x - y));
+  assert.deepEqual(await ids("?size=M&brand=uwowo"), [a]);
+  assert.equal((await ids("?size=XXXL")).length, 3, "unknown size ignored");
+  assert.equal((await ids("?brand=Robert'); DROP")).length, 3, "odd brand ignored");
+});
+
 // ═══ Public member page (/u/:username) ══════════════════════════════════════
 await test("P1", "member page: public fields only (never email, access, warnings, balance); listing count; is_me; any letter case; unknown / deleted / banned → 404", async () => {
   await resetDb(); const { a, b, banned } = await seedMarket();

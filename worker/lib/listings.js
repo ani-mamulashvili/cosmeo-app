@@ -12,7 +12,7 @@ export const FAVORITED_COUNT_SQL = "(SELECT count(*) FROM favorites WHERE listin
 
 const BOOLEAN_FIELDS = [
   "is_for_sale", "is_for_rent", "is_active", "is_flagged", "is_featured",
-  "seller_is_banned", "seller_is_verified", "is_favorited",
+  "seller_is_banned", "seller_is_verified", "is_favorited", "is_draft",
 ];
 
 function parseJsonArray(v) {
