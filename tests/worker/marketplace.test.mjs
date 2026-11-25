@@ -433,6 +433,54 @@ await test("P2", "member page: blocked_by_me only for the blocker; seller's list
   assert.ok(own.includes(ids.cheap) && own.includes(hidden.id), "the seller still sees their own");
 });
 
+// ═══ Link previews (/item/:id and /u/:username) ════════════════════════════
+const INDEX_HTML = `<!doctype html><html><head><meta charset="UTF-8" />
+    <!-- share:start — test -->
+    <title>Cosmeo default</title>
+    <meta property="og:title" content="Cosmeo default" />
+    <!-- share:end -->
+  </head><body><div id="root"></div></body></html>`;
+const assetsStub = { fetch: async (r) => (new URL(r.url).pathname === "/" ? new Response(INDEX_HTML, { headers: { "Content-Type": "text/html", ETag: "x" } }) : new Response("nope", { status: 404 })) };
+const og = (html, prop) => (html.match(new RegExp(`<meta (?:property|name)="${prop}" content="([^"]*)"`)) || [])[1];
+await test("L1", "item preview: anyone with the link (no login) gets the item's title, price, city and first photo; HTML-escaped; general preview for hidden / deleted / banned / unknown", async () => {
+  await resetDb(); const { a, ids } = await seedMarket();
+  await exec("UPDATE listings SET title = ?1, location = 'Tbilisi', is_for_rent = 1, rent_price = 15 WHERE id = ?2", 'Red "Cape" <b>&', ids.cape);
+  await exec("INSERT INTO listing_images (listing_id, image_url, sort_order) VALUES (?1, '/api/media/listings/second.webp', 1), (?1, '/api/media/listings/first.webp', 0)", ids.cape);
+  const env = { ...baseEnv(), ASSETS: assetsStub };
+  const r = await call("GET", `/item/${ids.cape}`, undefined, undefined, { env });
+  assert.equal(r.status, 200); assert.match(r.headers.get("content-type"), /text\/html/);
+  assert.equal(r.headers.get("etag"), null); assert.equal(r.headers.get("cache-control"), "no-cache");
+  assert.equal(og(r.text, "og:title"), "Red &quot;Cape&quot; &lt;b&gt;&amp;");
+  assert.equal(og(r.text, "og:description"), "100 ლ · ქირა 15 ლ / დღე · Tbilisi — ქოსფლეის მარკეტპლეისი Cosmeo");
+  assert.equal(og(r.text, "og:image"), "https://www.cosmeo.shop/api/media/listings/first.webp", "cover photo, full address");
+  assert.equal(og(r.text, "og:url"), `https://www.cosmeo.shop/item/${ids.cape}`);
+  assert.ok(!r.text.includes("Cosmeo default") && r.text.includes('<div id="root">'), "only the marked block changes");
+  assert.equal(og((await call("GET", `/item/${ids.sold}`, undefined, undefined, { env })).text, "og:description").startsWith("გაყიდულია"), true, "sold items say so, no price");
+  await exec("UPDATE listings SET is_flagged = 1 WHERE id = ?1", ids.cheap);
+  for (const id of [ids.deleted, ids.bannedOne, ids.cheap, 999999, "abc"]) {
+    const h = (await call("GET", `/item/${id}`, undefined, undefined, { env })).text;
+    assert.equal(og(h, "og:title"), "Cosmeo default", `general preview for ${id}`);
+  }
+  assert.equal((await call("GET", `/item/${ids.cape}`, undefined, a.token, { env })).status, 200, "members get the same page");
+});
+
+await test("L2", "member preview: @username, listing count, avatar; banned / deleted / unknown → general preview; a database error still serves the page", async () => {
+  await resetDb(); const { a, b, banned } = await seedMarket();
+  await exec("UPDATE users SET avatar_url = '/api/media/avatars/a.webp', bio = 'I sew <capes>' WHERE id = ?1", a.id);
+  const env = { ...baseEnv(), ASSETS: assetsStub };
+  const h = (await call("GET", "/u/ALICE", undefined, undefined, { env })).text;
+  assert.equal(og(h, "og:title"), "@alice");
+  assert.equal(og(h, "og:description"), "2 განცხადება Cosmeo-ზე — I sew &lt;capes&gt;");
+  assert.equal(og(h, "og:image"), "https://www.cosmeo.shop/api/media/avatars/a.webp");
+  assert.equal(og(h, "twitter:card"), "summary");
+  assert.equal(og((await call("GET", "/u/bob", undefined, undefined, { env })).text, "og:image"), "https://www.cosmeo.shop/share-card.jpg", "no avatar → the Cosmeo card");
+  await exec("UPDATE users SET deleted_at = '2026-01-01T00:00:00Z' WHERE id = ?1", b.id);
+  for (const n of ["bob", banned.username, "nobody"]) assert.equal(og((await call("GET", `/u/${n}`, undefined, undefined, { env })).text, "og:title"), "Cosmeo default", n);
+  const broken = { ...env, DB: { prepare() { throw new Error("db down"); } } };
+  const res = await call("GET", "/u/alice", undefined, undefined, { env: broken });
+  assert.equal(res.status, 200); assert.equal(og(res.text, "og:title"), "Cosmeo default");
+});
+
 // ═══ Favorites ═══════════════════════════════════════════════════════════════
 await test("F1", "favorites: add (idempotent) / list (booleans, counts, newest first) / remove; unknown, deleted or hidden listing → 404; bad id → 400", async () => {
   await resetDb(); const { a, ids } = await seedMarket();

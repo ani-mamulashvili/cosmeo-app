@@ -18,4 +18,9 @@ i18n
     interpolation: { escapeValue: false },
   });
 
+// Keep <html lang> in step with the chosen language (screen readers, the
+// browser's translate offer, the right Georgian font fallback).
+document.documentElement.lang = i18n.language;
+i18n.on("languageChanged", (lng) => { document.documentElement.lang = lng; });
+
 export default i18n;

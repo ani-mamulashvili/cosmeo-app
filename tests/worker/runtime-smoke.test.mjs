@@ -53,6 +53,14 @@ if (up) {
   await test("GET /secret-admin-gate → SPA fallback to index.html (200)", async () => {
     const r = await fetch(BASE + "/secret-admin-gate"); assert.equal(r.status, 200); assert.match(r.headers.get("content-type") || "", /text\/html/);
   });
+  await test("GET /item/:id and /u/:name → the Worker serves index.html with link-preview tags (general preview for unknown ones)", async () => {
+    for (const p of ["/item/424242", "/u/nobody-here"]) {
+      const r = await fetch(BASE + p); assert.equal(r.status, 200, p); assert.match(r.headers.get("content-type") || "", /text\/html/);
+      const html = await r.text();
+      assert.match(html, /<div id="root">/); assert.match(html, /property="og:image" content="https:\/\/www\.cosmeo\.shop\/share-card\.jpg"/);
+    }
+    const img = await fetch(BASE + "/share-card.jpg"); assert.equal(img.status, 200); assert.match(img.headers.get("content-type") || "", /image\/jpeg/);
+  });
   await test(`GET /assets/${assetName} → JavaScript asset (200)`, async () => {
     const r = await fetch(BASE + "/assets/" + assetName); assert.equal(r.status, 200); assert.match(r.headers.get("content-type") || "", /javascript/);
   });

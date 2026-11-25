@@ -17,6 +17,7 @@ import reportsRoutes from "./routes/reports.js";
 import notificationsRoutes from "./routes/notifications.js";
 import blocksRoutes from "./routes/blocks.js";
 import usersRoutes from "./routes/users.js";
+import { sharePage, listingPreview, memberPreview } from "./lib/sharePreview.js";
 
 export function createApp() {
   const app = new Hono();
@@ -64,6 +65,12 @@ export function createApp() {
 
   // Unknown /api paths: JSON 404 — never the frontend's index.html.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
+
+  // Item and member pages: index.html with that item's / member's link preview
+  // (photo, title, price) for Messenger, Instagram and other apps. These two
+  // paths run the Worker first (wrangler.jsonc "run_worker_first").
+  app.get("/item/:id", sharePage(listingPreview, "id"));
+  app.get("/u/:username", sharePage(memberPreview, "username"));
 
   // Non-API requests normally never reach the Worker (the static-asset layer
   // answers them first). If one does, hand it to the assets.
