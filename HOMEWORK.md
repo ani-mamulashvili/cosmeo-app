@@ -106,8 +106,6 @@
 8. **Optional — turn on the human check (Cloudflare Turnstile, free):** Cloudflare → Turnstile → Add widget for
    `cosmeo.shop` → put the *site key* in `wrangler.jsonc` as `TURNSTILE_SITE_KEY` (a coding session can do this) and
    set the *secret key* yourself with `npx.cmd wrangler secret put TURNSTILE_SECRET_KEY` → deploy. Both are needed; until then it stays off.
-10. **Make hello@cosmeo.shop receive mail** (the Terms tell members to write there): Cloudflare → cosmeo.shop →
-   Email → Email Routing → forward hello@cosmeo.shop to your own inbox (free). Then send it a test email.
 9. **Payments (after the business account):** register as individual entrepreneur → Bank of Georgia business
    account → apply for Online Payments (ask: fee per payment, deposit, monthly fee, foreign cards, a test mode).
    Give the bank the callback address `https://www.cosmeo.shop/api/payments/callback`. When the bank sends the
@@ -115,6 +113,8 @@
    `npx.cmd wrangler secret put BOG_CLIENT_SECRET`; then a coding session sets `PAYMENTS_ENABLED` to `"true"`
    in `wrangler.jsonc`, you deploy, and we try one small real payment.
 
+10. **Make hello@cosmeo.shop receive mail** (the Terms tell members to write there): Cloudflare → cosmeo.shop →
+   Email → Email Routing → forward hello@cosmeo.shop to your own inbox (free). Then send it a test email.
 ## Running the site (added 23 Nov, evening)
 - Emergency guide: **OPERATIONS.md** (logs, rollback, database restore, secrets).
 - After the next deploy: turn on **Workers Issues** notifications (Workers & Pages → cosmeo → Observability) so Cloudflare emails you on errors.

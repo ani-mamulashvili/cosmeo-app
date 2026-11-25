@@ -1,3 +1,4 @@
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
@@ -25,7 +26,7 @@ export default function RestrictedScreen() {
         </p>
         <div className="flex flex-col gap-3">
           <a
-            href="mailto:support@cosmeo.ge"
+            href={`mailto:${CONTACT_EMAIL}`}
             className="w-full py-3 rounded-xl bg-white/10 text-white text-sm font-bold hover:bg-white/20 transition-colors"
             data-testid="link-contact-support"
           >
