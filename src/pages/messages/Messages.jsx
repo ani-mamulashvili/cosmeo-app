@@ -54,7 +54,7 @@ export default function Messages() {
       <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 pb-5 px-4 rounded-b-3xl shadow-sm">
         <div className="md:max-w-4xl md:mx-auto">
           <div className="flex items-center justify-between gap-2 mb-5">
-            <h1 className="text-3xl max-[399px]:text-2xl max-[379px]:text-xl max-[339px]:text-base font-black text-foreground min-w-0 truncate">{t("msg_inbox")}</h1>
+            <h1 className="type-title text-foreground min-w-0 truncate max-[339px]:text-lg">{t("msg_inbox")}</h1>
             <HeaderControls />
           </div>
           <div className="relative">
@@ -63,7 +63,7 @@ export default function Messages() {
               placeholder={t("msg_search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-12 bg-muted border-none h-14 rounded-2xl text-base font-medium placeholder:text-muted-foreground/70"
+              className="pl-12 bg-muted border-none h-14 rounded-2xl text-base font-medium placeholder:text-muted-foreground"
             />
           </div>
         </div>
@@ -92,7 +92,7 @@ export default function Messages() {
             </p>
             {!search && (
               <Link href="/browse">
-                <button className="mt-5 px-6 py-3 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-sm shadow-md hover:opacity-90 transition-opacity">
+                <button className="mt-5 px-6 py-3 rounded-2xl btn-signature font-bold text-sm hover:opacity-90 transition-opacity">
                   {t("msg_browse")}
                 </button>
               </Link>
@@ -120,8 +120,8 @@ export default function Messages() {
                         </AvatarFallback>
                       </Avatar>
                       {chat.unread_count > 0 && (
-                        <div className="absolute -top-0.5 -right-0.5 h-5 w-5 rounded-full bg-primary border-2 border-white flex items-center justify-center">
-                          <span className="text-[9px] font-black text-white">{chat.unread_count}</span>
+                        <div className="absolute -top-0.5 -right-0.5 h-5 w-5 rounded-full bg-primary border-2 border-card flex items-center justify-center">
+                          <span className="text-[9px] font-black text-primary-foreground">{chat.unread_count}</span>
                         </div>
                       )}
                     </div>

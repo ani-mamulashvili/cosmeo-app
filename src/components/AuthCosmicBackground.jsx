@@ -42,35 +42,35 @@ function buildStarPaths(W, H) {
       P0: [-200, H * 0.12], P1: [W * 0.28, H * -0.04],
       P2: [W * 0.65, H * 0.26], P3: [W + 200, H * 0.40],
       dur: 9, delay: 1.0, cycle: 22,
-      c1: "#60a5fa", c2: "#a855f7", c3: "#f472b6",
+      c1: "#A9D4F5", c2: "#B9A7F5", c3: "#F5B8D6",
     },
     // 2 — Mid-screen gentle S-like sweep
     {
       P0: [-180, H * 0.62], P1: [W * 0.25, H * 0.50],
       P2: [W * 0.68, H * 0.56], P3: [W + 200, H * 0.42],
       dur: 11, delay: 6.5, cycle: 26,
-      c1: "#818cf8", c2: "#c084fc", c3: "#f9a8d4",
+      c1: "#9C8BEF", c2: "#B9A7F5", c3: "#F5B8D6",
     },
     // 3 — Steeper arc that dips then rises toward bottom-right
     {
       P0: [-220, H * 0.22], P1: [W * 0.18, H * 0.04],
       P2: [W * 0.58, H * 0.44], P3: [W + 200, H * 0.70],
       dur: 8,  delay: 13.0, cycle: 30,
-      c1: "#a5b4fc", c2: "#e879f9", c3: "#f472b6",
+      c1: "#B9A7F5", c2: "#F5B8D6", c3: "#F5B8D6",
     },
     // 4 — Low shallow arc grazing the bottom quarter
     {
       P0: [-180, H * 0.78], P1: [W * 0.38, H * 0.68],
       P2: [W * 0.72, H * 0.74], P3: [W + 220, H * 0.58],
       dur: 13, delay: 4.0, cycle: 34,
-      c1: "#60a5fa", c2: "#7c3aed", c3: "#ec4899",
+      c1: "#A9D4F5", c2: "#5D4DBA", c3: "#F5B8D6",
     },
     // 5 — Near-top wide arc that crests upward then flattens out
     {
       P0: [-200, H * 0.40], P1: [W * 0.14, H * 0.22],
       P2: [W * 0.52, H * 0.16], P3: [W + 180, H * 0.24],
       dur: 10, delay: 18.0, cycle: 38,
-      c1: "#93c5fd", c2: "#a855f7", c3: "#fb7185",
+      c1: "#A9D4F5", c2: "#B9A7F5", c3: "#F5B8D6",
     },
   ];
 }
@@ -268,7 +268,7 @@ function WishingStarsCanvas({ isDark }) {
 
 // ── 4-pointed sparkle SVG ─────────────────────────────────────────────────────
 // Matches the mark used on the waitlist page.
-function Sparkle({ size = 14, color = "#c4b5fd", opacity = 0.7, style = {} }) {
+function Sparkle({ size = 14, color = "#C3B4F8", opacity = 0.7, style = {} }) {
   const half = size / 2;
   const thin = size * 0.08;
   return (
@@ -288,11 +288,11 @@ function Sparkle({ size = 14, color = "#c4b5fd", opacity = 0.7, style = {} }) {
 }
 
 const BLOBS = [
-  { top: "-14%", left: "-12%", size: 520, color: "#a855f7", darkOp: 0.16, lightOp: 0.32, dur: "22s", delay: "0s" },
-  { top: "62%", left: "78%", size: 460, color: "#f472b6", darkOp: 0.13, lightOp: 0.26, dur: "26s", delay: "3s" },
-  { top: "38%", left: "42%", size: 620, color: "#818cf8", darkOp: 0.09, lightOp: 0.18, dur: "30s", delay: "6s" },
-  { top: "78%", left: "6%", size: 340, color: "#c4b5fd", darkOp: 0.1, lightOp: 0.22, dur: "20s", delay: "1.5s" },
-  { top: "4%", left: "70%", size: 300, color: "#a5b4fc", darkOp: 0.11, lightOp: 0.24, dur: "24s", delay: "4.5s" },
+  { top: "-14%", left: "-12%", size: 520, color: "#B9A7F5", darkOp: 0.16, lightOp: 0.32, dur: "22s", delay: "0s" },
+  { top: "62%", left: "78%", size: 460, color: "#F5B8D6", darkOp: 0.13, lightOp: 0.26, dur: "26s", delay: "3s" },
+  { top: "38%", left: "42%", size: 620, color: "#9C8BEF", darkOp: 0.09, lightOp: 0.18, dur: "30s", delay: "6s" },
+  { top: "78%", left: "6%", size: 340, color: "#C3B4F8", darkOp: 0.1, lightOp: 0.22, dur: "20s", delay: "1.5s" },
+  { top: "4%", left: "70%", size: 300, color: "#B9A7F5", darkOp: 0.11, lightOp: 0.24, dur: "24s", delay: "4.5s" },
 ];
 
 // Small twinkling stars, spread widely and sparsely so the form stays clear.
@@ -319,22 +319,22 @@ const STARS = [
 
 // Larger 4-pointed sparkles, kept in the outer margins away from the card.
 const SPARKLES = [
-  { top: 9, left: 8, size: 16, color: "#c084fc", op: 0.55, delay: "0s", dur: "5s" },
-  { top: 14, left: 90, size: 13, color: "#f9a8d4", op: 0.5, delay: "1.4s", dur: "6s" },
-  { top: 84, left: 12, size: 14, color: "#a5b4fc", op: 0.5, delay: "2.6s", dur: "5.5s" },
-  { top: 90, left: 88, size: 12, color: "#ddd6fe", op: 0.45, delay: "0.8s", dur: "6.5s" },
-  { top: 46, left: 4, size: 10, color: "#c4b5fd", op: 0.4, delay: "3.2s", dur: "5s" },
-  { top: 50, left: 97, size: 11, color: "#f9a8d4", op: 0.4, delay: "1.8s", dur: "6s" },
+  { top: 9, left: 8, size: 16, color: "#B9A7F5", op: 0.55, delay: "0s", dur: "5s" },
+  { top: 14, left: 90, size: 13, color: "#F5B8D6", op: 0.5, delay: "1.4s", dur: "6s" },
+  { top: 84, left: 12, size: 14, color: "#B9A7F5", op: 0.5, delay: "2.6s", dur: "5.5s" },
+  { top: 90, left: 88, size: 12, color: "#DCD3FB", op: 0.45, delay: "0.8s", dur: "6.5s" },
+  { top: 46, left: 4, size: 10, color: "#C3B4F8", op: 0.4, delay: "3.2s", dur: "5s" },
+  { top: 50, left: 97, size: 11, color: "#F5B8D6", op: 0.4, delay: "1.8s", dur: "6s" },
 ];
 
 // Gentle floating glow particles that drift slowly upward.
 const PARTICLES = [
-  { top: "16%", left: "20%", size: 3, color: "#c084fc", delay: "0s", dur: "9s" },
-  { top: "70%", left: "24%", size: 2.5, color: "#f9a8d4", delay: "2.2s", dur: "11s" },
-  { top: "28%", left: "70%", size: 3, color: "#a5b4fc", delay: "4s", dur: "10s" },
-  { top: "62%", left: "78%", size: 2, color: "#ddd6fe", delay: "1.2s", dur: "8s" },
-  { top: "42%", left: "50%", size: 2.5, color: "#818cf8", delay: "3.2s", dur: "12s" },
-  { top: "82%", left: "48%", size: 2, color: "#c4b5fd", delay: "0.6s", dur: "9.5s" },
+  { top: "16%", left: "20%", size: 3, color: "#B9A7F5", delay: "0s", dur: "9s" },
+  { top: "70%", left: "24%", size: 2.5, color: "#F5B8D6", delay: "2.2s", dur: "11s" },
+  { top: "28%", left: "70%", size: 3, color: "#B9A7F5", delay: "4s", dur: "10s" },
+  { top: "62%", left: "78%", size: 2, color: "#DCD3FB", delay: "1.2s", dur: "8s" },
+  { top: "42%", left: "50%", size: 2.5, color: "#9C8BEF", delay: "3.2s", dur: "12s" },
+  { top: "82%", left: "48%", size: 2, color: "#C3B4F8", delay: "0.6s", dur: "9.5s" },
 ];
 
 export default function AuthCosmicBackground({ isDark = true }) {
@@ -367,7 +367,7 @@ export default function AuthCosmicBackground({ isDark = true }) {
             left: `${s.left}%`,
             width: s.size,
             height: s.size,
-            background: isDark ? "#ffffff" : "#7c3aed",
+            background: isDark ? "#ffffff" : "#5D4DBA",
             opacity: isDark ? 0.5 : 0.4,
             animation: `acb-twinkle ${s.dur} ${s.delay} ease-in-out infinite alternate`,
           }}

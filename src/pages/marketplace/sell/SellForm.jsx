@@ -11,8 +11,8 @@ import { DetailsStep } from "./DetailsStep";
 import { PriceStep } from "./PriceStep";
 
 // editId: edit that listing instead of creating a new one.
-export function SellForm({ editId = null, extra = false }) {
-  const form = useSellForm({ editId, extra });
+export function SellForm({ editId = null, extra = false, initialEventId = null }) {
+  const form = useSellForm({ editId, extra, initialEventId });
   const {
     setLocation, t, step, direction, success, isUploading, STEP_LABELS, goNext, goBack, loadingEdit,
   } = form;
@@ -42,12 +42,12 @@ export function SellForm({ editId = null, extra = false }) {
               initial={{ scale: 0 }}
               animate={{ scale: [0, 1.4, 1] }}
               transition={{ delay: 0.3, duration: 0.5 }}
-              className="absolute -top-1 -right-1 h-8 w-8 rounded-full bg-amber-50 flex items-center justify-center shadow-sm"
+              className="absolute -top-1 -right-1 h-8 w-8 rounded-full bg-blush-soft flex items-center justify-center shadow-sm"
             >
-              <Sparkles className="h-4 w-4 text-amber-400" />
+              <Sparkles className="h-4 w-4 text-blush-ink" />
             </motion.div>
           </div>
-          <h1 className="text-2xl font-black text-foreground mb-2">{t("listed")}</h1>
+          <h1 className="type-title text-foreground mb-2">{t("listed")}</h1>
           <p className="text-muted-foreground font-medium">{t("itemIsLive")}</p>
           <p className="text-xs text-muted-foreground mt-3">{t("takingToFeed")}</p>
         </motion.div>
@@ -70,7 +70,7 @@ export function SellForm({ editId = null, extra = false }) {
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
           <div className="flex-1">
-            <h1 className="text-xl font-black text-foreground leading-tight">{editId ? t("sl_edit_title") : t("listAnItem")}</h1>
+            <h1 className="type-title text-foreground">{editId ? t("sl_edit_title") : t("listAnItem")}</h1>
             <p className="text-xs text-muted-foreground font-medium">
               {t("stepLabel")} {step + 1} {t("ofLabel")} {STEP_LABELS.length} · {STEP_LABELS[step]}
             </p>
@@ -124,7 +124,7 @@ export function SellForm({ editId = null, extra = false }) {
               // handler — the browser's native `disabled` attribute blocks
               // it outright, independent of the navigatingRef guard.
               disabled={step === 0 && isUploading}
-              className="w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-extrabold text-base shadow-[0_4px_20px_rgba(124,58,237,0.3)] hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full h-14 rounded-2xl btn-signature font-extrabold text-base hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {step === 0 && isUploading ? (
                 <>

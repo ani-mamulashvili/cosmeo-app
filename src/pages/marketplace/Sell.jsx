@@ -18,6 +18,9 @@ export default function Sell() {
   const extraOffer = payments?.enabled ? payments.products?.extra_listing : null;
   const search = useSearch();
   const wantsExtra = Boolean(extraOffer) && new URLSearchParams(search).get("extra") === "1";
+  // /sell?event=5: "add a listing for this event" from an event page.
+  const eventParam = new URLSearchParams(search).get("event");
+  const initialEventId = /^\d{1,15}$/.test(eventParam || "") ? Number(eventParam) : null;
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const { t } = useTranslation();
@@ -82,7 +85,7 @@ export default function Sell() {
             >
               <ChevronLeft className="h-5 w-5 text-foreground" />
             </button>
-            <h1 className="text-xl font-black text-foreground leading-tight">{t("listAnItem")}</h1>
+            <h1 className="type-title text-foreground">{t("listAnItem")}</h1>
           </div>
         </div>
 
@@ -101,13 +104,13 @@ export default function Sell() {
 
             {/* Copy */}
             <div className="flex flex-col gap-2">
-              <h2 className="text-[22px] font-black text-foreground leading-tight">
+              <h2 className="type-title text-foreground">
                 {t("verifyEmailTitle")}
               </h2>
               <p className="text-[14px] text-muted-foreground leading-relaxed">
                 {t("verifyEmailBody")}
               </p>
-              <p className="text-[12.5px] text-muted-foreground/70 font-medium mt-1">
+              <p className="text-[12.5px] text-muted-foreground font-medium mt-1">
                 {t("verifyEmailSentTo")}{" "}
                 <span className="font-bold text-foreground">{user?.email}</span>
               </p>
@@ -119,7 +122,7 @@ export default function Sell() {
                 onClick={handleResend}
                 disabled={resending}
                 data-testid="button-resend-verification"
-                className="w-full h-12 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-extrabold text-[14px] shadow-[0_4px_20px_rgba(124,58,237,0.25)] hover:opacity-90 transition-opacity disabled:opacity-60"
+                className="w-full h-12 rounded-2xl btn-signature font-extrabold text-[14px] hover:opacity-90 transition-opacity disabled:opacity-60"
               >
                 {resending ? (
                   <span className="flex items-center gap-2">
@@ -164,7 +167,7 @@ export default function Sell() {
             </div>
 
             {/* Spam note */}
-            <p className="text-[12px] text-muted-foreground/60 text-center leading-relaxed px-2">
+            <p className="text-[12px] text-muted-foreground text-center leading-relaxed px-2">
               {t("verifyEmailSpamNote")}
             </p>
           </motion.div>
@@ -190,7 +193,7 @@ export default function Sell() {
             >
               <ChevronLeft className="h-5 w-5 text-foreground" />
             </button>
-            <h1 className="text-xl font-black text-foreground leading-tight">{t("listAnItem")}</h1>
+            <h1 className="type-title text-foreground">{t("listAnItem")}</h1>
           </div>
         </div>
 
@@ -201,12 +204,12 @@ export default function Sell() {
             transition={{ duration: 0.3 }}
             className="w-full max-w-sm flex flex-col items-center text-center gap-5"
           >
-            <div className="w-20 h-20 rounded-full bg-amber-100 flex items-center justify-center">
-              <Sparkles className="w-9 h-9 text-amber-500" />
+            <div className="w-20 h-20 rounded-full bg-gold-soft flex items-center justify-center">
+              <Sparkles className="w-9 h-9 text-gold-ink" />
             </div>
 
             <div className="flex flex-col gap-2">
-              <h2 className="text-[22px] font-black text-foreground leading-tight">
+              <h2 className="type-title text-foreground">
                 {t("listingLimitTitle")}
               </h2>
               <p className="text-[14px] text-muted-foreground leading-relaxed">
@@ -219,7 +222,7 @@ export default function Sell() {
                 <Button
                   onClick={() => setLocation("/sell?extra=1")}
                   data-testid="button-extra-listing"
-                  className="w-full h-12 rounded-2xl bg-amber-400 hover:bg-amber-500 text-white font-extrabold text-[14px]"
+                  className="w-full h-12 rounded-2xl bg-gold hover:brightness-95 text-on-pastel font-extrabold text-[14px]"
                 >
                   {t("extra_listing_btn", { price: extraOffer.amount, days: extraOffer.days })}
                 </Button>
@@ -227,7 +230,7 @@ export default function Sell() {
               <Button
                 onClick={() => setLocation("/profile")}
                 data-testid="button-go-to-listings"
-                className="w-full h-12 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-extrabold text-[14px] shadow-[0_4px_20px_rgba(124,58,237,0.25)] hover:opacity-90 transition-opacity"
+                className="w-full h-12 rounded-2xl btn-signature font-extrabold text-[14px] hover:opacity-90 transition-opacity"
               >
                 {t("goToMyListings")}
               </Button>
@@ -252,7 +255,7 @@ export default function Sell() {
     return null;
   }
 
-  return <SellForm editId={editId} extra={wantsExtra} />;
+  return <SellForm editId={editId} extra={wantsExtra} initialEventId={editId ? null : initialEventId} />;
 }
 
 // The listing form lives in its own component so that every hook it uses is

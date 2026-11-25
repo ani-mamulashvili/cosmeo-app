@@ -79,7 +79,7 @@ export default function VerifyEmail() {
           >
             <Loader2
               className="h-8 w-8 animate-spin"
-              style={{ color: s.isDark ? "#d8b4fe" : "#7c3aed" }}
+              style={{ color: s.isDark ? "#C3B4F8" : "#5D4DBA" }}
               strokeWidth={1.5}
             />
           </div>

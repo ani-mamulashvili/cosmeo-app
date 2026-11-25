@@ -140,7 +140,7 @@ export function RentalTerms({ form }) {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
-                  {t("measurementsLabel")} <span className="text-muted-foreground/70 font-normal normal-case">({t("sl_optional")})</span>
+                  {t("measurementsLabel")} <span className="text-muted-foreground font-normal normal-case">({t("sl_optional")})</span>
                 </label>
                 <Input
                   value={measurements}
@@ -152,7 +152,7 @@ export function RentalTerms({ form }) {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
-                  {t("shoeSizeLabel")} <span className="text-muted-foreground/70 font-normal normal-case">({t("sl_optional")})</span>
+                  {t("shoeSizeLabel")} <span className="text-muted-foreground font-normal normal-case">({t("sl_optional")})</span>
                 </label>
                 <Input
                   value={shoeSize}
@@ -181,7 +181,7 @@ export function RentalTerms({ form }) {
                       }`}
                     >
                       <span className={`h-4 w-4 rounded-md border-2 flex items-center justify-center shrink-0 ${checked ? "bg-secondary border-secondary" : "border-muted-foreground/30"}`}>
-                        {checked && <CheckCircle2 className="h-3 w-3 text-white" />}
+                        {checked && <CheckCircle2 className="h-3 w-3 text-secondary-foreground" />}
                       </span>
                       {opt.label}
                     </button>
@@ -216,7 +216,7 @@ export function RentalTerms({ form }) {
                 onChange={e => setCareInstructions(e.target.value)}
                 placeholder={t("sl_ph_care")}
                 rows={3}
-                className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-secondary/25 placeholder:text-muted-foreground/50 leading-relaxed"
+                className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-secondary/25 placeholder:text-muted-foreground leading-relaxed"
               />
             </div>
 
@@ -231,7 +231,7 @@ export function RentalTerms({ form }) {
                 onChange={e => setDamagePolicy(e.target.value)}
                 placeholder={t("sl_ph_damage")}
                 rows={3}
-                className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-secondary/25 placeholder:text-muted-foreground/50 leading-relaxed"
+                className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-secondary/25 placeholder:text-muted-foreground leading-relaxed"
               />
             </div>
             </>)}

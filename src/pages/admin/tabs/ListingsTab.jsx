@@ -81,7 +81,7 @@ export function ListingsTab({ toast }) {
             key={f.id}
             onClick={() => setFilter(f.id)}
             className={`px-3.5 py-1.5 rounded-xl text-[12.5px] font-bold border transition-all duration-200 ${
-              filter === f.id ? "bg-primary text-white border-primary shadow-sm" : "bg-card text-muted-foreground border-border hover:border-primary/40"
+              filter === f.id ? "bg-primary text-primary-foreground border-primary shadow-sm" : "bg-card text-muted-foreground border-border hover:border-primary/40"
             }`}
           >
             {f.label}

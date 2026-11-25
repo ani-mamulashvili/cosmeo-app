@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, Users, Package, Flag, LayoutGrid, Mail } from "lucide-react";
+import { ShieldCheck, Users, Package, Flag, LayoutGrid, Mail, CalendarDays } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
@@ -11,18 +11,20 @@ import { UsersTab } from "@/pages/admin/tabs/UsersTab";
 import { QuickModerationTab } from "@/pages/admin/tabs/QuickModerationTab";
 import { ReportsTab } from "@/pages/admin/tabs/ReportsTab";
 import { WaitlistTab } from "@/pages/admin/tabs/WaitlistTab";
+import { EventsTab } from "@/pages/admin/tabs/EventsTab";
 
 const TABS = [
   { id: "overview",  label: "მიმოხილვა",     icon: LayoutGrid },
   { id: "listings",  label: "განცხადებები",  icon: Package },
   { id: "users",     label: "მომხმარებლები", icon: Users },
   { id: "reports",   label: "საჩივრები",     icon: Flag },
+  { id: "events",    label: "ივენთები",      icon: CalendarDays },
   { id: "waitlist",  label: "მოლოდინის სია", icon: Mail },
 ];
 
 // Tabs whose admin API routes run on the Cloudflare backend. Any tab not in
 // this set shows "Coming soon" instead of failing requests.
-const PORTED_TABS = new Set(["overview", "listings", "users", "reports", "waitlist"]);
+const PORTED_TABS = new Set(["overview", "listings", "users", "reports", "events", "waitlist"]);
 
 export default function AdminDashboard() {
   const { user, loading, isAdminSession, logout } = useAuth();
@@ -51,12 +53,12 @@ export default function AdminDashboard() {
       {/* ── Header ── */}
       <div className="sticky top-0 md:top-16 z-30 bg-card/95 backdrop-blur-xl border-b border-border px-4 md:px-8 py-5">
         <div className="max-w-5xl mx-auto flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-cta-from to-cta-to flex items-center justify-center shrink-0 shadow-md shadow-primary/20">
+          <div className="h-11 w-11 rounded-2xl btn-signature flex items-center justify-center shrink-0">
             <ShieldCheck size={20} className="text-white" />
           </div>
           <div className="flex-1">
             <h1 className="text-[19px] font-black text-foreground tracking-tight">მართვის პანელი</h1>
-            <p className="text-[12px] text-muted-foreground font-medium">მოგესალმებით, ადმინისტრატორო!</p>
+            <p className="text-[12px] text-muted-foreground font-medium">გამარჯობა, ადმინ!</p>
           </div>
           {/* Ends this admin session and every other session of the account. */}
           <button
@@ -78,20 +80,20 @@ export default function AdminDashboard() {
             icon={<Users size={20} className="text-white" />}
             label="ქართველი კრეატორები"
             value={stats ? stats.totalUsers : "—"}
-            gradient="bg-gradient-to-br from-violet-500 to-purple-600"
+            gradient="bg-gradient-to-br from-lavender to-lavender"
           />
           <KpiCard
             icon={<Package size={20} className="text-white" />}
             label="აქტიური განცხადებები"
             value={stats ? stats.activeListings : "—"}
-            gradient="bg-gradient-to-br from-sky-500 to-blue-600"
+            gradient="bg-gradient-to-br from-info to-info"
             delay={0.05}
           />
           <KpiCard
             icon={<Flag size={20} className="text-white" />}
             label="საეჭვო განცხადებები"
             value={stats ? stats.openReports : "—"}
-            gradient="bg-gradient-to-br from-rose-500 to-pink-600"
+            gradient="bg-gradient-to-br from-blush to-blush"
             delay={0.1}
           />
         </div>
@@ -121,6 +123,7 @@ export default function AdminDashboard() {
             {PORTED_TABS.has(tab) && tab === "listings"  && <ListingsTab toast={toast} />}
             {PORTED_TABS.has(tab) && tab === "users"     && <UsersTab toast={toast} />}
             {PORTED_TABS.has(tab) && tab === "reports"   && <ReportsTab />}
+            {PORTED_TABS.has(tab) && tab === "events"    && <EventsTab toast={toast} />}
             {PORTED_TABS.has(tab) && tab === "waitlist"  && <WaitlistTab />}
           </motion.div>
         </AnimatePresence>

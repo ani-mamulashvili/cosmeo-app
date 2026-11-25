@@ -89,15 +89,15 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
             {done ? (
               <motion.div key="rv-done" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
                 className="flex flex-col items-center py-8 text-center">
-                <div className="h-20 w-20 rounded-full bg-amber-50 flex items-center justify-center mb-4">
+                <div className="h-20 w-20 rounded-full bg-gold-soft flex items-center justify-center mb-4">
                   <Star className="h-10 w-10 text-amber-400 fill-amber-400" />
                 </div>
-                <h3 className="text-2xl font-black text-foreground mb-2">{t("pr_review_saved")}</h3>
+                <h3 className="type-heading text-foreground mb-2">{t("pr_review_saved")}</h3>
                 <p className="text-muted-foreground font-medium">
                   {t("rv_you_rated")} <span className="text-foreground font-extrabold">@{selectedBuyer?.username}</span> {t("pr_as_buyer")}
                 </p>
                 <Button onClick={onClose}
-                  className="mt-8 w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-base">
+                  className="mt-8 w-full h-14 rounded-2xl btn-signature font-bold text-base">
                   {t("rv_done")}
                 </Button>
               </motion.div>
@@ -105,7 +105,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
               <motion.div key="rv-form" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                 <div className="flex items-start justify-between mb-5">
                   <div>
-                    <h3 className="text-2xl font-black text-foreground">{t("pr_rate_buyer")}</h3>
+                    <h3 className="type-heading text-foreground">{t("pr_rate_buyer")}</h3>
                     <p className="text-sm text-muted-foreground font-medium mt-0.5 line-clamp-1">{listing.title}</p>
                   </div>
                   <button onClick={onClose} className="h-9 w-9 rounded-full bg-muted flex items-center justify-center shrink-0">
@@ -210,7 +210,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                   <AnimatePresence mode="wait">
                     {(hovered || rating) > 0 && (
                       <motion.p key={hovered || rating} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                        className="text-sm font-extrabold text-amber-500">
+                        className="text-sm font-extrabold text-gold-ink">
                         {labels[hovered || rating]}
                       </motion.p>
                     )}
@@ -227,7 +227,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                     onChange={(e) => setComment(e.target.value)}
                     placeholder={t("pr_placeholder_buyer")}
                     rows={3}
-                    className="w-full px-4 py-3 rounded-2xl bg-muted text-sm font-medium text-foreground outline-none focus:ring-2 focus:ring-primary/30 transition-shadow placeholder:text-muted-foreground/50 placeholder:font-normal resize-none"
+                    className="w-full px-4 py-3 rounded-2xl bg-muted text-sm font-medium text-foreground outline-none focus:ring-2 focus:ring-primary/30 transition-shadow placeholder:text-muted-foreground placeholder:font-normal resize-none"
                   />
                 </div>
 
@@ -237,7 +237,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                     {t("skip")}
                   </Button>
                   <Button onClick={submit} disabled={loading || rating === 0 || !selectedBuyer}
-                    className="flex-[2] h-13 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-white font-bold shadow-md hover:opacity-90 disabled:opacity-40">
+                    className="flex-[2] h-13 rounded-2xl btn-signature font-bold disabled:opacity-40">
                     {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <><Star className="h-4 w-4 mr-1.5" />{t("rv_submit")}</>}
                   </Button>
                 </div>

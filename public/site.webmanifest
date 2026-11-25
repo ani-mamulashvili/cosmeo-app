@@ -1,11 +1,11 @@
 {
   "name": "Cosmeo",
   "short_name": "Cosmeo",
-  "description": "Buy and rent cosplay costumes, props, and accessories from the community.",
+  "description": "Buy, sell and rent cosplay costumes, wigs and props in Georgia.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#faf9ff",
-  "theme_color": "#8b5cf6",
+  "background_color": "#F7F6FB",
+  "theme_color": "#B9A7F5",
   "icons": [
     {
       "src": "/favicon-192.png",
@@ -18,7 +18,7 @@
       "type": "image/png"
     },
     {
-      "src": "/favicon-512.png",
+      "src": "/favicon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

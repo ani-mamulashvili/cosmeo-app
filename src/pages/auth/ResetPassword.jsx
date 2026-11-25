@@ -67,7 +67,7 @@ export default function ResetPassword() {
         <div className="flex items-center justify-center py-8">
           <span
             className="h-8 w-8 rounded-full border-2 border-t-transparent animate-spin"
-            style={{ borderColor: "rgba(192,132,252,0.4)", borderTopColor: "#a855f7" }}
+            style={{ borderColor: "rgba(185,167,245,0.4)", borderTopColor: "#B9A7F5" }}
           />
         </div>
       </AuthLayout>
@@ -165,7 +165,7 @@ export default function ResetPassword() {
               type="button"
               onClick={() => setShowPw(!showPw)}
               className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70 focus:outline-none"
-              style={{ color: s.isDark ? "rgba(255,255,255,0.35)" : "rgba(109,40,217,0.45)" }}
+              style={{ color: s.isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
               tabIndex={-1}
             >
               {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -212,7 +212,7 @@ export default function ResetPassword() {
           )}
           {loading ? (
             <span className="flex items-center justify-center gap-2">
-              <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+              <span className="h-4 w-4 rounded-full border-2 border-on-pastel/30 border-t-on-pastel animate-spin" />
               {t("updatingPassword")}
             </span>
           ) : (

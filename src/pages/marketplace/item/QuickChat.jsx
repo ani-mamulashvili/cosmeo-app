@@ -150,10 +150,10 @@ export function QuickChat({ listing, open, onClose }) {
                     <div key={msg.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
                       <div
                         className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug ${
-                          isMine
-                            ? "bg-gradient-to-br from-cta-from to-cta-to text-white rounded-br-md"
-                            : "bg-muted text-foreground rounded-bl-md"
-                        }`}
+ isMine
+ ?"btn-signature rounded-br-md"
+ :"bg-muted text-foreground rounded-bl-md"
+ }`}
                       >
                         {msg.body}
                       </div>
@@ -173,14 +173,14 @@ export function QuickChat({ listing, open, onClose }) {
                   onChange={(e) => setMessageText(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder={t("id_message_placeholder", { name: listing.seller_username })}
-                  className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-muted-foreground/60"
+                  className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-muted-foreground"
                   disabled={sending}
                 />
                 <motion.button
                   whileTap={{ scale: 0.9 }}
                   onClick={sendMessage}
                   disabled={!messageText.trim() || sending}
-                  className="h-9 w-9 rounded-xl bg-gradient-to-br from-cta-from to-cta-to text-white flex items-center justify-center disabled:opacity-40 transition-opacity"
+                  className="h-9 w-9 rounded-xl btn-signature flex items-center justify-center disabled:opacity-40 transition-opacity"
                 >
                   {sending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

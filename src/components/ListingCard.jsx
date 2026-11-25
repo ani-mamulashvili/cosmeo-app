@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Heart, Star, MapPin, Package, Truck } from "lucide-react";
+import { Heart, Star, MapPin, Package, Truck, CalendarCheck } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
@@ -10,7 +10,9 @@ import { useTranslation } from "react-i18next";
 import { getThumbUrl } from "@/lib/imageUtils";
 import Price from "@/components/Price";
 
-export default function ListingCard({ listing, index = 0 }) {
+// `note`: an optional line under the title (e.g. "available for 12 December"
+// on an event page; shown for rentals only).
+export default function ListingCard({ listing, index = 0, note = null }) {
   const { t } = useTranslation();
   const [isLiked, setIsLiked] = useState(listing.is_favorited || false);
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -84,7 +86,7 @@ export default function ListingCard({ listing, index = 0 }) {
               />
             ) : null}
             <div
-              className="h-full w-full bg-gradient-to-br from-primary/10 to-secondary/10 items-center justify-center"
+              className="h-full w-full bg-gradient-to-br from-lavender-soft to-info-soft items-center justify-center"
               style={{ display: imageSrc ? "none" : "flex" }}
             >
               <Package className="h-10 w-10 text-primary/20" />
@@ -100,13 +102,13 @@ export default function ListingCard({ listing, index = 0 }) {
               onClick={toggleLike}
               className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-card/90 backdrop-blur-sm shadow-md text-muted-foreground transition-all hover:scale-110 active:scale-95"
             >
-              <Heart className={cn("h-4 w-4 transition-colors", isLiked ? "fill-secondary text-secondary" : "")} />
+              <Heart className={cn("h-4 w-4 transition-colors", isLiked ? "fill-blush text-blush-ink" : "")} />
             </button>
 
             {/* Boosted (paid) listing — labelled, top left */}
             {listing.is_boosted && (
               <div className="absolute left-2.5 top-2.5">
-                <span className="text-[10px] font-black bg-amber-400 text-white px-2 py-0.5 rounded-full shadow" data-testid="chip-boosted">
+                <span className="text-[10px] font-black bg-gold text-on-pastel px-2 py-0.5 rounded-full shadow" data-testid="chip-boosted">
                   {t("boosted_tag")}
                 </span>
               </div>
@@ -125,7 +127,7 @@ export default function ListingCard({ listing, index = 0 }) {
             {/* Type chip — top left */}
             {isRent && !isSale && (
               <div className="absolute left-2.5 top-2.5">
-                <span className="text-[10px] font-bold bg-secondary/90 text-white backdrop-blur-sm px-2 py-0.5 rounded-full shadow">
+                <span className="text-[10px] font-bold bg-info text-on-pastel px-2 py-0.5 rounded-full shadow">
                   {t("rentLabel", "Rent")}
                 </span>
               </div>
@@ -152,6 +154,12 @@ export default function ListingCard({ listing, index = 0 }) {
             <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground/90 mb-2.5">
               {listing.title}
             </h3>
+            {note && isRent && (
+              <p className="flex items-center gap-1 -mt-1 mb-2.5 text-[11px] font-bold text-info-ink" data-testid="card-note">
+                <CalendarCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="line-clamp-1">{note}</span>
+              </p>
+            )}
 
             {/* Rating + City */}
             <div className="flex items-center justify-between gap-1">

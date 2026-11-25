@@ -35,7 +35,7 @@ export function ImageGallery({ images, title, isSold }) {
               className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (
-            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/10 to-secondary/10">
+            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-lavender-soft to-info-soft">
               <Package className="h-16 w-16 text-muted-foreground/20" />
             </div>
           )}
@@ -43,7 +43,7 @@ export function ImageGallery({ images, title, isSold }) {
 
         {isSold && (
           <div className="absolute top-4 left-4 z-10">
-            <Badge className="bg-amber-500 text-white border-none uppercase tracking-wider font-black px-3 py-1.5 rounded-full text-xs shadow-lg flex items-center gap-1">
+            <Badge className="bg-foreground text-background border-none uppercase tracking-wider font-black px-3 py-1.5 rounded-full text-xs shadow-lg flex items-center gap-1">
               <Tag className="h-3 w-3" />{t("soldLabel")}
             </Badge>
           </div>

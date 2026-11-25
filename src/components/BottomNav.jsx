@@ -54,7 +54,7 @@ export default function BottomNav() {
   return (
     <nav
       className="md:hidden absolute bottom-0 left-0 right-0 z-50 flex h-20 items-center justify-around bg-card/95 px-2 pb-4 backdrop-blur-xl"
-      style={{ boxShadow: "0 -4px 24px rgba(139,92,246,0.08)" }}
+      style={{ boxShadow: "0 -4px 24px rgba(93,77,186,0.08)" }}
     >
       {navItems.map((item) => {
         const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
@@ -65,7 +65,7 @@ export default function BottomNav() {
             <Link
               key={item.href}
               href={item.href}
-              className="group relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-gradient-to-tr from-cta-from to-cta-to text-primary-foreground shadow-[0_4px_20px_rgba(139,92,246,0.3)] transition-transform hover:scale-105 active:scale-95 -translate-y-4"
+              className="group relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full btn-signature transition-transform hover:scale-105 active:scale-95 -translate-y-4"
               data-testid={item.testId}
             >
               <Icon className="h-6 w-6" />

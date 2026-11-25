@@ -19,6 +19,7 @@ import AccountTypeBadge from "@/components/AccountTypeBadge";
 import MemberSince from "@/components/MemberSince";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { payNow } from "@/lib/payNow";
+import { formatEventDates } from "@/lib/events";
 import { ImageGallery } from "@/pages/marketplace/item/ImageGallery";
 import { CONDITION_KEYS, labelFor } from "@/pages/marketplace/item/detailParts";
 import { SellerReviewModal } from "@/pages/marketplace/item/SellerReviewModal";
@@ -213,7 +214,7 @@ export default function ItemDetail() {
     <div className="flex flex-col gap-3">
     {boostOffer && (
       <Button
-        className="w-full h-12 rounded-2xl bg-amber-400 hover:bg-amber-500 text-white font-black text-sm"
+        className="w-full h-12 rounded-2xl bg-gold hover:brightness-95 text-on-pastel font-black text-sm"
         onClick={startBoost}
         disabled={paying}
         data-testid="btn-boost"
@@ -262,14 +263,14 @@ export default function ItemDetail() {
       <motion.button
         whileTap={{ scale: 0.97 }}
         onClick={() => setRateSellerOpen(true)}
-        className="w-full h-14 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-white font-black text-base flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity"
+        className="w-full h-14 rounded-2xl bg-gold text-on-pastel font-black text-base flex items-center justify-center gap-2 shadow-md hover:brightness-95 transition-opacity"
       >
         <Star className="h-5 w-5 fill-white" />
         {t("id_rate_seller")}
       </motion.button>
     ) : (
       <div className="w-full h-14 rounded-2xl bg-muted/60 border-2 border-muted flex items-center justify-center gap-2">
-        <Tag className="h-5 w-5 text-muted-foreground/60" />
+        <Tag className="h-5 w-5 text-muted-foreground" />
         <span className="font-black text-sm text-muted-foreground">{t("itemSoldNote")}</span>
       </div>
     )
@@ -289,7 +290,7 @@ export default function ItemDetail() {
       )}
       {listing.is_for_sale && listing.price && (
         <Button
-          className="flex-[2] h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-black text-lg shadow-[0_8px_20px_rgba(139,92,246,0.3)] hover:opacity-90 transition-opacity"
+          className="flex-[2] h-14 rounded-2xl btn-signature font-black text-lg hover:opacity-90 transition-opacity"
           onClick={openChat}
         >
           <MessageCircle className="h-5 w-5 mr-1.5" />
@@ -298,7 +299,7 @@ export default function ItemDetail() {
       )}
       {!listing.is_for_sale && listing.is_for_rent && !listing.rent_price && (
         <Button
-          className="flex-1 h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-black text-lg shadow-[0_8px_20px_rgba(139,92,246,0.3)] hover:opacity-90 transition-opacity"
+          className="flex-1 h-14 rounded-2xl btn-signature font-black text-lg hover:opacity-90 transition-opacity"
           onClick={openChat}
         >
           <MessageCircle className="h-5 w-5 mr-1.5" />
@@ -330,7 +331,7 @@ export default function ItemDetail() {
             onClick={handleLikeToggle}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-muted-foreground hover:scale-105 transition-transform"
           >
-            <Heart className={`h-6 w-6 transition-colors ${isLiked ? "fill-secondary text-secondary" : ""}`} />
+            <Heart className={`h-6 w-6 transition-colors ${isLiked ? "fill-blush text-blush-ink" : ""}`} />
           </button>
         </div>
       </div>
@@ -352,17 +353,17 @@ export default function ItemDetail() {
               {/* Badges */}
               <div className="flex items-center gap-2 flex-wrap">
                 {listing.is_for_sale && (
-                  <Badge className="bg-primary text-primary-foreground border-none font-black px-3 py-1 rounded-full text-xs uppercase tracking-wide">
+                  <Badge className="bg-lavender text-on-pastel border-none font-black px-3 py-1 rounded-full text-xs uppercase tracking-wide">
                     {t("saleBadge")}
                   </Badge>
                 )}
                 {listing.is_for_rent && (
-                  <Badge className="bg-secondary text-secondary-foreground border-none font-black px-3 py-1 rounded-full text-xs uppercase tracking-wide">
+                  <Badge className="bg-info text-on-pastel border-none font-black px-3 py-1 rounded-full text-xs uppercase tracking-wide">
                     {t("rentBadge")}
                   </Badge>
                 )}
                 {isSold && (
-                  <Badge className="bg-amber-100 text-amber-700 border border-amber-200 uppercase tracking-wider font-black px-3 py-1 rounded-full text-xs flex items-center gap-1">
+                  <Badge className="bg-muted text-muted-foreground border border-border uppercase tracking-wider font-black px-3 py-1 rounded-full text-xs flex items-center gap-1">
                     <Tag className="h-3 w-3" />{t("soldLabel")}
                   </Badge>
                 )}
@@ -374,7 +375,22 @@ export default function ItemDetail() {
               </div>
 
               {/* Title */}
-              <h1 className="text-2xl sm:text-3xl font-black leading-tight text-foreground">{listing.title}</h1>
+              <h1 className="type-title text-foreground">{listing.title}</h1>
+
+              {/* Tagged for an event: link to it; rentals say they're free that day */}
+              {listing.event_id && listing.event_title && (
+                <Link href={`/events/${listing.event_id}`}
+                  className="flex items-center gap-2.5 rounded-2xl bg-info-soft px-3.5 py-2.5 -mt-1"
+                  data-testid="item-event">
+                  <Calendar className="h-4 w-4 text-info-ink shrink-0" aria-hidden="true" />
+                  <span className="flex-1 min-w-0 text-[13px] font-bold text-info-ink leading-snug">
+                    {listing.is_for_rent
+                      ? t("item_event_rent", { event: listing.event_title, date: formatEventDates(listing.event_starts_on, listing.event_ends_on, i18n.language) })
+                      : t("item_event_for", { event: listing.event_title })}
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-info-ink shrink-0" aria-hidden="true" />
+                </Link>
+              )}
 
               {/* Meta row */}
               <div className="flex items-center gap-4 text-xs text-muted-foreground font-bold flex-wrap -mt-1">
@@ -387,12 +403,12 @@ export default function ItemDetail() {
                 {/* View count: only the seller needs it. */}
                 {isOwner && (
                   <span className="flex items-center gap-1.5">
-                    <Eye className="h-3.5 w-3.5 text-secondary" />
+                    <Eye className="h-3.5 w-3.5 text-muted-foreground" />
                     {listing.views || 0} {t("viewedLabel")}
                   </span>
                 )}
                 {listing.sold_at && (
-                  <span className="flex items-center gap-1.5 text-amber-600">
+                  <span className="flex items-center gap-1.5 text-muted-foreground">
                     <Calendar className="h-3.5 w-3.5" />
                     {t("id_sold_on", { date: new Date(listing.sold_at).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short", year: "numeric" }) })}
                   </span>

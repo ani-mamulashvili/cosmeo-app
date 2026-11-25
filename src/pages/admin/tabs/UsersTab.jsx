@@ -108,7 +108,7 @@ export function UsersTab({ toast }) {
                 <ActionBtn
                   icon={<BadgeCheck size={14} />}
                   label={u.is_verified ? "მოხსნა" : "ვერიფიკაცია"}
-                  color={u.is_verified ? "bg-pink-500 hover:bg-pink-600 text-white" : "bg-pink-100 hover:bg-pink-200 text-pink-700 border border-pink-300 dark:bg-pink-900/30 dark:hover:bg-pink-900/50 dark:text-pink-400 dark:border-pink-800"}
+                  color={u.is_verified ? "bg-blush hover:bg-blush text-on-pastel" : "bg-blush-soft hover:bg-blush text-blush-ink border border-blush dark:bg-blush/30 dark:hover:bg-blush/50 dark:text-blush-ink dark:border-blush"}
                   busy={busyId === u.id + "-verify"}
                   onClick={() => toggleVerify(u)}
                   testId={`button-verify-${u.id}`}

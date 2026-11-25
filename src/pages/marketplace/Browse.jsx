@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X, ArrowUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import ListingCard from "@/components/ListingCard";
@@ -13,6 +13,12 @@ import { BRAND_OPTIONS } from "@/pages/marketplace/sell/sellOptions";
 
 // Standard sizes buyers can filter by (the same as in the Sell form).
 const FILTER_SIZES = ["XS", "S", "M", "L", "XL", "2XL"];
+// Catalog order (sorted on the server).
+const SORTS = [
+  { id: "newest",     labelKey: "sort_newest" },
+  { id: "price_asc",  labelKey: "sort_price_asc" },
+  { id: "price_desc", labelKey: "sort_price_desc" },
+];
 
 export default function Browse() {
   const { t } = useTranslation();
@@ -32,6 +38,7 @@ export default function Browse() {
   const [brandFilter, setBrandFilter] = useState("");
   const [appliedSize, setAppliedSize] = useState("");
   const [appliedBrand, setAppliedBrand] = useState("");
+  const [sort, setSort] = useState("newest");
 
   const searchParams = new URLSearchParams(window.location.search);
   const initialCategory = searchParams.get("category");
@@ -65,6 +72,7 @@ export default function Browse() {
         if (activeFilter === "props")    params.category = "prop";
         if (appliedSize)  params.size = appliedSize;
         if (appliedBrand) params.brand = appliedBrand;
+        if (sort !== "newest") params.sort = sort;
         const data = await api.listings.list(params);
         setListings(data || []);
       } catch (err) {
@@ -76,7 +84,7 @@ export default function Browse() {
     fetchListings();
     window.addEventListener("kosmeo:listingChanged", fetchListings);
     return () => window.removeEventListener("kosmeo:listingChanged", fetchListings);
-  }, [debouncedSearch, activeFilter, initialCategory, appliedSize, appliedBrand]);
+  }, [debouncedSearch, activeFilter, initialCategory, appliedSize, appliedBrand, sort]);
 
   const displayed = useMemo(() => {
     return listings.filter(l => {
@@ -117,10 +125,10 @@ export default function Browse() {
     <div className="flex flex-col min-h-full bg-background">
 
       {/* ── Sticky header ──────────────────────────────────────────── */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pb-4 pt-12 md:pt-6 px-4 rounded-b-3xl" style={{ boxShadow: "0 4px 20px rgba(139,92,246,0.05)" }}>
+      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pb-4 pt-12 md:pt-6 px-4 rounded-b-3xl" style={{ boxShadow: "0 4px 20px rgba(93,77,186,0.05)" }}>
         <div className="md:max-w-6xl md:mx-auto">
         <div className="flex items-center justify-between gap-2 mb-5">
-          <h1 className="text-3xl max-[399px]:text-2xl max-[379px]:text-xl max-[339px]:text-[15px] font-black text-foreground min-w-0 truncate">{t("discover")}</h1>
+          <h1 className="type-title text-foreground min-w-0 truncate max-[339px]:text-lg">{t("discover")}</h1>
           <HeaderControls />
         </div>
 
@@ -131,20 +139,20 @@ export default function Browse() {
               placeholder={t("searchBrowsePlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-12 bg-card card-shadow border-none h-14 rounded-2xl text-base font-medium placeholder:text-muted-foreground/70"
+              className="pl-12 bg-card card-shadow border-none h-14 rounded-2xl text-base font-medium placeholder:text-muted-foreground"
               data-testid="input-browse-search"
             />
           </div>
           <button
             onClick={() => setFilterOpen(true)}
             className={`relative h-14 w-14 rounded-2xl shrink-0 bg-card card-shadow border-none flex items-center justify-center transition-colors ${
-              hasActiveAdvFilters ? "text-white bg-primary shadow-[0_4px_14px_rgba(124,58,237,0.35)]" : "text-primary"
+              hasActiveAdvFilters ? "text-primary-foreground bg-primary shadow-[0_4px_16px_hsl(var(--lavender)/0.45)]" : "text-primary"
             }`}
             data-testid="btn-filters"
           >
             <SlidersHorizontal className="h-6 w-6" />
             {hasActiveAdvFilters && (
-              <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-secondary text-white text-[9px] font-black flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-secondary text-secondary-foreground text-[9px] font-black flex items-center justify-center">
                 {activeAdvCount}
               </span>
             )}
@@ -164,7 +172,7 @@ export default function Browse() {
                 onClick={() => setActiveFilter(f.id)}
                 className={`shrink-0 h-10 px-4 rounded-full text-[13px] font-bold whitespace-nowrap border transition-colors ${
                   active
-                    ? "bg-primary border-primary text-white shadow-[0_2px_10px_rgba(124,58,237,0.25)]"
+                    ? "bg-primary border-primary text-primary-foreground shadow-[0_4px_16px_hsl(var(--lavender)/0.45)]"
                     : "bg-card border-border/70 text-foreground hover:bg-muted"
                 }`}
                 data-testid={`filter-${f.id}`}
@@ -179,9 +187,24 @@ export default function Browse() {
 
       {/* ── Grid ──────────────────────────────────────────────────── */}
       <div className="flex-1 p-4 pt-6 md:max-w-6xl md:mx-auto md:w-full">
-        <p className="text-sm text-muted-foreground mb-4 font-bold px-1">
-          {displayed.length} {displayed.length === 1 ? t("result") : t("results")}
-        </p>
+        <div className="flex items-center justify-between gap-3 mb-4 px-1">
+          <p className="text-sm text-muted-foreground font-bold">
+            {displayed.length} {displayed.length === 1 ? t("result") : t("results")}
+          </p>
+          {/* Sort: a plain native picker — easy on phones */}
+          <label className="relative flex items-center gap-1.5 h-9 pl-3 pr-3 rounded-full bg-card border border-border/70 text-[13px] font-bold text-foreground">
+            <ArrowUpDown className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
+            <span className="sr-only">{t("sort_label")}</span>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="appearance-none bg-transparent outline-none cursor-pointer pr-0.5"
+              data-testid="browse-sort"
+            >
+              {SORTS.map((o) => <option key={o.id} value={o.id}>{t(o.labelKey)}</option>)}
+            </select>
+          </label>
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 pb-12">
           {loading ? (
             Array.from({ length: 6 }).map((_, i) => (
@@ -228,7 +251,7 @@ export default function Browse() {
               <div className="px-6 pt-2 pb-10">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-2xl font-black text-foreground">{t("filterTitle")}</h3>
+                  <h3 className="type-heading text-foreground">{t("filterTitle")}</h3>
                   <button
                     onClick={() => setFilterOpen(false)}
                     className="h-9 w-9 rounded-full bg-muted flex items-center justify-center"
@@ -250,7 +273,7 @@ export default function Browse() {
                         onClick={() => setSizeFilter(sizeFilter === sz ? "" : sz)}
                         aria-pressed={sizeFilter === sz}
                         className={`flex-1 h-11 rounded-xl text-sm font-black transition-colors ${
-                          sizeFilter === sz ? "bg-primary text-white" : "bg-primary/10 text-primary hover:bg-primary/20"
+                          sizeFilter === sz ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary hover:bg-primary/20"
                         }`}
                         data-testid={`filter-size-${sz}`}
                       >
@@ -302,7 +325,7 @@ export default function Browse() {
                       value={maxPrice}
                       onChange={e => setMaxPrice(e.target.value)}
                       placeholder="500"
-                      className="w-full h-12 rounded-xl bg-muted border-none pl-4 pr-14 text-base font-bold text-foreground outline-none focus:ring-2 focus:ring-primary/25 placeholder:text-muted-foreground/40 placeholder:font-normal"
+                      className="w-full h-12 rounded-xl bg-muted border-none pl-4 pr-14 text-base font-bold text-foreground outline-none focus:ring-2 focus:ring-primary/25 placeholder:text-muted-foreground placeholder:font-normal"
                     />
                   </div>
                   <div className="flex gap-2 mt-2">
@@ -313,7 +336,7 @@ export default function Browse() {
                         onClick={() => setMaxPrice(String(v))}
                         className={`flex-1 py-1.5 rounded-xl text-xs font-black transition-colors ${
                           maxPrice === String(v)
-                            ? "bg-primary text-white"
+                            ? "bg-primary text-primary-foreground"
                             : "bg-primary/10 text-primary hover:bg-primary/20"
                         }`}
                       >
@@ -336,7 +359,7 @@ export default function Browse() {
                   <Button
                     type="button"
                     onClick={applyFilters}
-                    className="flex-[2] h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-base shadow-[0_4px_14px_rgba(124,58,237,0.3)]"
+                    className="flex-[2] h-14 rounded-2xl btn-signature font-bold text-base"
                   >
                     {t("applyFilters")}
                   </Button>

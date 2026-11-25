@@ -129,6 +129,13 @@ export const api = {
     buyers: (id) => request(`/listings/${id}/buyers`),
   },
 
+  // Conventions, meetups and photoshoots. Listings of an event come from
+  // listings.list({ event: id }).
+  events: {
+    list: () => request("/events"),
+    get: (id) => request(`/events/${id}`),
+  },
+
   users: {
     search: (q) => request(`/auth/search-user?q=${encodeURIComponent(q)}`),
     profile: (username) => request(`/users/${encodeURIComponent(username)}`),
@@ -230,6 +237,18 @@ export const api = {
     featureListing: (id) => request(`/admin/listings/${id}/feature`, { method: "POST" }),
     approveListing: (id) => request(`/admin/listings/${id}/approve`, { method: "POST" }),
     deleteListing:  (id) => request(`/admin/listings/${id}`, { method: "DELETE" }),
+    events: {
+      list: () => request("/admin/events"),
+      create: (body) => request("/admin/events", { method: "POST", body: JSON.stringify(body) }),
+      update: (id, body) => request(`/admin/events/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+      remove: (id) => request(`/admin/events/${id}`, { method: "DELETE" }),
+      // `file` comes from encodeCover. → { cover_url }
+      cover: (id, file) => {
+        const formData = new FormData();
+        formData.append("cover", file);
+        return postForm(`/admin/events/${id}/cover`, formData, "Cover upload failed");
+      },
+    },
   },
 
   // Blocking: members you blocked can't message you (nor you them), and you

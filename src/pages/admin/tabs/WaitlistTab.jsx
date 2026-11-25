@@ -51,7 +51,7 @@ export function WaitlistTab() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-md shadow-violet-200">
+          <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-lavender to-lavender flex items-center justify-center shadow-md shadow-lavender">
             <TrendingUp size={18} className="text-white" />
           </div>
           <div>
@@ -60,16 +60,16 @@ export function WaitlistTab() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-2xl bg-card border border-violet-200 dark:border-violet-900/60 px-4 py-2.5 shadow-sm">
-            <span className="text-[11px] font-bold text-violet-500 uppercase tracking-wide">სულ გამომწერი</span>
-            <span className="text-[22px] font-black text-violet-600 leading-none tabular-nums">
+          <div className="flex items-center gap-2 rounded-2xl bg-card border border-lavender dark:border-lavender/60 px-4 py-2.5 shadow-sm">
+            <span className="text-[11px] font-bold text-lavender-ink uppercase tracking-wide">სულ გამომწერი</span>
+            <span className="text-[22px] font-black text-lavender-ink leading-none tabular-nums">
               {loading ? "—" : rows.length}
             </span>
           </div>
           <button
             onClick={fetchWaitlist}
             disabled={loading}
-            className="h-10 w-10 rounded-xl border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-violet-300 transition-all disabled:opacity-50 active:scale-95"
+            className="h-10 w-10 rounded-xl border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-lavender transition-all disabled:opacity-50 active:scale-95"
           >
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           </button>
@@ -80,11 +80,11 @@ export function WaitlistTab() {
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
         {loading ? (
           <div className="flex items-center justify-center py-20 text-muted-foreground text-[13px] font-medium gap-2">
-            <span className="h-4 w-4 rounded-full border-2 border-violet-400 border-t-transparent animate-spin" />
+            <span className="h-4 w-4 rounded-full border-2 border-lavender border-t-transparent animate-spin" />
             Loading…
           </div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-2 text-rose-500">
+          <div className="flex flex-col items-center justify-center py-20 gap-2 text-blush-ink">
             <p className="text-[13px] font-medium">{error}</p>
           </div>
         ) : rows.length === 0 ? (
@@ -113,11 +113,11 @@ export function WaitlistTab() {
                     initial={{ opacity: 0, x: -6 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ duration: 0.15, delay: Math.min(i * 0.02, 0.3) }}
-                    className="grid grid-cols-[1fr_auto_auto] gap-4 items-center px-5 py-3 hover:bg-violet-50/40 dark:hover:bg-violet-900/10 transition-colors"
+                    className="grid grid-cols-[1fr_auto_auto] gap-4 items-center px-5 py-3 hover:bg-lavender-soft/40 dark:hover:bg-lavender/10 transition-colors"
                   >
                     {/* Email */}
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-7 w-7 rounded-full bg-gradient-to-br from-violet-400 to-purple-500 flex items-center justify-center shrink-0">
+                      <div className="h-7 w-7 rounded-full bg-gradient-to-br from-lavender to-lavender flex items-center justify-center shrink-0">
                         <span className="text-white text-[10px] font-black">
                           {row.email.charAt(0).toUpperCase()}
                         </span>
@@ -157,7 +157,7 @@ export function WaitlistTab() {
                       {row.vip_invited ? (
                         <span
                           title={fmtDate(row.vip_invited_at) ?? ""}
-                          className="text-[11px] font-semibold text-violet-400 bg-violet-50 border border-violet-200 dark:bg-violet-900/30 dark:border-violet-800 rounded-lg px-2.5 py-1 whitespace-nowrap cursor-default"
+                          className="text-[11px] font-semibold text-lavender-ink bg-lavender-soft border border-lavender dark:bg-lavender/30 dark:border-lavender rounded-lg px-2.5 py-1 whitespace-nowrap cursor-default"
                         >
                           VIP ✓
                         </span>
@@ -165,7 +165,7 @@ export function WaitlistTab() {
                         <button
                           onClick={() => handleVipInvite(row)}
                           disabled={!!busy}
-                          className="flex items-center gap-1 text-[11.5px] font-bold text-white bg-gradient-to-r from-violet-500 to-purple-600 hover:opacity-90 rounded-lg px-2.5 py-1 shadow-sm shadow-violet-200 transition-all disabled:opacity-50 active:scale-95 whitespace-nowrap"
+                          className="flex items-center gap-1 text-[11.5px] font-bold text-white bg-gradient-to-r from-lavender to-lavender hover:opacity-90 rounded-lg px-2.5 py-1 shadow-sm shadow-lavender transition-all disabled:opacity-50 active:scale-95 whitespace-nowrap"
                         >
                           {vipBusy
                             ? <span className="h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />

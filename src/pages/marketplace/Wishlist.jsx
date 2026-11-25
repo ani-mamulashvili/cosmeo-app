@@ -46,7 +46,7 @@ export default function Wishlist() {
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
           <div className="flex-1 min-w-0">
-            <h1 className="text-2xl max-[379px]:text-xl max-[339px]:text-base font-black text-foreground truncate">{t("wl_title")}</h1>
+            <h1 className="type-title text-foreground truncate max-[339px]:text-lg">{t("wl_title")}</h1>
             <p className="text-sm max-[399px]:text-xs font-bold text-primary mt-0.5 truncate">
               {loading ? "…" : t("wl_count", { count: wishlist.length })}
             </p>
@@ -63,7 +63,7 @@ export default function Wishlist() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("wl_filter")}
-              className="w-full pl-11 pr-10 h-12 rounded-2xl bg-muted text-sm font-medium placeholder:text-muted-foreground/60 border-none outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
+              className="w-full pl-11 pr-10 h-12 rounded-2xl bg-muted text-sm font-medium placeholder:text-muted-foreground border-none outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
             />
             <AnimatePresence>
               {search && (
@@ -103,12 +103,12 @@ export default function Wishlist() {
             >
               <Heart className="h-10 w-10 text-secondary" />
             </motion.div>
-            <h2 className="text-2xl font-black text-foreground mb-2">{t("wl_empty_title")}</h2>
+            <h2 className="type-title text-foreground mb-2">{t("wl_empty_title")}</h2>
             <p className="text-muted-foreground font-medium max-w-[210px] leading-relaxed">
               {t("wl_empty_body")}
             </p>
             <Link href="/browse">
-              <button className="mt-6 px-6 py-3 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-sm shadow-md hover:opacity-90 transition-opacity">
+              <button className="mt-6 px-6 py-3 rounded-2xl btn-signature font-bold text-sm hover:opacity-90 transition-opacity">
                 {t("msg_browse")}
               </button>
             </Link>

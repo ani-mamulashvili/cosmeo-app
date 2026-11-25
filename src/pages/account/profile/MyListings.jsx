@@ -115,7 +115,7 @@ export function MyListings() {
         <p className="text-sm text-muted-foreground mb-4">{t("startSelling")}</p>
         <button
           onClick={() => setLocation("/sell")}
-          className="px-6 py-3 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-sm shadow-md hover:opacity-90 transition-opacity"
+          className="px-6 py-3 rounded-2xl btn-signature font-bold text-sm hover:opacity-90 transition-opacity"
         >
           {t("createListing")}
         </button>
@@ -131,7 +131,7 @@ export function MyListings() {
           onClick={() => setTab("active")}
           className={`flex-1 py-2 rounded-2xl text-sm font-extrabold transition-all ${
             tab === "active"
-              ? "bg-primary text-white shadow-sm"
+              ? "bg-primary text-primary-foreground shadow-sm"
               : "bg-muted text-muted-foreground hover:bg-muted/80"
           }`}
         >
@@ -141,7 +141,7 @@ export function MyListings() {
           onClick={() => setTab("sold")}
           className={`flex-1 py-2 rounded-2xl text-sm font-extrabold transition-all ${
             tab === "sold"
-              ? "bg-amber-500 text-white shadow-sm"
+              ? "bg-primary text-primary-foreground shadow-sm"
               : "bg-muted text-muted-foreground hover:bg-muted/80"
           }`}
         >
@@ -188,7 +188,7 @@ export function MyListings() {
                         />
                       ) : null}
                       <div
-                        className="h-full w-full bg-gradient-to-br from-primary/10 to-secondary/10 items-center justify-center"
+                        className="h-full w-full bg-gradient-to-br from-lavender-soft to-info-soft items-center justify-center"
                         style={{ display: img ? "none" : "flex" }}
                       >
                         <Tag className="h-5 w-5 text-primary/40" />
@@ -198,7 +198,7 @@ export function MyListings() {
                       <p className="font-extrabold text-sm text-foreground line-clamp-1 leading-tight">{l.title}</p>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
                         {l.awaiting_payment ? (
-                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-700" data-testid={`awaiting-${l.id}`}>{t("pay_waiting")}</span>
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-info-soft text-info-ink" data-testid={`awaiting-${l.id}`}>{t("pay_waiting")}</span>
                         ) : (
                           <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-green-100 text-green-700">{t("pr_active")}</span>
                         )}
@@ -215,7 +215,7 @@ export function MyListings() {
                         <button
                           onClick={() => payExtra(l)}
                           disabled={payingId === l.id}
-                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-400 text-white text-[11px] font-black hover:bg-amber-500 transition-colors whitespace-nowrap disabled:opacity-50"
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gold text-on-pastel text-[11px] font-black hover:brightness-95 transition-colors whitespace-nowrap disabled:opacity-50"
                           data-testid={`pay-${l.id}`}
                         >
                           {t("pay_extra_btn", { price: payments.products.extra_listing.amount })}
@@ -290,10 +290,10 @@ export function MyListings() {
                         />
                       ) : null}
                       <div
-                        className="h-full w-full bg-gradient-to-br from-amber-50 to-orange-50 items-center justify-center"
+                        className="h-full w-full bg-muted items-center justify-center"
                         style={{ display: img ? "none" : "flex" }}
                       >
-                        <Tag className="h-5 w-5 text-amber-400/60" />
+                        <Tag className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
                         <span className="text-[9px] font-black text-white bg-black/50 px-1.5 py-0.5 rounded-full tracking-wider">SOLD</span>
@@ -302,7 +302,7 @@ export function MyListings() {
                     <div className="flex-1 min-w-0">
                       <p className="font-extrabold text-sm text-foreground line-clamp-1 leading-tight">{l.title}</p>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">{t("pr_sold")}</span>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{t("pr_sold")}</span>
                         {l.price && l.is_for_sale && (
                           <span className="text-xs font-bold text-muted-foreground line-through"><Price value={l.price} /></span>
                         )}

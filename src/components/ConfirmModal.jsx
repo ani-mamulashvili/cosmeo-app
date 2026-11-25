@@ -110,7 +110,7 @@ export default function ConfirmModal({
             >
               <ResolvedIcon className="h-7 w-7" />
             </div>
-            <h2 id="confirm-modal-title" className="text-center text-xl font-black text-foreground mb-1.5">
+            <h2 id="confirm-modal-title" className="type-heading text-center text-foreground mb-1.5">
               {title}
             </h2>
             {description && (
@@ -135,11 +135,11 @@ export default function ConfirmModal({
                 type="button"
                 onClick={() => { if (!loading) onConfirm?.(); }}
                 disabled={loading}
-                className={`flex-1 h-12 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 disabled:pointer-events-none ${
-                  isDestructive
-                    ? "bg-gradient-to-r from-red-500 to-red-600 hover:opacity-90 shadow-[0_8px_20px_rgba(239,68,68,0.25)]"
-                    : "bg-gradient-to-r from-cta-from to-cta-to hover:opacity-90"
-                }`}
+                className={`flex-1 h-12 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 disabled:pointer-events-none ${
+ isDestructive
+ ?"bg-gradient-to-r from-red-500 to-red-600 hover:opacity-90 shadow-[0_8px_20px_rgba(239,68,68,0.25)]"
+ :"btn-signature hover:opacity-90"
+ }`}
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {loading ? t("processing", "Processing…") : (confirmLabel || t("confirm", "Confirm"))}

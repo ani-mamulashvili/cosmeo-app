@@ -114,7 +114,7 @@ export default function NotificationBell() {
         <Bell className="h-4 w-4 text-foreground" />
         {unreadCount > 0 && (
           <span
-            className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-pink-500 text-white text-[9px] font-bold flex items-center justify-center shadow-[0_0_8px_rgba(236,72,153,0.8)]"
+            className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-blush text-on-pastel text-[9px] font-bold flex items-center justify-center shadow-[0_0_8px_rgba(236,72,153,0.8)]"
             data-testid="badge-unread-count"
           >
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -124,15 +124,15 @@ export default function NotificationBell() {
 
       {open && (
         <div
-          className="absolute right-0 top-[calc(100%+8px)] w-80 max-w-[90vw] rounded-2xl bg-zinc-900 border border-zinc-800 shadow-2xl overflow-hidden z-[100]"
+          className="absolute right-0 top-[calc(100%+8px)] w-80 max-w-[90vw] rounded-2xl bg-popover border border-border shadow-2xl overflow-hidden z-[100]"
           data-testid="dropdown-notifications"
         >
-          <div className="px-4 py-3 border-b border-zinc-800">
-            <span className="text-sm font-bold text-white">{t("notifications")}</span>
+          <div className="px-4 py-3 border-b border-border">
+            <span className="text-sm font-bold text-foreground">{t("notifications")}</span>
           </div>
           <div className="max-h-96 overflow-y-auto no-scrollbar">
             {notifications.length === 0 ? (
-              <div className="px-4 py-8 text-center text-sm text-zinc-500">
+              <div className="px-4 py-8 text-center text-sm text-muted-foreground">
                 {t("notificationsEmpty")}
               </div>
             ) : (
@@ -154,24 +154,24 @@ export default function NotificationBell() {
                     <button
                       type="button"
                       onClick={() => handleNotificationClick(n)}
-                      className={`w-full text-left px-4 py-3 border-b border-zinc-800/60 last:border-b-0 transition-colors hover:bg-zinc-800/60 ${
-                        !n.is_read ? "bg-zinc-800/30" : ""
+                      className={`w-full text-left px-4 py-3 border-b border-border/70 last:border-b-0 transition-colors hover:bg-muted ${
+                        !n.is_read ? "bg-lavender-soft/60" : ""
                       }`}
                     >
                       <div className="flex items-start gap-2">
                         {!n.is_read && (
-                          <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-pink-500 shrink-0" />
+                          <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-blush shrink-0" />
                         )}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[10px] font-bold uppercase tracking-wide text-primary">
                               {t(`notif_${n.type}`, { defaultValue: n.type })}
                             </span>
-                            <span className="text-[10px] text-zinc-500 shrink-0">
+                            <span className="text-[10px] text-muted-foreground shrink-0">
                               {timeAgo(n.created_at)}
                             </span>
                           </div>
-                          <p className="text-[13px] text-zinc-200 leading-snug mt-0.5 pr-4">
+                          <p className="text-[13px] text-foreground leading-snug mt-0.5 pr-4">
                             {localizedMessage(n, i18n.language)}
                           </p>
                         </div>
@@ -186,8 +186,8 @@ export default function NotificationBell() {
                       className={[
                         "absolute top-2 right-2 z-10",
                         "h-5 w-5 rounded-full flex items-center justify-center",
-                        "bg-zinc-700/70 hover:bg-red-500/80",
-                        "text-zinc-400 hover:text-white",
+                        "bg-muted hover:bg-destructive/80",
+                        "text-muted-foreground hover:text-destructive-foreground",
                         "transition-all duration-150",
                         // Hidden until the row is hovered
                         "opacity-0 group-hover:opacity-100",

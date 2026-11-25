@@ -103,7 +103,7 @@ export default function ReportSheet({ open, onClose, conversationId, reportedUse
               {step === "pick" && (
                 <div className="px-5 pt-5 pb-6">
                   <div className="flex items-center justify-between mb-3">
-                    <h2 className="font-extrabold text-[17px]">{t("report_sheet_title")}</h2>
+                    <h2 className="type-heading">{t("report_sheet_title")}</h2>
                     <button onClick={onClose} className="p-1.5 rounded-xl hover:bg-muted">
                       <X size={18} className="text-muted-foreground" />
                     </button>
@@ -136,7 +136,7 @@ export default function ReportSheet({ open, onClose, conversationId, reportedUse
                     <button onClick={() => setStep("pick")} className="p-1.5 rounded-xl hover:bg-muted">
                       <ChevronLeft size={18} className="text-muted-foreground" />
                     </button>
-                    <h2 className="font-extrabold text-[17px]">{t("report_detail_title")}</h2>
+                    <h2 className="type-heading">{t("report_detail_title")}</h2>
                   </div>
                   <div className="rounded-2xl bg-primary/8 border border-primary/20 px-3 py-2 mb-4 text-[12.5px] text-primary font-semibold">
                     {t(reason)}
@@ -153,7 +153,7 @@ export default function ReportSheet({ open, onClose, conversationId, reportedUse
                   <button
                     onClick={submit}
                     disabled={submitting}
-                    className="mt-3 w-full py-3.5 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-extrabold text-[14px] disabled:opacity-50 transition-opacity shadow-md"
+                    className="mt-3 w-full py-3.5 rounded-2xl btn-signature font-extrabold text-[14px] disabled:opacity-50 transition-opacity"
                   >
                     {submitting ? (
                       <span className="flex items-center justify-center gap-2">
@@ -173,7 +173,7 @@ export default function ReportSheet({ open, onClose, conversationId, reportedUse
                   <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
                     <CheckCircle2 size={32} className="text-primary" />
                   </div>
-                  <h2 className="font-extrabold text-[18px] mb-2">{t("report_done_title")}</h2>
+                  <h2 className="type-heading mb-2">{t("report_done_title")}</h2>
                   <p className="text-[13.5px] text-muted-foreground max-w-[280px] leading-relaxed">
                     {t("report_done_desc")}
                   </p>

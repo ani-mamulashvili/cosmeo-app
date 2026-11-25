@@ -43,6 +43,21 @@ Worth knowing:
   clearly explicit or violent pictures are refused, costumes and props are fine. If the AI is
   missing or fails, uploads go through (logged). `IMAGE_CHECK="off"` switches it off. Local runs
   and tests use `--local` / `remoteBindings: false`, so they never call the real AI.
+- **Events:** admins add conventions, meetups and photoshoots in the admin dashboard
+  (Events tab, `worker/routes/adminEvents.js`); members see them at `/events` and can tag a
+  listing "for event X" in the Sell form (`listings.event_id`, migration 0012). The catalog
+  sorts by newest or price (`/api/listings?sort=price_asc|price_desc`).
+- **Look and feel:** one palette — lavender (main), light blue (rentals, links, info), light
+  pink (likes, badges), gold only for "top" and boosts — defined once as colour tokens in
+  `src/index.css` and named in `tailwind.config.js` (`lavender`, `info`, `blush`, `gold`, each
+  with `soft` and `ink`). Pastels are backgrounds; text uses the `ink` shades (all pass
+  contrast, light and dark). The signature gradient (`.btn-signature`, `.bg-signature`) is only
+  for main buttons and highlights. Five text sizes: `.type-display` (big headlines, Fredoka +
+  Noto Sans Georgian, served from `public/fonts/`), `.type-title`, `.type-heading`,
+  `.type-body`, `.type-caption`. Georgian texts speak to the member as "შენ".
+- **Logo:** `src/lib/brand.js` holds the artwork; `Logo` (moon + wordmark, always links home),
+  `BrandMark` (bold for small sizes, `variant="fine"` for large) and `Wordmark` use it. After
+  changing it, run `node scripts/make-icons.mjs` to rebuild the favicon and app icons.
 - A **daily job** (03:17 UTC) counts photos no listing uses
   (`worker/jobs/cleanupMedia.js`); it deletes nothing unless `MEDIA_CLEANUP=delete`.
 
@@ -63,6 +78,7 @@ src/                         website (React)
     admin/                   admin sign-in and dashboard
       tabs/                  one file per dashboard tab
     info/                    terms & safety, waitlist landing page
+    events/                  events list and event page
   components/                parts used on several pages (ui/ = basic building blocks)
   context/ hooks/ lib/       sign-in state, theme, API client, photos, helpers
   locales/{ka,en}/           all texts, Georgian first
@@ -71,9 +87,9 @@ worker/                      API on Cloudflare (Hono)
   lib/ middleware/ jobs/     helpers, access checks, the daily clean-up job
 migrations/                  database changes, applied in order (0001, 0002, …)
 shared/                      code used by both website and API (listing title rules)
-scripts/                     bootstrap-admin.mjs (first admin)
+scripts/                     bootstrap-admin.mjs (first admin), make-icons.mjs (favicon + app icons)
 tests/worker/                automated tests (local only)
-public/                      icons, logos, Cloudflare headers
+public/                      icons, share picture, headline font, Cloudflare headers
 wrangler.jsonc               Worker settings: bindings, domains, schedule (no secrets here)
 eslint.config.js             code checker settings (`npm run lint`)
 ```

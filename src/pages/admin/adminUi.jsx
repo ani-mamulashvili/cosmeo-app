@@ -75,7 +75,7 @@ export function Avatar({ username, avatarUrl, size = "h-9 w-9" }) {
     return <img src={avatarUrl} alt={username} className={`${size} rounded-full object-cover`} />;
   }
   return (
-    <div className={`${size} rounded-full bg-gradient-to-br from-cta-from to-cta-to flex items-center justify-center text-white font-black text-xs shrink-0`}>
+    <div className={`${size} rounded-full btn-signature flex items-center justify-center font-black text-xs shrink-0`}>
       {username?.charAt(0).toUpperCase()}
     </div>
   );

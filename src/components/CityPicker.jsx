@@ -41,13 +41,13 @@ export default function CityPicker({ value, onChange, showAny = false }) {
         }`}
       >
         <span className="flex items-center gap-2.5">
-          <MapPin className={`h-4 w-4 shrink-0 ${selected ? "text-primary" : "text-muted-foreground/50"}`} />
+          <MapPin className={`h-4 w-4 shrink-0 ${selected ? "text-primary" : "text-muted-foreground"}`} />
           {selected ? (
             <span className="text-foreground font-bold">
               {selected.flag} {t(selected.key)}
             </span>
           ) : (
-            <span className="text-muted-foreground/60">
+            <span className="text-muted-foreground">
               {showAny ? t("anyCity") : t("selectCity")}
             </span>
           )}
@@ -68,14 +68,14 @@ export default function CityPicker({ value, onChange, showAny = false }) {
           >
             <div className="px-3 pt-3 pb-2">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/60" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <input
                   autoFocus
                   type="text"
                   value={query}
                   onChange={e => setQuery(e.target.value)}
                   placeholder={t("searchCities")}
-                  className="w-full h-9 pl-8 pr-3 rounded-xl bg-muted text-sm font-medium outline-none placeholder:text-muted-foreground/50"
+                  className="w-full h-9 pl-8 pr-3 rounded-xl bg-muted text-sm font-medium outline-none placeholder:text-muted-foreground"
                 />
               </div>
             </div>

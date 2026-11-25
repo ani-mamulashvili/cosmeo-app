@@ -7,7 +7,7 @@ export function InfoSection({ icon: Icon, title, hasContent, children }) {
   return (
     <div className="rounded-3xl bg-card/80 backdrop-blur-sm border border-border/40 card-shadow p-5 sm:p-6">
       <div className="flex items-center gap-2.5 mb-4">
-        <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-primary/15 to-secondary/15 flex items-center justify-center shrink-0">
+        <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-lavender-soft to-info-soft flex items-center justify-center shrink-0">
           <Icon className="h-4 w-4 text-primary" />
         </div>
         <h3 className="text-base font-black text-foreground">{title}</h3>

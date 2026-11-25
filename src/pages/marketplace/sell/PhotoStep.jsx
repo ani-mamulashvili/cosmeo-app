@@ -11,7 +11,7 @@ export function PhotoStep({ form }) {
   } = form;
   return (
     <>
-      <h2 className="text-2xl font-black text-foreground">{t("whatAreYouSelling")}</h2>
+      <h2 className="type-title text-foreground">{t("whatAreYouSelling")}</h2>
 
       {/* A half-finished listing was kept from last time */}
       {draftRestored && (
@@ -100,8 +100,8 @@ export function PhotoStep({ form }) {
               {uploadedImages.length > 1 && img.status !== "uploading" && (
                 <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1">
                   {i === 0 ? (
-                    <span className="h-6 px-2 rounded-full bg-primary text-white text-[10px] font-bold flex items-center gap-1" data-testid="cover-badge">
-                      <Star className="h-3 w-3 fill-white" />{t("sl_cover")}
+                    <span className="h-6 px-2 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center gap-1" data-testid="cover-badge">
+                      <Star className="h-3 w-3 fill-current" />{t("sl_cover")}
                     </span>
                   ) : (
                     <button type="button" onClick={() => makeCover(i)} aria-label={t("sl_make_cover")} title={t("sl_make_cover")}
@@ -145,7 +145,7 @@ export function PhotoStep({ form }) {
 
         {/* Real photos only — one quiet line */}
         <p className="mt-3 flex items-start gap-1.5 text-[11.5px] font-semibold text-muted-foreground leading-snug">
-          <Camera className="h-3.5 w-3.5 shrink-0 mt-px text-amber-500" />
+          <Camera className="h-3.5 w-3.5 shrink-0 mt-px text-info-ink" />
           {t("sl_real_photos")}
         </p>
       </div>

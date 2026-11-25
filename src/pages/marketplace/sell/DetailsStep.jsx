@@ -1,5 +1,7 @@
-// Sell form — Step 2 of 3: title, description, fandom, size, brand, city.
+// Sell form — Step 2 of 3: title, description, fandom, size, brand, event, city.
 import CityPicker from "@/components/CityPicker";
+import { useTranslation } from "react-i18next";
+import { formatEventDates } from "@/lib/events";
 import { Input } from "@/components/ui/input";
 import { BRAND_OPTIONS } from "./sellOptions";
 
@@ -7,11 +9,13 @@ export function DetailsStep({ form }) {
   const {
     t, city, setCity, brand, setBrand, register, errors, activeCat,
     SIZE_OPTIONS, sizeOption, setSizeOption, sizeCustom, setSizeCustom,
+    eventId, setEventId, eventOptions,
   } = form;
+  const { i18n } = useTranslation();
   return (
     <>
       <div>
-        <h2 className="text-2xl font-black text-foreground mb-1">{t("tellBuyersMore")}</h2>
+        <h2 className="type-title text-foreground mb-1">{t("tellBuyersMore")}</h2>
         <p className="text-sm text-muted-foreground font-medium">
           {activeCat && <>{t(activeCat.labelKey)} · </>}{t("goodTitles")}
         </p>
@@ -38,7 +42,7 @@ export function DetailsStep({ form }) {
             aria-invalid={!!errors.description}
             placeholder={t("sl_ph_desc")}
             rows={4}
-            className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-primary/25 placeholder:text-muted-foreground/50 leading-relaxed transition-shadow"
+            className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-primary/25 placeholder:text-muted-foreground leading-relaxed transition-shadow"
           />
           {errors.description && <p className="text-xs text-error font-medium">{errors.description.message}</p>}
         </div>
@@ -108,6 +112,29 @@ export function DetailsStep({ form }) {
             ))}
           </select>
         </div>
+
+        {/* For an event? (only when there are events to choose from) */}
+        {eventOptions.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-bold text-foreground" htmlFor="sell-event">
+              {t("sl_event")}
+              <span className="text-muted-foreground font-normal ml-2 text-xs">{t("optional")}</span>
+            </label>
+            <select
+              id="sell-event"
+              value={eventId}
+              onChange={e => setEventId(e.target.value)}
+              className="bg-muted border-none h-12 rounded-xl text-sm font-medium px-3.5 outline-none focus:ring-2 focus:ring-primary/25 text-foreground"
+              data-testid="event-select"
+            >
+              <option value="">{t("sl_event_none")}</option>
+              {eventOptions.map(ev => (
+                <option key={ev.id} value={String(ev.id)}>{ev.title} · {formatEventDates(ev.starts_on, ev.ends_on, i18n.language)}</option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">{t("sl_event_hint")}</p>
+          </div>
+        )}
 
         {/* Location */}
         <div className="flex flex-col gap-1.5">

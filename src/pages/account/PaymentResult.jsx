@@ -46,7 +46,7 @@ export default function PaymentResult() {
       {done ? <CheckCircle2 className="h-16 w-16 text-green-500" />
         : failed ? <XCircle className="h-16 w-16 text-red-500" />
         : <Loader2 className="h-12 w-12 text-primary animate-spin" />}
-      <h1 className="text-xl font-black text-foreground">
+      <h1 className="type-title text-foreground">
         {done ? t("pay_done") : failed ? t("pay_failed") : gaveUp ? t("pay_still_checking") : t("pay_checking")}
       </h1>
       {done && (

@@ -18,7 +18,8 @@ import { payNow } from "@/lib/payNow";
 // editId: the listing being edited (the form opens with its values and
 // "Publish" saves the changes), or nothing for a new listing.
 // extra: over the free 3 — the listing is created hidden and the member pays for it.
-export function useSellForm({ editId = null, extra = false } = {}) {
+// initialEventId: /sell?event=5 (from an event page) pre-selects that event.
+export function useSellForm({ editId = null, extra = false, initialEventId = null } = {}) {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const { t } = useTranslation();
@@ -41,6 +42,16 @@ export function useSellForm({ editId = null, extra = false } = {}) {
   const [salePrice, setSalePrice] = useState("");
   const [rentPrice, setRentPrice] = useState("");
   const [brand, setBrand] = useState("");
+  // Optional "for event X" tag: upcoming events to choose from (+ the edited
+  // listing's own event, even when it's over).
+  const [eventId, setEventId] = useState(initialEventId ? String(initialEventId) : "");
+  const [eventOptions, setEventOptions] = useState([]);
+  useEffect(() => {
+    api.events.list().then((list) => setEventOptions((prev) => {
+      const extra = prev.filter((e) => !list.some((x) => x.id === e.id));
+      return [...(list || []), ...extra];
+    })).catch(() => {});
+  }, []);
 
   // ── Rental-specific fields ──────────────────────────────────────────────
   // Only ever shown/used when isForRent is true — see the conditional block
@@ -377,6 +388,11 @@ export function useSellForm({ editId = null, extra = false } = {}) {
       setSalePrice(l.price ?? "");
       setRentPrice(l.rent_price ?? "");
       setBrand(l.brand || "");
+      setEventId(l.event_id ? String(l.event_id) : "");
+      if (l.event_id) {
+        setEventOptions((prev) => prev.some((e) => e.id === l.event_id) ? prev
+          : [...prev, { id: l.event_id, title: l.event_title, starts_on: l.event_starts_on, ends_on: l.event_ends_on }]);
+      }
       setDepositAmount(l.deposit_amount ?? "");
       setRentalDuration(l.rental_duration || "");
       setRentalDurationCustom(l.rental_duration_custom || "");
@@ -509,6 +525,7 @@ export function useSellForm({ editId = null, extra = false } = {}) {
         care_instructions:      isForRent ? careInstructions : "",
         delivery_method:        deliveryMethod,
         damage_policy:          isForRent ? damagePolicy : "",
+        event_id:               eventId ? Number(eventId) : null,
         images,
       };
       if (editId) {
@@ -551,7 +568,7 @@ export function useSellForm({ editId = null, extra = false } = {}) {
   const draftFields = {
     category, city, isForSale, isForRent, salePrice, rentPrice, brand, depositAmount, rentalDuration,
     rentalDurationCustom, sizeOption, sizeCustom, heightRange, measurements, shoeSize, includedItems,
-    condition, careInstructions, deliveryMethod, damagePolicy,
+    condition, careInstructions, deliveryMethod, damagePolicy, eventId,
   };
   const DRAFT_SETTERS = {
     category: setCategory, city: setCity, isForSale: setIsForSale, isForRent: setIsForRent,
@@ -559,7 +576,7 @@ export function useSellForm({ editId = null, extra = false } = {}) {
     rentalDuration: setRentalDuration, rentalDurationCustom: setRentalDurationCustom, sizeOption: setSizeOption,
     sizeCustom: setSizeCustom, heightRange: setHeightRange, measurements: setMeasurements, shoeSize: setShoeSize,
     includedItems: setIncludedItems, condition: setCondition, careInstructions: setCareInstructions,
-    deliveryMethod: setDeliveryMethod, damagePolicy: setDamagePolicy,
+    deliveryMethod: setDeliveryMethod, damagePolicy: setDamagePolicy, eventId: setEventId,
   };
   const [title = "", description = "", fandom = ""] = watch(["title", "description", "fandom"]);
   const doneImages = uploadedImages.filter((img) => img.status === "done" && img.url).map((img) => img.url);
@@ -570,6 +587,8 @@ export function useSellForm({ editId = null, extra = false } = {}) {
     const d = loadDraft(user.id);
     if (d) {
       for (const [k, set] of Object.entries(DRAFT_SETTERS)) if (k in d) set(d[k]);
+      // Coming from an event page wins over the remembered draft's event.
+      if (initialEventId) setEventId(String(initialEventId));
       if (Array.isArray(d.images)) setUploadedImages(d.images.map((url) => ({ id: url, url, previewUrl: null, status: "done" })));
       reset({ title: d.title || "", description: d.description || "", fandom: d.fandom || "" });
       setDraftRestored(true);
@@ -605,6 +624,7 @@ export function useSellForm({ editId = null, extra = false } = {}) {
   return {
     setLocation, t, step, direction, category, setCategory, city, setCity, isForSale, setIsForSale,
     isForRent, setIsForRent, salePrice, setSalePrice, rentPrice, setRentPrice, brand, setBrand,
+    eventId, setEventId, eventOptions,
     depositAmount, setDepositAmount, rentalDuration, setRentalDuration, rentalDurationCustom,
     setRentalDurationCustom, sizeOption, setSizeOption, sizeCustom, setSizeCustom, heightRange,
     setHeightRange, measurements, setMeasurements, shoeSize, setShoeSize, includedItems, condition,

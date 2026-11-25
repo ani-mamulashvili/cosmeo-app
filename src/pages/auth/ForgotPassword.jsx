@@ -53,7 +53,7 @@ export default function ForgotPassword() {
               className="h-16 w-16 rounded-[1.25rem] flex items-center justify-center"
               style={s.iconBoxPurple}
             >
-              <Mail className="h-8 w-8" style={{ color: s.isDark ? "#d8b4fe" : "#7c3aed" }} strokeWidth={1.5} />
+              <Mail className="h-8 w-8" style={{ color: s.isDark ? "#C3B4F8" : "#5D4DBA" }} strokeWidth={1.5} />
             </div>
           </div>
 
@@ -112,7 +112,7 @@ export default function ForgotPassword() {
           )}
           {loading ? (
             <span className="flex items-center justify-center gap-2">
-              <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+              <span className="h-4 w-4 rounded-full border-2 border-on-pastel/30 border-t-on-pastel animate-spin" />
               {t("sending")}
             </span>
           ) : (

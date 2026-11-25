@@ -144,7 +144,7 @@ export default function Settings() {
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
-          <h1 className="text-2xl font-black text-foreground flex-1">{t("editProfile")}</h1>
+          <h1 className="type-title text-foreground flex-1">{t("editProfile")}</h1>
         </div>
       </div>
 
@@ -162,12 +162,12 @@ export default function Settings() {
           >
             <Avatar className="h-24 w-24 border-4 border-white shadow-xl">
               <AvatarImage src={avatarPreview || user.avatar_url} />
-              <AvatarFallback className="bg-gradient-to-br from-cta-from to-cta-to text-white text-2xl font-black">
+              <AvatarFallback className="btn-signature text-2xl font-black">
                 {initial}
               </AvatarFallback>
             </Avatar>
             <div className={`absolute -bottom-1 -right-1 h-8 w-8 rounded-full flex items-center justify-center shadow-md transition-all ${pendingAvatarFile ? "bg-secondary" : "bg-primary"} group-hover:opacity-80`}>
-              <Camera className="h-3.5 w-3.5 text-white" />
+              <Camera className="h-3.5 w-3.5 text-primary-foreground" />
             </div>
             {((isSubmitting && pendingAvatarFile) || isConverting) && (
               <div className="absolute inset-0 rounded-full bg-black/30 flex items-center justify-center">
@@ -226,7 +226,7 @@ export default function Settings() {
               </label>
               {/* The counter only appears near the limit. */}
               {bioValue.length > 150 && (
-                <span className={`text-xs font-bold ${bioValue.length > 180 ? "text-amber-500" : "text-muted-foreground"}`}>
+                <span className={`text-xs font-bold ${bioValue.length > 180 ? "text-blush-ink" : "text-muted-foreground"}`}>
                   {bioValue.length}/200
                 </span>
               )}
@@ -236,7 +236,7 @@ export default function Settings() {
               aria-invalid={!!errors.bio}
               placeholder={t("bioPlaceholder")}
               rows={3}
-              className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-primary/25 placeholder:text-muted-foreground/50 transition-shadow leading-relaxed"
+              className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-primary/25 placeholder:text-muted-foreground transition-shadow leading-relaxed"
             />
             {errors.bio && (
               <p className="text-xs text-error font-medium">{errors.bio.message}</p>
@@ -264,7 +264,7 @@ export default function Settings() {
               </select>
               <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2">
                 <svg width="12" height="7" viewBox="0 0 12 7" fill="none">
-                  <path d="M1 1L6 6L11 1" stroke="#94a3b8" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M1 1L6 6L11 1" stroke="#605D76" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
               </div>
             </div>
@@ -311,7 +311,7 @@ export default function Settings() {
             {user.email_verified ? (
               <Check className="h-4 w-4 text-green-600 shrink-0" aria-label={t("verified")} />
             ) : (
-              <span className="text-[11px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full shrink-0">{t("pending")}</span>
+              <span className="text-[11px] font-bold bg-info-soft text-info-ink px-2 py-0.5 rounded-full shrink-0">{t("pending")}</span>
             )}
           </span>
         </div>
@@ -323,8 +323,8 @@ export default function Settings() {
             disabled={isSubmitting || (!isDirty && !pendingAvatarFile && !saved)}
             className={`w-full h-14 rounded-2xl text-base font-bold shadow-md transition-all duration-300 ${
               saved
-                ? "bg-green-500 hover:bg-green-500 text-white shadow-green-200"
-                : "bg-primary hover:bg-primary/90 text-white"
+                ? "bg-green-500 hover:bg-green-500 text-primary-foreground shadow-green-200"
+                : "bg-primary hover:bg-primary/90 text-primary-foreground"
             }`}
           >
             {isSubmitting ? (

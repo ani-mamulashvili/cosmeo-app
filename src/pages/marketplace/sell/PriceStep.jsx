@@ -15,7 +15,7 @@ export function PriceStep({ form }) {
   } = form;
   return (
     <>
-      <h2 className="text-2xl font-black text-foreground">{t("setYourPrice")}</h2>
+      <h2 className="type-title text-foreground">{t("setYourPrice")}</h2>
 
       {/* Listing type selection error (Sell / Rent) */}
       {listingTypeError && (
@@ -172,7 +172,7 @@ export function PriceStep({ form }) {
           type="button"
           onClick={onPublish}
           disabled={submitting}
-          className="w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-extrabold text-base shadow-[0_4px_20px_rgba(124,58,237,0.3)] hover:opacity-90 transition-opacity disabled:opacity-60"
+          className="w-full h-14 rounded-2xl btn-signature font-extrabold text-base hover:opacity-90 transition-opacity disabled:opacity-60"
         >
           {submitting ? (
             <span className="h-5 w-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />

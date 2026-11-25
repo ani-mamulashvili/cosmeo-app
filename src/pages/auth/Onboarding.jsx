@@ -5,65 +5,67 @@ import { Sparkles, ShoppingCart, Tag, CalendarDays, Palette, ChevronRight } from
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import Wordmark from "@/components/Wordmark";
 
+// Only palette colours: lavender (main), light pink, light blue (rentals).
 const SLIDE_CONFIG = [
   {
-    // Welcome → Pastel Lilac
+    // Welcome → lavender
     icon: Sparkles,
-    iconColor: "text-violet-400",
-    iconBg: "bg-violet-100",
-    gradient: "from-violet-50 via-purple-50 to-fuchsia-50",
-    desktopFrom: "#c8b4f5",
-    desktopTo: "#ddb8f0",
-    accent: "#a98ee0",
+    iconColor: "text-lavender-ink",
+    iconBg: "bg-lavender-soft",
+    gradient: "from-lavender-soft via-lavender-soft to-lavender-soft",
+    desktopFrom: "#B9A7F5",
+    desktopTo: "#D6CCFA",
+    accent: "#5D4DBA",
     titleKey: "slide1Title",
     descKey: "slide1Desc",
   },
   {
-    // Buy → Pastel Pink
+    // Buy → light pink
     icon: ShoppingCart,
-    iconColor: "text-pink-400",
-    iconBg: "bg-pink-100",
-    gradient: "from-pink-50 via-rose-50 to-fuchsia-50",
-    desktopFrom: "#f5b8cc",
-    desktopTo: "#f0c0d8",
-    accent: "#e07aaa",
+    iconColor: "text-blush-ink",
+    iconBg: "bg-blush-soft",
+    gradient: "from-blush-soft via-blush-soft to-blush-soft",
+    desktopFrom: "#F5B8D6",
+    desktopTo: "#F9D3E6",
+    accent: "#AE3870",
     titleKey: "slide2Title",
     descKey: "slide2Desc",
   },
   {
-    // Sell → Pastel Sky Blue
+    // Sell → lavender
     icon: Tag,
-    iconColor: "text-sky-400",
-    iconBg: "bg-sky-100",
-    gradient: "from-sky-50 via-blue-50 to-cyan-50",
-    desktopFrom: "#93c8f0",
-    desktopTo: "#aed8f8",
-    accent: "#5aaee0",
+    iconColor: "text-lavender-ink",
+    iconBg: "bg-lavender-soft",
+    gradient: "from-lavender-soft via-info-soft to-lavender-soft",
+    desktopFrom: "#B9A7F5",
+    desktopTo: "#D6CCFA",
+    accent: "#5D4DBA",
     titleKey: "slide3Title",
     descKey: "slide3Desc",
   },
   {
-    // Rent → Pastel Mint
+    // Rent → light blue (rentals)
     icon: CalendarDays,
-    iconColor: "text-emerald-400",
-    iconBg: "bg-emerald-100",
-    gradient: "from-emerald-50 via-teal-50 to-green-50",
-    desktopFrom: "#88d8c0",
-    desktopTo: "#a0e4cc",
-    accent: "#48b898",
+    iconColor: "text-info-ink",
+    iconBg: "bg-info-soft",
+    gradient: "from-info-soft via-info-soft to-info-soft",
+    desktopFrom: "#A9D4F5",
+    desktopTo: "#CBE5F9",
+    accent: "#1E66A0",
     titleKey: "slide4Title",
     descKey: "slide4Desc",
   },
   {
-    // Commission → Pastel Peach
+    // Commission → light pink
     icon: Palette,
-    iconColor: "text-orange-300",
-    iconBg: "bg-orange-100",
-    gradient: "from-orange-50 via-amber-50 to-rose-50",
-    desktopFrom: "#f5c49a",
-    desktopTo: "#f8d0aa",
-    accent: "#e0986a",
+    iconColor: "text-blush-ink",
+    iconBg: "bg-blush-soft",
+    gradient: "from-blush-soft via-lavender-soft to-blush-soft",
+    desktopFrom: "#F5B8D6",
+    desktopTo: "#F9D3E6",
+    accent: "#AE3870",
     titleKey: "slide5Title",
     descKey: "slide5Desc",
   },
@@ -142,7 +144,7 @@ export default function Onboarding() {
                 <Icon className={`h-16 w-16 ${slide.iconColor}`} strokeWidth={1.5} />
               </div>
               <div className="absolute -z-10 w-64 h-64 rounded-full opacity-20 blur-3xl" style={{ background: slide.accent }} />
-              <h1 className="text-3xl font-black text-foreground mb-3 leading-tight">{t(slide.titleKey)}</h1>
+              <h1 className="type-display text-foreground mb-3">{t(slide.titleKey)}</h1>
               <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">{t(slide.descKey)}</p>
             </motion.div>
           </AnimatePresence>
@@ -166,8 +168,7 @@ export default function Onboarding() {
             <div className="space-y-3">
               <Button
                 onClick={finish}
-                className="w-full h-14 rounded-2xl text-base font-black text-white shadow-xl"
-                style={{ background: `linear-gradient(135deg, ${slide.accent}, #a855f7)` }}
+                className="w-full h-14 rounded-2xl text-base font-black btn-signature"
               >
                 {t("getStarted")}
               </Button>
@@ -178,8 +179,7 @@ export default function Onboarding() {
           ) : (
             <Button
               onClick={() => { setDirection(1); setPage((p) => p + 1); setTimerKey((k) => k + 1); }}
-              className="w-full h-14 rounded-2xl text-base font-black text-white shadow-lg flex items-center justify-center gap-2"
-              style={{ background: `linear-gradient(135deg, ${slide.accent}, #a855f7)` }}
+              className="w-full h-14 rounded-2xl text-base font-black btn-signature flex items-center justify-center gap-2"
             >
               {t("next")}
               <ChevronRight className="h-5 w-5" />
@@ -216,7 +216,7 @@ export default function Onboarding() {
 
           {/* Brand wordmark */}
           <div className="relative z-10 px-12 pt-10">
-            <span className="text-white font-black text-2xl tracking-tight drop-shadow-sm">cosmeo</span>
+            <Wordmark className="h-7" tone="ink" />
           </div>
 
           {/* Slide content — centered */}
@@ -244,7 +244,7 @@ export default function Onboarding() {
                     boxShadow: "0 32px 80px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.3)",
                   }}
                 >
-                  <Icon className="h-24 w-24 text-white" strokeWidth={1.2} />
+                  <Icon className="h-24 w-24 text-on-pastel" strokeWidth={1.2} />
                 </motion.div>
 
                 {/* Title */}
@@ -252,7 +252,7 @@ export default function Onboarding() {
                   initial={{ opacity: 0, y: 18 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.45, delay: 0.1 }}
-                  className="text-5xl font-black text-white mb-5 leading-tight tracking-tight"
+                  className="type-display md:text-5xl text-on-pastel mb-5"
                 >
                   {t(slide.titleKey)}
                 </motion.h2>
@@ -262,7 +262,7 @@ export default function Onboarding() {
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.45, delay: 0.17 }}
-                  className="text-white/80 text-xl leading-relaxed max-w-lg"
+                  className="text-on-pastel/85 text-xl leading-relaxed max-w-lg"
                 >
                   {t(slide.descKey)}
                 </motion.p>
@@ -301,9 +301,9 @@ export default function Onboarding() {
               <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-5 shadow-lg"
                 style={{ background: `linear-gradient(135deg, ${slide.desktopFrom}, ${slide.desktopTo})` }}
               >
-                <Sparkles className="h-6 w-6 text-white" strokeWidth={1.6} />
+                <Sparkles className="h-6 w-6 text-on-pastel" strokeWidth={1.6} />
               </div>
-              <h1 className="text-2xl font-black text-foreground leading-snug">
+              <h1 className="type-title text-foreground">
                 {t("slide1Title")}
               </h1>
             </div>
@@ -329,8 +329,7 @@ export default function Onboarding() {
             <div className="flex flex-col gap-3">
               <Button
                 onClick={finish}
-                className="w-full h-13 rounded-2xl text-base font-black text-white shadow-lg"
-                style={{ background: `linear-gradient(135deg, ${slide.desktopFrom}, ${slide.desktopTo})` }}
+                className="w-full h-13 rounded-2xl text-base font-black btn-signature"
               >
                 {t("getStarted")}
               </Button>

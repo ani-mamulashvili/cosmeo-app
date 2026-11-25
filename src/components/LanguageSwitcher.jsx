@@ -2,8 +2,6 @@ import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 
 const SPRING = { type: "spring", damping: 22, stiffness: 300 };
-const COLOR_ACTIVE   = "#ffffff";
-const COLOR_INACTIVE = "hsl(260, 14%, 52%)";
 
 // Georgian first, then English. Both halves have the SAME width, so the
 // sliding bubble (exactly half of the pill) always sits evenly behind the
@@ -27,9 +25,9 @@ export default function LanguageSwitcher() {
   }
 
   return (
-    <div className="relative grid grid-cols-2 items-center bg-card/80 backdrop-blur-md rounded-full p-[3px] shadow-[0_1px_8px_rgba(124,58,237,0.12)] border border-border/30 shrink-0">
+    <div className="relative grid grid-cols-2 items-center bg-card/80 backdrop-blur-md rounded-full p-[3px] shadow-[0_2px_10px_hsl(var(--lavender)/0.25)] border border-border/30 shrink-0">
       <motion.div
-        className="absolute inset-y-[3px] rounded-full bg-gradient-to-r from-cta-from to-cta-to pointer-events-none z-0"
+        className="absolute inset-y-[3px] rounded-full btn-signature pointer-events-none z-0"
         animate={first ? { left: "3px", right: "50%" } : { left: "50%", right: "3px" }}
         transition={SPRING}
       />
@@ -44,13 +42,14 @@ export default function LanguageSwitcher() {
           className="relative z-10 h-[28px] w-[38px] max-[399px]:w-[34px] rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 flex items-center justify-center"
           data-testid={l.testId}
         >
-          <motion.span
-            className={`block leading-none select-none ${l.labelClass}`}
-            animate={{ color: current === l.code ? COLOR_ACTIVE : COLOR_INACTIVE }}
-            transition={SPRING}
+          {/* Active: deep navy on the pastel bubble; inactive: readable grey. */}
+          <span
+            className={`block leading-none select-none transition-colors duration-200 ${l.labelClass} ${
+              current === l.code ? "text-on-pastel" : "text-muted-foreground"
+            }`}
           >
             {l.label}
-          </motion.span>
+          </span>
         </button>
       ))}
     </div>

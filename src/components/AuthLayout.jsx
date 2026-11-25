@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { ArrowLeft } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import BrandMark from "@/components/BrandMark";
+import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import AuthCosmicBackground from "@/components/AuthCosmicBackground";
@@ -51,7 +52,7 @@ export default function AuthLayout({
       className="fixed inset-0 z-[100] flex flex-col overflow-hidden"
       style={{
         background: isDark
-          ? "linear-gradient(135deg, #0c0a14 0%, #11091a 50%, #0a0c18 100%)"
+          ? "linear-gradient(135deg, #0E0C22 0%, #110F26 50%, #14112E 100%)"
           : "linear-gradient(135deg, hsl(265 45% 96%) 0%, hsl(300 35% 94%) 50%, hsl(250 40% 95%) 100%)",
       }}
     >
@@ -68,19 +69,14 @@ export default function AuthLayout({
             <button
               className="flex items-center gap-1.5 text-[13px] font-semibold transition-opacity hover:opacity-70
                          focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 rounded-lg px-1 py-0.5"
-              style={{ color: isDark ? "rgba(255,255,255,0.45)" : "rgba(109,40,217,0.6)" }}
+              style={{ color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               {backLabel}
             </button>
           </Link>
         ) : (
-          <div
-            className="text-[11px] font-bold tracking-widest uppercase select-none"
-            style={{ color: isDark ? "rgba(255,255,255,0.25)" : "rgba(109,40,217,0.4)" }}
-          >
-            cosmeo
-          </div>
+          <div className={isDark ? "logo-night" : ""}><Logo size="sm" /></div>
         )}
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -110,11 +106,15 @@ export default function AuthLayout({
                 className="absolute inset-0 rounded-full blur-2xl"
                 style={{
                   opacity: isDark ? 0.35 : 0.4,
-                  background: "radial-gradient(circle, #c084fc 0%, #f472b6 55%, transparent 100%)",
+                  background: "radial-gradient(circle, #B9A7F5 0%, #F5B8D6 55%, transparent 100%)",
                   transform: "scale(1.7)",
                 }}
               />
-              <BrandMark className={compact ? "relative h-10 w-10 sm:h-12 sm:w-12" : "relative h-24 w-24 sm:h-28 sm:w-28"} />
+              <span className={isDark ? "logo-night relative block" : "relative block"}>
+                {compact
+                  ? <BrandMark className="h-10 w-10 sm:h-12 sm:w-12" />
+                  : <BrandMark variant="fine" className="h-24 w-24 sm:h-28 sm:w-28" />}
+              </span>
             </motion.div>
 
             {/* Badge pill */}
@@ -125,14 +125,14 @@ export default function AuthLayout({
                 transition={{ delay: 0.2 }}
                 className={`inline-flex items-center gap-2 rounded-full px-4 ${compact ? "py-1 mb-1.5" : "py-1.5 mb-4"}`}
                 style={{
-                  border: "1.5px solid rgba(192,132,252,0.3)",
-                  background: "rgba(168,85,247,0.08)",
+                  border: "1.5px solid rgba(185,167,245,0.3)",
+                  background: "rgba(185,167,245,0.08)",
                 }}
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-purple-400 animate-pulse" />
+                <span className="h-1.5 w-1.5 rounded-full bg-lavender animate-pulse" />
                 <span
                   className="text-[11px] font-bold tracking-widest uppercase"
-                  style={{ color: isDark ? "#d8b4fe" : "#7c3aed" }}
+                  style={{ color: isDark ? "#C3B4F8" : "#5D4DBA" }}
                 >
                   {badge}
                 </span>
@@ -147,8 +147,8 @@ export default function AuthLayout({
                 transition={{ delay: 0.25 }}
                 className={`font-black leading-tight text-center ${compact ? "mb-1 text-lg" : "mb-1.5 text-2xl"}`}
                 style={{
-                  color: isDark ? "#ffffff" : "#1e1b4b",
-                  textShadow: isDark ? "0 0 40px rgba(192,132,252,0.3)" : "none",
+                  color: isDark ? "#ffffff" : "#221E3A",
+                  textShadow: isDark ? "0 0 40px rgba(185,167,245,0.3)" : "none",
                 }}
               >
                 {title}
@@ -162,7 +162,7 @@ export default function AuthLayout({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.3 }}
                 className={`text-[13px] text-center font-medium leading-snug px-2 ${compact ? "mb-2" : "mb-6"}`}
-                style={{ color: isDark ? "rgba(255,255,255,0.45)" : "rgba(109,40,217,0.55)" }}
+                style={{ color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
               >
                 {subtitle}
               </motion.p>
@@ -192,8 +192,8 @@ export default function AuthLayout({
                         ? "rgba(255,255,255,0.04)"
                         : "rgba(255,255,255,0.72)",
                       border: isDark
-                        ? "1px solid rgba(192,132,252,0.12)"
-                        : "1px solid rgba(192,132,252,0.25)",
+                        ? "1px solid rgba(185,167,245,0.12)"
+                        : "1px solid rgba(185,167,245,0.25)",
                       backdropFilter: "blur(16px)",
                       borderRadius: "1.5rem",
                       padding: compact ? "1rem" : "1.5rem",
@@ -221,8 +221,8 @@ export default function AuthLayout({
       {/* ── Bottom wordmark ────────────────────────────────────────── */}
       <div className={`relative z-10 text-center shrink-0 ${compact ? "pb-2" : "pb-4"}`}>
         <p
-          className="text-[11px] tracking-widest font-bold uppercase"
-          style={{ color: isDark ? "rgba(255,255,255,0.12)" : "rgba(109,40,217,0.2)" }}
+          className="text-[12px] font-semibold"
+          style={{ color: isDark ? "rgba(255,255,255,0.6)" : "#605D76" }}
         >
           {t("brand_tagline")}
         </p>

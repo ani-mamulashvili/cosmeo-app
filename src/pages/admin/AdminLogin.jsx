@@ -7,6 +7,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
 import BrandMark from "@/components/BrandMark";
+import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 
@@ -68,7 +69,7 @@ export default function AdminLogin() {
       className="fixed inset-0 z-[100] flex flex-col overflow-hidden"
       style={{
         background: isDark
-          ? "linear-gradient(135deg, #0c0a14 0%, #11091a 50%, #0a0c18 100%)"
+          ? "linear-gradient(135deg, #0E0C22 0%, #110F26 50%, #14112E 100%)"
           : "linear-gradient(135deg, hsl(265 45% 96%) 0%, hsl(300 35% 94%) 50%, hsl(250 40% 95%) 100%)",
       }}
     >
@@ -78,21 +79,21 @@ export default function AdminLogin() {
           className="absolute -top-32 -left-32 h-[500px] w-[500px] rounded-full"
           style={{
             opacity: isDark ? 0.07 : 0.25,
-            background: "radial-gradient(circle, #c084fc 0%, transparent 70%)",
+            background: "radial-gradient(circle, #B9A7F5 0%, transparent 70%)",
           }}
         />
         <div
           className="absolute -bottom-32 -right-16 h-[400px] w-[400px] rounded-full"
           style={{
             opacity: isDark ? 0.06 : 0.18,
-            background: "radial-gradient(circle, #f472b6 0%, transparent 70%)",
+            background: "radial-gradient(circle, #F5B8D6 0%, transparent 70%)",
           }}
         />
         <div
           className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[600px] w-[600px] rounded-full"
           style={{
             opacity: isDark ? 0.04 : 0.12,
-            background: "radial-gradient(circle, #a855f7 0%, transparent 70%)",
+            background: "radial-gradient(circle, #B9A7F5 0%, transparent 70%)",
           }}
         />
       </div>
@@ -107,7 +108,7 @@ export default function AdminLogin() {
             left: p.left,
             width: p.size,
             height: p.size,
-            background: i % 2 === 0 ? "#c084fc" : "#f472b6",
+            background: i % 2 === 0 ? "#B9A7F5" : "#F5B8D6",
             opacity: isDark ? 0.4 : 0.5,
             animation: `ag-float ${p.dur} ${p.delay} ease-in-out infinite alternate`,
           }}
@@ -116,12 +117,7 @@ export default function AdminLogin() {
 
       {/* ── Top bar: theme toggle + language switcher ──────────────────── */}
       <div className="relative z-10 flex items-center justify-between px-6 pt-6">
-        <div
-          className="text-xs font-bold tracking-widest uppercase select-none"
-          style={{ color: isDark ? "rgba(255,255,255,0.25)" : "rgba(109,40,217,0.4)" }}
-        >
-          cosmeo
-        </div>
+        <div className={isDark ? "logo-night" : ""}><Logo size="sm" /></div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <LanguageSwitcher />
@@ -143,7 +139,7 @@ export default function AdminLogin() {
             transition={{ delay: 0.1, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             className="mb-6"
           >
-            <BrandMark className="h-16 w-16" />
+            <span className={isDark ? "logo-night block" : "block"}><BrandMark className="h-16 w-16" /></span>
           </motion.div>
 
           {/* Badge pill */}
@@ -153,14 +149,14 @@ export default function AdminLogin() {
             transition={{ delay: 0.2 }}
             className="mb-5 inline-flex items-center gap-2 rounded-full px-4 py-1.5"
             style={{
-              border: "1.5px solid rgba(192,132,252,0.3)",
-              background: "rgba(168,85,247,0.08)",
+              border: "1.5px solid rgba(185,167,245,0.3)",
+              background: "rgba(185,167,245,0.08)",
             }}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-purple-400 animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-lavender animate-pulse" />
             <span
               className="text-[11px] font-bold tracking-widest uppercase"
-              style={{ color: isDark ? "#d8b4fe" : "#7c3aed" }}
+              style={{ color: isDark ? "#C3B4F8" : "#5D4DBA" }}
             >
               {t("al_badge")}
             </span>
@@ -173,8 +169,8 @@ export default function AdminLogin() {
             transition={{ delay: 0.25 }}
             className="mb-2 text-2xl font-black leading-tight text-center"
             style={{
-              color: isDark ? "#ffffff" : "#1e1b4b",
-              textShadow: isDark ? "0 0 40px rgba(192,132,252,0.3)" : "none",
+              color: isDark ? "#ffffff" : "#221E3A",
+              textShadow: isDark ? "0 0 40px rgba(185,167,245,0.3)" : "none",
             }}
           >
             {t("signInTitle")}
@@ -185,7 +181,7 @@ export default function AdminLogin() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
             className="mb-8 text-[13px] text-center font-medium"
-            style={{ color: isDark ? "rgba(255,255,255,0.45)" : "rgba(109,40,217,0.55)" }}
+            style={{ color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
           >
             {t("al_restricted")}
           </motion.p>
@@ -198,7 +194,7 @@ export default function AdminLogin() {
             className="w-full rounded-3xl p-6 flex flex-col gap-4"
             style={{
               background: isDark ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.72)",
-              border: isDark ? "1px solid rgba(192,132,252,0.12)" : "1px solid rgba(192,132,252,0.25)",
+              border: isDark ? "1px solid rgba(185,167,245,0.12)" : "1px solid rgba(185,167,245,0.25)",
               backdropFilter: "blur(16px)",
             }}
           >
@@ -209,7 +205,7 @@ export default function AdminLogin() {
                 <label
                   htmlFor="admin-email"
                   className="text-[12px] font-bold tracking-wide uppercase"
-                  style={{ color: isDark ? "rgba(255,255,255,0.5)" : "rgba(109,40,217,0.6)" }}
+                  style={{ color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
                 >
                   {t("email")}
                 </label>
@@ -225,9 +221,9 @@ export default function AdminLogin() {
                   className="w-full rounded-2xl px-4 py-3.5 text-[14px] font-semibold outline-none transition-all"
                   style={{
                     background: isDark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.9)",
-                    color: isDark ? "#ffffff" : "#1e1b4b",
-                    border: isDark ? "1px solid rgba(192,132,252,0.18)" : "1px solid rgba(192,132,252,0.3)",
-                    caretColor: "#a855f7",
+                    color: isDark ? "#ffffff" : "#221E3A",
+                    border: isDark ? "1px solid rgba(185,167,245,0.18)" : "1px solid rgba(185,167,245,0.3)",
+                    caretColor: "#B9A7F5",
                   }}
                 />
               </div>
@@ -238,7 +234,7 @@ export default function AdminLogin() {
                   <label
                     htmlFor="admin-password"
                     className="text-[12px] font-bold tracking-wide uppercase"
-                    style={{ color: isDark ? "rgba(255,255,255,0.5)" : "rgba(109,40,217,0.6)" }}
+                    style={{ color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
                   >
                     {t("password")}
                   </label>
@@ -256,16 +252,16 @@ export default function AdminLogin() {
                     className="w-full rounded-2xl px-4 py-3.5 pr-11 text-[14px] font-semibold outline-none transition-all"
                     style={{
                       background: isDark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.9)",
-                      color: isDark ? "#ffffff" : "#1e1b4b",
-                      border: isDark ? "1px solid rgba(192,132,252,0.18)" : "1px solid rgba(192,132,252,0.3)",
-                      caretColor: "#a855f7",
+                      color: isDark ? "#ffffff" : "#221E3A",
+                      border: isDark ? "1px solid rgba(185,167,245,0.18)" : "1px solid rgba(185,167,245,0.3)",
+                      caretColor: "#B9A7F5",
                     }}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70"
-                    style={{ color: isDark ? "rgba(255,255,255,0.35)" : "rgba(109,40,217,0.45)" }}
+                    style={{ color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -277,11 +273,7 @@ export default function AdminLogin() {
                 type="submit"
                 disabled={loading}
                 data-testid="btn-login-submit"
-                className="relative w-full overflow-hidden rounded-2xl py-4 text-[14px] font-black text-white transition-all disabled:opacity-70 active:scale-[0.98] mt-1"
-                style={{
-                  background: "linear-gradient(135deg, #a855f7 0%, #ec4899 100%)",
-                  boxShadow: "0 4px 32px rgba(168,85,247,0.45), 0 0 0 1px rgba(168,85,247,0.2)",
-                }}
+                className="relative w-full overflow-hidden rounded-2xl py-4 text-[14px] font-black btn-signature transition-all disabled:opacity-70 active:scale-[0.98] mt-1"
               >
                 {/* Shimmer */}
                 {!loading && (
@@ -296,7 +288,7 @@ export default function AdminLogin() {
                 )}
                 {loading ? (
                   <span className="flex items-center justify-center gap-2">
-                    <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                    <span className="h-4 w-4 rounded-full border-2 border-on-pastel/30 border-t-on-pastel animate-spin" />
                     {t("signingIn")}
                   </span>
                 ) : (
@@ -308,7 +300,7 @@ export default function AdminLogin() {
             <Link
               href="/forgot-password"
               className="text-center text-[12px] font-semibold hover:underline"
-              style={{ color: isDark ? "rgba(255,255,255,0.45)" : "rgba(109,40,217,0.55)" }}
+              style={{ color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
             >
               {t("al_forgot")}
             </Link>
@@ -320,7 +312,7 @@ export default function AdminLogin() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5 }}
             className="mt-6 text-[11px] text-center font-medium"
-            style={{ color: isDark ? "rgba(255,255,255,0.2)" : "rgba(109,40,217,0.3)" }}
+            style={{ color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
           >
             {t("al_attempts_logged")}
           </motion.p>
@@ -330,8 +322,8 @@ export default function AdminLogin() {
       {/* ── Bottom wordmark ────────────────────────────────────────────── */}
       <div className="relative z-10 pb-8 text-center">
         <p
-          className="text-[11px] tracking-widest font-bold uppercase"
-          style={{ color: isDark ? "rgba(255,255,255,0.12)" : "rgba(109,40,217,0.2)" }}
+          className="text-[12px] font-semibold"
+          style={{ color: isDark ? "rgba(255,255,255,0.6)" : "#605D76" }}
         >
           {t("brand_tagline")}
         </p>

@@ -6,7 +6,7 @@ export default function VerifiedBadge({ size = 14, className = "" }) {
   const { t } = useTranslation();
   return (
     <span
-      className={`inline-flex items-center justify-center shrink-0 rounded-full bg-gradient-to-br from-pink-400 to-pink-600 shadow-sm ${className}`}
+      className={`inline-flex items-center justify-center shrink-0 rounded-full bg-gradient-to-br from-blush to-blush shadow-sm ${className}`}
       style={{ width: size, height: size }}
       title={t("verified_creator")}
       data-testid="badge-verified-creator"

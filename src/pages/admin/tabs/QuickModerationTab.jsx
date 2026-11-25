@@ -100,7 +100,7 @@ export function QuickModerationTab({ toast }) {
                 <p className="font-extrabold text-[13.5px] text-foreground truncate flex items-center gap-2">
                   {l.title}
                   {l.is_flagged && <span className="text-[10px] font-bold bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 px-1.5 py-0.5 rounded-full">დაფლაგირებული</span>}
-                  {l.status === "pending" && <span className="text-[10px] font-bold bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 px-1.5 py-0.5 rounded-full">ახალი</span>}
+                  {l.status === "pending" && <span className="text-[10px] font-bold bg-info-soft text-info-ink dark:bg-info/30 dark:text-info-ink px-1.5 py-0.5 rounded-full">ახალი</span>}
                 </p>
                 <p className="text-[11.5px] text-muted-foreground font-medium mt-0.5">@{l.seller_username} · {formatDate(l.created_at)}</p>
               </div>

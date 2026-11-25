@@ -60,22 +60,22 @@ function SafetyBanner({ warnKey, onDismiss }) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 4, scale: 0.98 }}
           transition={{ duration: 0.2 }}
-          className="mx-4 mb-2 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2.5 flex items-start gap-2.5 shadow-sm"
+          className="mx-4 mb-2 rounded-2xl border border-info bg-info-soft px-3 py-2.5 flex items-start gap-2.5 shadow-sm"
         >
-          <AlertTriangle size={15} className="text-amber-500 shrink-0 mt-0.5" />
+          <AlertTriangle size={15} className="text-info-ink shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-[12.5px] leading-snug text-amber-800 font-medium">
+            <p className="text-[12.5px] leading-snug text-info-ink font-medium">
               {t(warnKey)}
             </p>
             <Link href="/terms">
-              <span className="text-[11.5px] font-bold text-amber-600 hover:text-amber-800 transition-colors underline underline-offset-2 mt-0.5 inline-block">
+              <span className="text-[11.5px] font-bold text-info-ink hover:opacity-80 transition-opacity underline underline-offset-2 mt-0.5 inline-block">
                 {t("chatSafetyLearnMore")} →
               </span>
             </Link>
           </div>
           <button
             onClick={onDismiss}
-            className="shrink-0 text-amber-400 hover:text-amber-600 transition-colors"
+            className="shrink-0 text-info-ink hover:opacity-80 transition-opacity"
             aria-label={t("dismiss")}
           >
             <X size={13} />
@@ -371,10 +371,10 @@ export default function Chat() {
                     {msg.body && (
                       <div
                         className={`px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug ${
-                          isMine
-                            ? "bg-gradient-to-br from-cta-from to-cta-to text-white rounded-br-sm"
-                            : "bg-muted text-foreground rounded-bl-sm"
-                        }`}
+ isMine
+ ?"btn-signature rounded-br-sm"
+ :"bg-muted text-foreground rounded-bl-sm"
+ }`}
                       >
                         {msg.body}
                       </div>
@@ -466,7 +466,7 @@ export default function Chat() {
             onChange={handleTextChange}
             onKeyDown={handleKeyDown}
             placeholder={t("typeMessage")}
-            className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-muted-foreground/60"
+            className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-muted-foreground"
             disabled={blocked || sending}
           />
           <motion.button
@@ -478,7 +478,7 @@ export default function Chat() {
               sending ||
               pendingImage?.status === "uploading"
             }
-            className="h-10 w-10 rounded-xl bg-gradient-to-br from-cta-from to-cta-to text-white flex items-center justify-center disabled:opacity-40 transition-opacity shadow-md"
+            className="h-10 w-10 rounded-xl btn-signature flex items-center justify-center disabled:opacity-40 transition-opacity"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </motion.button>

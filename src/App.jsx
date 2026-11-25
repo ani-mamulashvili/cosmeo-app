@@ -12,7 +12,8 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import NotificationBell from "@/components/NotificationBell";
 import ThemeToggle from "@/components/ThemeToggle";
 import RestrictedScreen from "@/components/RestrictedScreen";
-import BrandMark from "@/components/BrandMark";
+import Logo from "@/components/Logo";
+import { hasFullAccess } from "@/lib/access";
 
 // Pages load on demand: visitors only download the page they open. The landing
 // page (WaitlistLanding) stays in the main file so the first screen is instant.
@@ -37,6 +38,8 @@ const Chat = lazy(() => import("@/pages/messages/Chat"));
 const TermsAndSafety = lazy(() => import("@/pages/info/TermsAndSafety"));
 const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 const Invite = lazy(() => import("@/pages/auth/Invite"));
+const Events = lazy(() => import("@/pages/events/Events"));
+const EventDetail = lazy(() => import("@/pages/events/EventDetail"));
 
 // After the first page has loaded, fetch the most-used pages in the background
 // so moving between them still feels instant.
@@ -117,7 +120,7 @@ const ONBOARDING_ROUTES = ["/onboarding"];
 const PAGE_TITLE_KEYS = [
   ["/home", "home"], ["/browse", "browse"], ["/sell", "listAnItem"], ["/messages", "messages"],
   ["/chat", "messages"], ["/profile", "profile"], ["/wishlist", "wishlistLabel"], ["/settings", "editProfile"],
-  ["/terms", "tos_pageTitle"], ["/login", "signIn"], ["/register", "createAccountBtn"], ["/admin", "adminPanel"],
+  ["/terms", "tos_pageTitle"], ["/login", "signIn"], ["/register", "createAccountBtn"], ["/admin", "adminPanel"], ["/events", "events_title"],
 ];
 
 const HIDE_BOTTOM_NAV_EXTRA = ["/chat/", "/terms", "/item/", "/admin", "/"];
@@ -126,7 +129,7 @@ const HIDE_BOTTOM_NAV_EXTRA = ["/chat/", "/terms", "/item/", "/admin", "/"];
 // floating mobile one to avoid duplication.  Prefix-matched for /settings/*.
 // /chat is also listed here so the floating switcher is never shown inside chat.
 // "/home" owns a lang switcher the same way "/" did before the waitlist split.
-const OWN_LANG_ROUTES = ["/", "/home", "/sell", "/browse", "/messages", "/profile", "/wishlist", "/settings", "/terms", "/item", "/chat", "/admin", "/u"];
+const OWN_LANG_ROUTES = ["/", "/home", "/sell", "/browse", "/messages", "/profile", "/wishlist", "/settings", "/terms", "/item", "/chat", "/admin", "/u", "/events"];
 
 // Routes that render a fully standalone page (own header/chrome) — the
 // global desktop nav and phone-frame shell must not wrap these.
@@ -137,16 +140,6 @@ function ownsLangSwitcher(location) {
     if (r === "/") return location === "/";
     return location === r || location.startsWith(r + "/");
   });
-}
-
-// True once a visitor is allowed to use the real app instead of the
-// waitlist landing page: either the invite-only gate has been lifted
-// globally (PUBLIC_LAUNCH=true → waitlistEnabled=false), or the signed-in
-// user is VIP/ADMIN. A plain WAITLIST account (default for every normal
-// signup) does not have full access, even while logged in.
-function hasFullAccess(user, waitlistEnabled) {
-  if (!waitlistEnabled) return true;
-  return user?.access_status === "VIP" || user?.access_status === "ADMIN";
 }
 
 function ProtectedRoute({ component: Component, ...rest }) {
@@ -261,6 +254,7 @@ function DesktopNav() {
   const links = [
     { href: "/home",     labelKey: "home"     },
     { href: "/browse",   labelKey: "browse"   },
+    { href: "/events",   labelKey: "events_title", testId: "nav-events" },
     { href: "/sell",     labelKey: "sell"     },
     { href: "/messages", labelKey: "messages" },
     ...(user?.is_admin ? [{ href: "/admin", labelKey: "adminPanel", testId: "nav-admin" }] : []),
@@ -268,14 +262,9 @@ function DesktopNav() {
 
   return (
     <header className="hidden md:flex fixed top-0 left-0 right-0 z-[80] h-16 items-center gap-8 px-8 bg-card/95 backdrop-blur-xl border-b border-border/20"
-      style={{ boxShadow: "0 2px 16px rgba(124,58,237,0.07)" }}
+      style={{ boxShadow: "0 2px 16px rgba(93,77,186,0.07)" }}
     >
-      <Link href="/home" className="flex items-center gap-2 shrink-0">
-        <BrandMark className="h-12 w-12 shrink-0" />
-        <span className="font-black text-xl bg-gradient-to-r from-cta-from to-cta-to bg-clip-text text-transparent">
-          cosmeo
-        </span>
-      </Link>
+      <Logo size="md" />
 
       <nav className="flex items-center gap-6 flex-1">
         {links.map(l => {
@@ -301,13 +290,13 @@ function DesktopNav() {
         {user && <NotificationBell />}
         {user ? (
           <Link href="/profile">
-            <div className="h-9 w-9 rounded-full bg-gradient-to-br from-cta-from to-cta-to flex items-center justify-center text-white font-black text-sm cursor-pointer hover:opacity-90 transition-opacity">
+            <div className="h-9 w-9 rounded-full btn-signature flex items-center justify-center font-black text-sm cursor-pointer hover:opacity-90 transition-opacity">
               {user.username?.charAt(0).toUpperCase()}
             </div>
           </Link>
         ) : (
           <Link href="/login">
-            <button className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors">
+            <button className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors">
               {t("signIn")}
             </button>
           </Link>
@@ -335,7 +324,7 @@ function AppShell() {
   // Browser-tab title for each page. Item and member pages set their own
   // (the item's title / @name) once their data has loaded.
   useEffect(() => {
-    if (location.startsWith("/item/") || location.startsWith("/u/")) return;
+    if (location.startsWith("/item/") || location.startsWith("/u/") || location.startsWith("/events/")) return;
     const key = PAGE_TITLE_KEYS.find(([prefix]) => location === prefix || location.startsWith(prefix + "/"))?.[1];
     setPageTitle(key ? t(key) : null);
   }, [location, t]);
@@ -419,6 +408,8 @@ function AppShell() {
             <Route path="/u/:username"><ProtectedRoute component={SellerPage} /></Route>
             <Route path="/payment/:id"><ProtectedRoute component={PaymentResult} /></Route>
             <Route path="/wishlist"><ProtectedRoute component={Wishlist} /></Route>
+            <Route path="/events"><ProtectedRoute component={Events} /></Route>
+            <Route path="/events/:id"><ProtectedRoute component={EventDetail} /></Route>
             <Route path="/invite/:code" component={Invite} />
             <Route path="/terms" component={TermsAndSafety} />
             <Route path="/admin"><AdminRoute component={AdminDashboard} /></Route>

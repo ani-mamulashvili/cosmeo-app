@@ -184,7 +184,7 @@ export default function SellerPage() {
     <div className="flex flex-col items-center min-w-0">
       <span className="text-xl font-black text-foreground">{value}</span>
       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5 text-center">{label}</span>
-      {sub && <span className="text-[9px] text-muted-foreground/70">{sub}</span>}
+      {sub && <span className="text-[9px] text-muted-foreground">{sub}</span>}
     </div>
   );
 
@@ -200,9 +200,9 @@ export default function SellerPage() {
           <div className="flex flex-col items-center -mt-12 pb-6 px-6">
             <Avatar className="h-24 w-24 border-4 border-white shadow-xl">
               <AvatarImage src={profile.avatar_url} />
-              <AvatarFallback className="bg-gradient-to-br from-cta-from to-cta-to text-white text-2xl font-black">{initial}</AvatarFallback>
+              <AvatarFallback className="btn-signature text-2xl font-black">{initial}</AvatarFallback>
             </Avatar>
-            <h2 className="text-xl font-black mt-3 text-foreground flex items-center gap-1.5 flex-wrap justify-center">
+            <h2 className="type-title mt-3 text-foreground flex items-center gap-1.5 flex-wrap justify-center">
               @{profile.username}
               {profile.is_verified && <VerifiedBadge size={16} />}
               <AccountTypeBadge type={profile.account_type} />
@@ -222,8 +222,8 @@ export default function SellerPage() {
                 onClick={toggleFollow}
                 disabled={followBusy}
                 className={`mt-3 h-10 px-6 rounded-full text-sm font-black flex items-center gap-1.5 transition-colors disabled:opacity-60 ${
-                  following ? "bg-muted text-foreground hover:bg-muted/70" : "bg-gradient-to-r from-cta-from to-cta-to text-white shadow-md hover:opacity-90"
-                }`}
+ following ?"bg-muted text-foreground hover:bg-muted/70":"btn-signature hover:opacity-90"
+ }`}
                 data-testid="follow-btn"
               >
                 {following ? <><Check className="h-4 w-4" />{t("following_btn")}</> : <><UserPlus className="h-4 w-4" />{t("follow_btn")}</>}

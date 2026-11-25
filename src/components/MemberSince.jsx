@@ -1,4 +1,4 @@
-// "Member since …" for a member, or just "New member" (amber) for accounts
+// "Member since …" for a member, or just "New member" (light blue) for accounts
 // younger than 30 days — brand-new accounts are the usual scammers. Sales are
 // added only when there are some ("· 3 sales"); a member with no sales and no
 // reviews already shows "New" instead of a star rating.
@@ -19,7 +19,7 @@ export default function MemberSince({ createdAt, sales = 0, className = "" }) {
   const count = Number(sales) || 0;
   return (
     <p
-      className={`flex items-start gap-1 text-[11.5px] leading-snug font-semibold ${isNew ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"} ${className}`}
+      className={`flex items-start gap-1 text-[11.5px] leading-snug font-semibold ${isNew ? "text-info-ink" : "text-muted-foreground"} ${className}`}
       title={isNew ? t("trust_new_member_hint") : undefined}
       data-testid={isNew ? "member-new" : "member-since"}
     >

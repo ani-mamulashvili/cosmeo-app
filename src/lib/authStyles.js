@@ -12,26 +12,26 @@ export function useAuthStyles() {
     isDark,
 
     // ── Labels ──────────────────────────────────────────────────────────────
-    labelStyle: { color: isDark ? "rgba(255,255,255,0.5)" : "rgba(109,40,217,0.6)" },
+    labelStyle: { color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" },
     labelClass: "text-[12px] font-bold tracking-wide uppercase block mb-1.5",
 
     // ── Inputs ──────────────────────────────────────────────────────────────
     inputStyle: {
       background: isDark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.9)",
-      color: isDark ? "#ffffff" : "#1e1b4b",
-      border: isDark ? "1px solid rgba(192,132,252,0.18)" : "1px solid rgba(192,132,252,0.3)",
-      caretColor: "#a855f7",
+      color: isDark ? "#ffffff" : "#221E3A",
+      border: isDark ? "1px solid rgba(185,167,245,0.18)" : "1px solid rgba(185,167,245,0.3)",
+      caretColor: "#B9A7F5",
     },
     inputErrorStyle: {
       background: isDark ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.9)",
-      color: isDark ? "#ffffff" : "#1e1b4b",
+      color: isDark ? "#ffffff" : "#221E3A",
       border: isDark ? "1px solid hsl(338 58% 67% / 0.65)" : "1px solid hsl(338 68% 60% / 0.65)",
       boxShadow: isDark ? "0 0 0 3px hsl(338 58% 67% / 0.18)" : "0 0 0 3px hsl(338 68% 60% / 0.14)",
-      caretColor: "#a855f7",
+      caretColor: "#B9A7F5",
     },
     inputClass:
       "w-full rounded-2xl px-4 py-3.5 text-[14px] font-semibold outline-none transition-all " +
-      "focus:ring-2 focus:ring-purple-400/30 placeholder:opacity-40",
+      "focus:ring-2 focus:ring-lavender/30 placeholder:opacity-70",
 
     // ── Checkbox area ────────────────────────────────────────────────────────
     checkboxBoxStyle: (hasError) => ({
@@ -41,8 +41,8 @@ export function useAuthStyles() {
           ? "1px solid hsl(338 58% 67% / 0.6)"
           : "1px solid hsl(338 68% 60% / 0.6)"
         : isDark
-        ? "1px solid rgba(192,132,252,0.15)"
-        : "1px solid rgba(192,132,252,0.25)",
+        ? "1px solid rgba(185,167,245,0.15)"
+        : "1px solid rgba(185,167,245,0.25)",
       boxShadow: hasError
         ? isDark
           ? "0 0 0 3px hsl(338 58% 67% / 0.16)"
@@ -54,35 +54,33 @@ export function useAuthStyles() {
     }),
 
     // ── Submit button ────────────────────────────────────────────────────────
-    submitStyle: {
-      background: "linear-gradient(135deg, #a855f7 0%, #ec4899 100%)",
-      boxShadow: "0 4px 32px rgba(168,85,247,0.45), 0 0 0 1px rgba(168,85,247,0.2)",
-    },
+    // The signature gradient with deep navy text (.btn-signature in index.css).
+    submitStyle: {},
     submitClass:
-      "relative w-full overflow-hidden rounded-2xl py-4 text-[14px] font-black text-white " +
+      "relative w-full overflow-hidden rounded-2xl py-4 text-[14px] font-black btn-signature " +
       "transition-all disabled:opacity-70 active:scale-[0.98] focus:outline-none " +
-      "focus-visible:ring-2 focus-visible:ring-purple-400",
+      "focus-visible:ring-2 focus-visible:ring-lavender",
 
     // ── Outline button (secondary action) ───────────────────────────────────
     outlineStyle: {
       background: isDark ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.7)",
-      border: isDark ? "1px solid rgba(192,132,252,0.2)" : "1px solid rgba(192,132,252,0.35)",
-      color: isDark ? "#d8b4fe" : "#7c3aed",
+      border: isDark ? "1px solid rgba(185,167,245,0.2)" : "1px solid rgba(185,167,245,0.35)",
+      color: isDark ? "#C3B4F8" : "#5D4DBA",
     },
     outlineClass:
       "w-full rounded-2xl py-3.5 text-[14px] font-bold transition-all hover:opacity-80 " +
-      "active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400",
+      "active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-lavender",
 
     // ── Text colours ─────────────────────────────────────────────────────────
-    mutedStyle: { color: isDark ? "rgba(255,255,255,0.38)" : "rgba(109,40,217,0.5)" },
-    linkStyle: { color: isDark ? "#d8b4fe" : "#7c3aed" },
+    mutedStyle: { color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" },
+    linkStyle: { color: isDark ? "#C3B4F8" : "#5D4DBA" },
     // Rose-pink — matches --error CSS variable, friendlier than harsh red
     errorStyle: { color: isDark ? "hsl(338 58% 72%)" : "hsl(338 68% 52%)" },
 
     // ── Status icon backgrounds ──────────────────────────────────────────────
     iconBoxPurple: {
-      background: isDark ? "rgba(168,85,247,0.15)" : "rgba(168,85,247,0.1)",
-      border: isDark ? "1px solid rgba(192,132,252,0.2)" : "1px solid rgba(192,132,252,0.25)",
+      background: isDark ? "rgba(185,167,245,0.15)" : "rgba(185,167,245,0.1)",
+      border: isDark ? "1px solid rgba(185,167,245,0.2)" : "1px solid rgba(185,167,245,0.25)",
     },
     iconBoxGreen: {
       background: isDark ? "rgba(34,197,94,0.12)" : "rgba(34,197,94,0.1)",

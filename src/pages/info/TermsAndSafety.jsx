@@ -15,9 +15,9 @@ function Section({ icon: Icon, titleKey, children, accent = "primary", open, onT
 
   const accentMap = {
     primary:   "text-primary border-primary/30 bg-primary/5",
-    secondary: "text-secondary border-secondary/30 bg-secondary/5",
-    accent:    "text-accent-foreground border-accent/50 bg-accent/20",
-    warn:      "text-amber-600 border-amber-300 bg-amber-50",
+    secondary: "text-info-ink border-info/60 bg-info-soft/60",
+    accent:    "text-accent-foreground border-lavender/50 bg-accent/40",
+    warn:      "text-blush-ink border-blush bg-blush-soft/60",
   };
 
   return (
@@ -114,7 +114,7 @@ export default function TermsAndSafety() {
           <ChevronLeft className="h-5 w-5 text-foreground" />
         </button>
         <div className="flex-1">
-          <h1 className="font-extrabold text-[16px] text-foreground leading-tight">
+          <h1 className="type-heading text-foreground">
             {t("tos_pageTitle")}
           </h1>
           <p className="text-[11px] text-muted-foreground">
@@ -139,7 +139,7 @@ export default function TermsAndSafety() {
               onClick={() => setTab(key)}
               className={`flex-1 flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13px] font-bold transition-all ${
                 tab === key
-                  ? "bg-primary text-white shadow-sm"
+                  ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -243,7 +243,7 @@ export default function TermsAndSafety() {
               </Section>
 
               <div className="mb-3">
-                <p className="font-extrabold text-[13px] text-foreground/60 uppercase tracking-wider mb-2 px-1">
+                <p className="font-extrabold text-[13px] text-muted-foreground uppercase tracking-wider mb-2 px-1">
                   {t("tos_safety_tips_title")}
                 </p>
                 <div className="space-y-2">
@@ -255,7 +255,7 @@ export default function TermsAndSafety() {
               </div>
 
               <div className="mb-3">
-                <p className="font-extrabold text-[13px] text-foreground/60 uppercase tracking-wider mb-2 px-1">
+                <p className="font-extrabold text-[13px] text-muted-foreground uppercase tracking-wider mb-2 px-1">
                   {t("tos_safety_hubs_title")}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -269,14 +269,14 @@ export default function TermsAndSafety() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3">
+              <div className="rounded-2xl border border-gold bg-gold-soft px-4 py-3">
                 <div className="flex items-center gap-2 mb-1">
-                  <Star size={15} className="text-amber-500" />
-                  <p className="font-extrabold text-[13.5px] text-amber-700">
+                  <Star size={15} className="text-gold-ink" />
+                  <p className="font-extrabold text-[13.5px] text-gold-ink">
                     {t("tos_safety_trust_title")}
                   </p>
                 </div>
-                <p className="text-[13px] text-amber-700/80 leading-relaxed">
+                <p className="text-[13px] text-gold-ink leading-relaxed">
                   {t("tos_safety_trust_desc")}
                 </p>
               </div>

@@ -43,7 +43,7 @@ export default function Profile() {
       title: t("reviewsCount"),
       icon: Star,
       count: user.review_count || null,
-      color: "bg-yellow-100 text-yellow-600",
+      color: "bg-gold-soft text-gold-ink",
       href: `/u/${encodeURIComponent(user.username)}`,
     },
     {
@@ -59,7 +59,7 @@ export default function Profile() {
 
       {/* Header */}
       <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-14 pb-4 px-5 max-[399px]:px-4 flex justify-between items-center gap-2 border-b border-border/20">
-        <h1 className="text-3xl max-[399px]:text-2xl max-[379px]:text-xl max-[339px]:text-base font-black text-foreground min-w-0 truncate">{t("profile")}</h1>
+        <h1 className="type-title text-foreground min-w-0 truncate max-[339px]:text-lg">{t("profile")}</h1>
         <HeaderControls variant="plain" />
       </div>
 
@@ -75,11 +75,11 @@ export default function Profile() {
           <div className="flex flex-col items-center -mt-14 pb-6 px-6">
             <Avatar className="h-28 w-28 border-4 border-white shadow-xl">
               <AvatarImage src={user.avatar_url} />
-              <AvatarFallback className="bg-gradient-to-br from-cta-from to-cta-to text-white text-3xl font-black">
+              <AvatarFallback className="btn-signature text-3xl font-black">
                 {initial}
               </AvatarFallback>
             </Avatar>
-            <h2 className="text-2xl font-black mt-3 text-foreground flex items-center gap-1.5">
+            <h2 className="type-title mt-3 text-foreground flex items-center gap-1.5">
               @{user.username}
               {user.is_verified && <VerifiedBadge size={18} />}
               <AccountTypeBadge type={user.account_type} />
@@ -100,7 +100,7 @@ export default function Profile() {
                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">
                   {t("pr_seller_star")}
                 </span>
-                <span className="text-[9px] text-muted-foreground/70">
+                <span className="text-[9px] text-muted-foreground">
                   {t("pr_reviews_count", { count: user.review_count || 0 })}
                 </span>
               </div>

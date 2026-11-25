@@ -79,7 +79,7 @@ function ReportCard({ report, onUpdate }) {
                 <div className="flex gap-2 flex-wrap">
                   {report.listing_id && (
                     <Link href={`/item/${report.listing_id}`}>
-                      <span className="flex items-center gap-1.5 text-[12px] font-bold bg-blue-50 border border-blue-200 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/40 px-3 py-1.5 rounded-xl transition-colors cursor-pointer">
+                      <span className="flex items-center gap-1.5 text-[12px] font-bold bg-info-soft border border-info text-info-ink hover:bg-info-soft dark:bg-info/20 dark:border-info dark:text-info-ink dark:hover:bg-info/40 px-3 py-1.5 rounded-xl transition-colors cursor-pointer">
                         <Package size={13} />{report.listing_title ? report.listing_title.slice(0, 30) : `განცხადება #${report.listing_id}`}<ExternalLink size={11} />
                       </span>
                     </Link>
@@ -155,7 +155,7 @@ export function ReportsTab() {
             key={pill.value}
             onClick={() => setStatusFilter(pill.value)}
             className={`px-3.5 py-1.5 rounded-xl text-[12.5px] font-bold border transition-all duration-200 ${
-              statusFilter === pill.value ? "bg-primary text-white border-primary shadow-sm" : "bg-card text-muted-foreground border-border hover:border-primary/40"
+              statusFilter === pill.value ? "bg-primary text-primary-foreground border-primary shadow-sm" : "bg-card text-muted-foreground border-border hover:border-primary/40"
             }`}
           >
             {pill.label}

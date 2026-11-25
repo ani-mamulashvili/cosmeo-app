@@ -19,6 +19,29 @@ export default {
           from: "hsl(var(--cta-from))",
           to: "hsl(var(--cta-to))",
         },
+        // Cosmeo palette (src/index.css): pastel (DEFAULT) for backgrounds
+        // and buttons, "soft" for tinted surfaces, "ink" for text and icons.
+        lavender: {
+          DEFAULT: "hsl(var(--lavender) / <alpha-value>)",
+          soft: "hsl(var(--lavender-soft) / <alpha-value>)",
+          ink: "hsl(var(--lavender-ink) / <alpha-value>)",
+        },
+        info: {
+          DEFAULT: "hsl(var(--info) / <alpha-value>)",
+          soft: "hsl(var(--info-soft) / <alpha-value>)",
+          ink: "hsl(var(--info-ink) / <alpha-value>)",
+        },
+        blush: {
+          DEFAULT: "hsl(var(--blush) / <alpha-value>)",
+          soft: "hsl(var(--blush-soft) / <alpha-value>)",
+          ink: "hsl(var(--blush-ink) / <alpha-value>)",
+        },
+        gold: {
+          DEFAULT: "hsl(var(--gold) / <alpha-value>)",
+          soft: "hsl(var(--gold-soft) / <alpha-value>)",
+          ink: "hsl(var(--gold-ink) / <alpha-value>)",
+        },
+        "on-pastel": "hsl(var(--on-pastel) / <alpha-value>)",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {

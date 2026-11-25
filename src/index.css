@@ -1,97 +1,149 @@
-/* Fonts (Nunito + Noto Sans Georgian) are linked in index.html so they start
-   loading immediately instead of after this stylesheet. */
+/* Fonts (Nunito + Noto Sans Georgian, and Fredoka for big headlines only)
+   are linked in index.html so they start loading immediately. */
+/* Display font for big headlines only (.type-display): Fredoka for Latin
+   letters, Noto Sans Georgian ExtraBold for Georgian, served from /fonts
+   under their own family name so normal headings keep their weights.
+   Both fonts: SIL Open Font License (public/fonts/OFL-*.txt). */
+@font-face {
+  font-family: 'Cosmeo Display';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/fredoka-latin-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Cosmeo Display';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/noto-sans-georgian-800.woff2') format('woff2');
+  unicode-range: U+0589, U+10A0-10FF, U+1C90-1CBA, U+1CBD-1CBF, U+205A, U+2D00-2D2F, U+2E31;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  /* ── Light mode — "Lavender Mist" ─────────────────────────────────────
-     Soft magical theme: warm lavender-white base, deep purple-navy text,
-     purple-tinted borders and inputs. Not clinical white — this is the
-     daylight side of the same Cosmeo universe as the waitlist night sky. */
+  /* ── Cosmeo palette ────────────────────────────────────────────────────
+     Lavender = main (logo, main buttons, active tabs) · light blue = second
+     (rentals, links, info) · light pink = accent (likes, badges) · gold only
+     for "top" / boosts · one cool grey scale for everything else.
+
+     Pastels are for backgrounds and buttons. Text and small icons use the
+     deeper "ink" shade of the same colour, so everything passes contrast
+     (WCAG AA, 4.5:1 for normal text). Colour values are "H S% L%".
+
+     Light mode: soft daylight. */
   :root {
-    --background:          260 25% 97.5%; /* #f8f7fa — calm, near-neutral white */
-    --foreground:          262 40% 14%;   /* #1a1235 — deep purple-navy text     */
+    /* Neutral grey scale (very slightly cool) */
+    --background:          250 27% 97.5%; /* #F7F6FB */
+    --foreground:          250 32% 17%;   /* #221E3A  deep navy-purple text  */
+    --card:                0 0% 100%;
+    --card-foreground:     250 32% 17%;
+    --popover:             0 0% 100%;
+    --popover-foreground:  250 32% 17%;
+    --muted:               250 20% 94%;   /* #EEEDF4 */
+    --muted-foreground:    249 12% 41%;   /* #605D76  5.4:1 on muted         */
+    --border:              250 22% 89%;   /* #DEDCEA */
+    --input:               250 22% 95%;   /* #F1F0F7 */
 
-    --card:                260 55% 99%;   /* #fdfcff — barely-lavender white     */
-    --card-foreground:     262 40% 14%;
+    /* Lavender — main */
+    --lavender:            254 80% 81%;   /* #B9A7F5 pastel */
+    --lavender-soft:       254 82% 95%;   /* #EFEBFD */
+    --lavender-ink:        248 45% 52%;   /* #5D4DBA  text / icons */
+    /* Light blue — second (rentals, links, info) */
+    --info:                206 79% 81%;   /* #A9D4F5 */
+    --info-soft:           207 79% 94%;   /* #E6F2FC */
+    --info-ink:            207 68% 37%;   /* #1E66A0 */
+    /* Light pink — accent (likes, badges) */
+    --blush:               330 76% 84%;   /* #F5B8D6 */
+    --blush-soft:          331 76% 95%;   /* #FCE9F2 */
+    --blush-ink:           331 51% 45%;   /* #AE3870 */
+    /* Gold — only "top" and boosts */
+    --gold:                42 86% 63%;    /* #F2C14E */
+    --gold-soft:           45 89% 92%;    /* #FDF3D6 */
+    --gold-ink:            39 100% 26%;   /* #855600 */
 
-    --popover:             260 55% 99%;
-    --popover-foreground:  262 40% 14%;
-
-    /* Primary: vivid violet — same family as #c084fc on the waitlist */
-    --primary:             265 58% 57%;   /* vibrant purple (AA as text on bg)   */
-    --primary-foreground:  0 0% 100%;
-
-    /* Secondary: warm rose-pink — matches #f472b6 waitlist glow */
-    --secondary:           320 55% 60%;   /* #e05ca0-ish pink                    */
+    /* Roles used across the app */
+    --primary:             248 45% 52%;   /* lavender ink: text, icons, solid buttons */
+    --primary-foreground:  0 0% 100%;     /* 6.5:1 on primary */
+    --secondary:           207 68% 37%;   /* light-blue ink */
     --secondary-foreground: 0 0% 100%;
+    --accent:              254 82% 95%;   /* lavender soft */
+    --accent-foreground:   248 45% 42%;
+    --ring:                254 70% 70%;
 
-    --muted:               258 28% 91%;   /* #e6e2f5 — lavender-tinted muted bg  */
-    --muted-foreground:    260 20% 44%;   /* mid purple-gray                     */
+    /* Text on the pastel signature gradient (main buttons) */
+    --on-pastel:           250 42% 18%;   /* #221D41  7:1+ on all three pastels */
 
-    --accent:              265 48% 91%;   /* #e8e0fb — light lavender tint       */
-    --accent-foreground:   265 52% 28%;   /* deep violet                         */
+    /* Logo gradient (a bit deeper than the pastels so it reads on white) */
+    --logo-a: #8E7BEA;
+    --logo-b: #5FA3DD;
+    --logo-c: #E58DB8;
 
-    --destructive:         0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive:         0 72% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --error:               350 65% 46%;
+    --error-foreground:    0 0% 100%;
 
-    --border:              258 30% 83%;   /* #ccc5ea — purple-tinted border      */
-    --input:               258 32% 93%;   /* #ece9f8 — soft lavender input bg    */
-    --ring:                265 58% 57%;
+    /* Kept for older class names: the signature gradient ends */
+    --cta-from:            254 80% 81%;
+    --cta-to:              330 76% 84%;
 
     --radius: 1.25rem;
-
-    /* Call-to-action gradient (buttons with white text): both ends keep
-       white text at >= 4.5:1 contrast. --primary/--secondary stay for accents. */
-    --cta-from:            265 58% 57%;   /* #8854d1 */
-    --cta-to:              322 60% 50.5%; /* #cd3595 */
-
-    /* Error state — warm rose-pink */
-    --error:               338 68% 60%;
-    --error-foreground:    0 0% 100%;
   }
 
-  /* ── Dark mode — "Nebula Glass" ────────────────────────────────────────
-     Deep midnight-purple universe matching the WaitlistLanding atmosphere:
-     #0c0a14 → #11091a base, purple-tinted everything, atmospheric glow.
-     Applied via a "dark" class on <html>, toggled by ThemeContext.       */
+  /* ── Dark mode — "night at a convention" ───────────────────────────────
+     Deep navy-purple (not black) with the three pastels glowing on it.
+     Applied via a "dark" class on <html>, toggled by ThemeContext.        */
   .dark {
-    --background:          258 48% 5%;    /* #0c0a18 — deep midnight purple      */
-    --foreground:          260 18% 91%;   /* #e8e6f2 — off-white, lavender tint  */
+    --background:          246 44% 10.5%; /* #110F26 */
+    --foreground:          248 60% 95%;   /* #EEECFA */
+    --card:                246 40% 15%;   /* #1A1736 */
+    --card-foreground:     248 60% 95%;
+    --popover:             246 38% 18%;   /* #201D40 */
+    --popover-foreground:  248 60% 95%;
+    --muted:               245 37% 20%;   /* #242147 */
+    --muted-foreground:    246 30% 73%;   /* #ABA7CF  6.6:1 on muted */
+    --border:              246 34% 27%;   /* #312D5C */
+    --input:               246 38% 18%;   /* #1F1C3E */
 
-    --card:                258 42% 9%;    /* #110e1e — deep purple card           */
-    --card-foreground:     260 18% 91%;
+    --lavender:            254 85% 84%;   /* #C3B4F8 glowing */
+    --lavender-soft:       248 39% 24%;   /* #2B2656 */
+    --lavender-ink:        254 85% 84%;
+    --info:                206 79% 81%;
+    --info-soft:           215 47% 20%;   /* #1B2D4B */
+    --info-ink:            206 79% 81%;
+    --blush:               330 76% 84%;
+    --blush-soft:          286 30% 20%;   /* #3A2144 */
+    --blush-ink:           330 76% 84%;
+    --gold:                43 87% 72%;    /* #F6D27A */
+    --gold-soft:           38 29% 18%;    /* #3A3120 */
+    --gold-ink:            43 87% 72%;
 
-    --popover:             258 40% 11%;   /* #131024 — slightly lighter popover  */
-    --popover-foreground:  260 18% 91%;
+    --primary:             254 85% 84%;   /* pastel lavender glows on navy */
+    --primary-foreground:  247 41% 13%;   /* #16132E  9.6:1 on primary */
+    --secondary:           206 79% 81%;
+    --secondary-foreground: 217 57% 15%;  /* #10203A */
+    --accent:              248 39% 24%;
+    --accent-foreground:   254 85% 88%;
+    --ring:                254 85% 78%;
 
-    /* Vivid on dark: high-saturation so they sing against the dark bg */
-    --primary:             268 82% 70%;   /* ~#c084fc — bright violet            */
-    --primary-foreground:  0 0% 100%;
+    --on-pastel:           247 41% 13%;
 
-    --secondary:           322 78% 65%;   /* ~#f472b6 — bright pink              */
-    --secondary-foreground: 0 0% 100%;
+    --logo-a: #C3B4F8;
+    --logo-b: #A9D4F5;
+    --logo-c: #F5B8D6;
 
-    --muted:               258 38% 13%;   /* #181228 — deep purple muted bg      */
-    --muted-foreground:    260 16% 58%;   /* mid lavender-gray                   */
+    --destructive:         0 70% 62%;
+    --destructive-foreground: 247 41% 10%;
+    --error:               350 85% 76%;
+    --error-foreground:    247 41% 10%;
 
-    --accent:              268 45% 17%;   /* #1d1232 — deep violet accent bg     */
-    --accent-foreground:   268 82% 84%;   /* bright lavender text on accent      */
-
-    --destructive:         0 72% 58%;
-    --destructive-foreground: 0 0% 98%;
-
-    --border:              258 38% 19%;   /* #1f1836 — purple-tinted border      */
-    --input:               258 40% 11%;   /* #130f22 — deep purple input bg      */
-    --ring:                268 82% 70%;
-
-    /* Buttons: deeper than the bright text accents so white text stays readable. */
-    --cta-from:            268 72% 60%;   /* #9450e2 */
-    --cta-to:              322 68% 49.5%; /* #d42895 */
-
-    --error:               338 58% 67%;
-    --error-foreground:    0 0% 100%;
+    --cta-from:            254 85% 84%;
+    --cta-to:              330 76% 84%;
   }
 }
 
@@ -104,9 +156,9 @@
     @apply bg-background text-foreground font-sans antialiased;
     /* Latin letters in Nunito; Georgian letters (which Nunito does not have)
        in Noto Sans Georgian instead of whatever font the device falls back to. */
-    /* Georgian weights are loaded only up to 700 on purpose: Noto Sans
-       Georgian Black (800–900) is much heavier and wider than Nunito Black,
-       so font-black headings use Georgian Bold instead. */
+    /* Georgian 800 is loaded only for .type-display headlines: Noto Sans
+       Georgian Black is much heavier and wider than Nunito Black, so normal
+       font-black headings use Georgian Bold (700). */
     font-family: 'Nunito', 'Noto Sans Georgian', sans-serif;
   }
 
@@ -119,15 +171,16 @@
     pointer-events: none;
     z-index: 0;
     background:
-      radial-gradient(ellipse 80% 50% at 15% 10%,  hsl(var(--primary)   / 0.05) 0%, transparent 60%),
-      radial-gradient(ellipse 60% 40% at 85% 85%,  hsl(var(--secondary) / 0.04) 0%, transparent 60%);
+      radial-gradient(ellipse 80% 50% at 15% 10%,  hsl(var(--lavender) / 0.16) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 85% 85%,  hsl(var(--info) / 0.14) 0%, transparent 60%);
   }
 
+  /* Night at a convention: soft lavender, blue and pink lights on navy. */
   .dark body::before {
     background:
-      radial-gradient(ellipse 80% 50% at 15% 10%,  hsl(268 80% 50% / 0.10) 0%, transparent 60%),
-      radial-gradient(ellipse 60% 40% at 85% 85%,  hsl(322 70% 50% / 0.07) 0%, transparent 60%),
-      radial-gradient(ellipse 50% 30% at 50% 50%,  hsl(268 60% 40% / 0.04) 0%, transparent 70%);
+      radial-gradient(ellipse 80% 50% at 15% 8%,   hsl(var(--lavender) / 0.10) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 85% 85%,  hsl(var(--info) / 0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 30% at 70% 40%,  hsl(var(--blush) / 0.05) 0%, transparent 70%);
   }
 
   /* All interactive content sits above the atmospheric layer */
@@ -167,15 +220,15 @@
    Dark:  vivid purple atmospheric glow — cards appear to float.          */
 .card-shadow {
   box-shadow:
-    0 4px 24px hsl(var(--primary) / 0.14),
-    0 1px 4px  hsl(var(--primary) / 0.07),
+    0 4px 20px hsl(var(--lavender-ink) / 0.08),
+    0 1px 3px  hsl(var(--lavender-ink) / 0.06),
     0 0 0 1px  hsl(var(--border));
 }
 
 .dark .card-shadow {
   box-shadow:
-    0 4px 40px hsl(268 80% 50% / 0.22),
-    0 1px 8px  hsl(268 80% 50% / 0.12),
+    0 6px 28px hsl(246 60% 4% / 0.55),
+    0 0 24px   hsl(var(--lavender) / 0.06),
     0 0 0 1px  hsl(var(--border) / 0.9);
 }
 
@@ -195,17 +248,17 @@
 
 .dark .glass-card {
   background: hsl(var(--card) / 0.75);
-  border-color: hsl(268 80% 65% / 0.22);
+  border-color: hsl(var(--lavender) / 0.22);
   box-shadow:
-    0 8px 48px hsl(268 80% 50% / 0.20),
-    0 2px 12px hsl(258 48% 5%  / 0.90),
-    inset 0 1px 0 hsl(268 80% 70% / 0.12);
+    0 8px 40px hsl(246 60% 4% / 0.6),
+    0 0 30px   hsl(var(--lavender) / 0.08),
+    inset 0 1px 0 hsl(var(--lavender) / 0.12);
 }
 
 /* ── Gradient text ───────────────────────────────────────────────────────
    Apply to headings or labels that should carry the brand gradient.       */
 .gradient-text {
-  background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--secondary)) 100%);
+  background: linear-gradient(120deg, var(--logo-a) 0%, var(--logo-b) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -213,32 +266,64 @@
 
 /* ── Glow button ─────────────────────────────────────────────────────────
    Supplement to existing primary button styles with gradient + glow.     */
-.btn-glow {
-  background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--secondary)) 100%);
-  box-shadow: 0 4px 24px hsl(var(--primary) / 0.40);
-  transition: box-shadow 200ms ease, transform 150ms ease;
+/* ── Signature gradient: lavender → light blue → light pink ─────────────
+   Only for important things: the logo, main buttons, hero / highlights.
+   Text on it is always the deep "on-pastel" navy (7:1 or better).        */
+.bg-signature {
+  background-image: linear-gradient(120deg, hsl(var(--lavender)) 0%, hsl(var(--info)) 55%, hsl(var(--blush)) 100%);
 }
+.bg-signature-soft {
+  background-image: linear-gradient(120deg, hsl(var(--lavender-soft)) 0%, hsl(var(--info-soft)) 55%, hsl(var(--blush-soft)) 100%);
+}
+.btn-signature,
+.btn-glow {
+  background-image: linear-gradient(120deg, hsl(var(--lavender)) 0%, hsl(var(--info)) 55%, hsl(var(--blush)) 100%);
+  color: hsl(var(--on-pastel));
+  box-shadow: 0 4px 18px hsl(var(--lavender) / 0.45);
+  transition: box-shadow 200ms ease, transform 150ms ease, filter 150ms ease;
+}
+.btn-signature:hover,
 .btn-glow:hover {
-  box-shadow: 0 6px 36px hsl(var(--primary) / 0.58);
-  transform: translateY(-1px);
+  box-shadow: 0 6px 26px hsl(var(--lavender) / 0.6);
+  filter: saturate(1.08);
+}
+.btn-signature:active,
+.btn-glow:active { transform: scale(0.98); }
+.dark .btn-signature,
+.dark .btn-glow { box-shadow: 0 0 22px hsl(var(--lavender) / 0.28); }
+
+/* Logo on an always-dark night background (waitlist, dark sign-in pages):
+   use the glowing pastel logo colours whatever the theme. */
+.logo-night { --logo-a: #C3B4F8; --logo-b: #A9D4F5; --logo-c: #F5B8D6; }
+
+@layer components {
+/* ── Type scale: five sizes, one per role ───────────────────────────────
+   display  big headlines only (landing, event banners) — display font
+   title    page titles
+   heading  section and card headings
+   body     normal text
+   caption  small labels, meta lines                                      */
+.type-display {
+  font-family: 'Cosmeo Display', 'Nunito', 'Noto Sans Georgian', sans-serif;
+  font-weight: 600;
+  font-size: 1.875rem;   /* 30px */
+  line-height: 1.2;
+}
+@media (min-width: 768px) { .type-display { font-size: 2.5rem; } }
+.type-title   { font-size: 1.5rem;    line-height: 1.2;  font-weight: 900; letter-spacing: -0.01em; } /* 24px */
+.type-heading { font-size: 1.125rem;  line-height: 1.3;  font-weight: 800; } /* 18px */
+.type-body    { font-size: 0.9375rem; line-height: 1.5;  font-weight: 500; } /* 15px */
+.type-caption { font-size: 0.78rem;   line-height: 1.4;  font-weight: 600; } /* 12.5px */
 }
 
 /* ── Pastel gradient ─────────────────────────────────────────────────────
    Used on photo-step hero area and other gentle gradient surfaces.        */
 .pastel-gradient {
-  background: linear-gradient(
-    180deg,
-    hsl(265 50% 85% / 0.45) 0%,
-    hsl(320 40% 90% / 0.10) 100%
-  );
+  background: linear-gradient(180deg, hsl(var(--lavender) / 0.30) 0%, hsl(var(--info) / 0.10) 100%);
 }
 
 .dark .pastel-gradient {
-  background: linear-gradient(
-    180deg,
-    hsl(268 55% 30% / 0.18) 0%,
-    hsl(322 50% 25% / 0.08) 100%
-  );
+  background: linear-gradient(180deg, hsl(var(--lavender) / 0.10) 0%, hsl(var(--info) / 0.04) 100%);
 }
 
 /* ── Field validation error state ───────────────────────────────────────
@@ -280,7 +365,7 @@ textarea[aria-invalid="true"]:focus-visible {
 .dark .card-error {
   box-shadow:
     0 0 0 2px  hsl(var(--error)   / 0.50),
-    0 4px 32px hsl(268 80% 50%   / 0.15);
+    0 4px 32px hsl(246 60% 4% / 0.5);
 }
 
 /* ── Cosmic hero stars ──────────────────────────────────────────────────
@@ -296,10 +381,10 @@ textarea[aria-invalid="true"]:focus-visible {
   animation: hero-twinkle 3s ease-in-out infinite;
 }
 
-/* Light mode: violet whisper dots */
-.hero-star-silver { background-color: rgb(139, 92, 246); }
-.hero-star-gold   { background-color: rgb(167, 139, 250); }
+/* Light mode: lavender and light-blue dots */
+.hero-star-silver { background-color: hsl(var(--lavender)); }
+.hero-star-gold   { background-color: hsl(var(--info)); }
 
-/* Dark mode: bright silver + gold sparkles */
-.dark .hero-star-silver { background-color: rgb(203, 213, 225); }
-.dark .hero-star-gold   { background-color: rgb(253, 224, 71);  }
+/* Dark mode: the pastels glow */
+.dark .hero-star-silver { background-color: hsl(var(--lavender)); }
+.dark .hero-star-gold   { background-color: hsl(var(--blush)); }

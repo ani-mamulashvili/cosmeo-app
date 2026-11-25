@@ -12,40 +12,41 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
 import BrandMark from "@/components/BrandMark";
+import Logo from "@/components/Logo";
 import Price from "@/components/Price";
+import EventCard from "@/components/EventCard";
 
 const CAT_MAP = {
   costume: "outfit", armor: "prop", wig: "wig",
   prop: "prop", accessories: "accessories",
 };
 
+// Home tabs use only palette colours: lavender = buy (main), light blue =
+// rent (rentals are always light blue), light pink = commission.
 const MARKETPLACE_TYPES = [
   {
     id: "buy",
     icon: ShoppingCart,
     tKey: "typeBuy",
-    // Soft lavender pastel — deep violet text for contrast
-    activeClass: "bg-[#EDE8FF] text-[#3B1F8C] shadow-[0_4px_14px_rgba(59,31,140,0.12)]",
-    desktopActiveClass: "bg-[#EDE8FF] text-[#3B1F8C] shadow-sm",
-    iconBg: "bg-[#E2DAF8] text-[#3B1F8C]",
+    activeClass: "bg-card text-lavender-ink shadow-sm ring-1 ring-lavender",
+    desktopActiveClass: "bg-lavender-soft text-lavender-ink",
+    iconBg: "bg-lavender-soft text-lavender-ink",
   },
   {
     id: "rent",
     icon: CalendarDays,
     tKey: "typeRent",
-    // Matcha mint pastel — dark sage text (#2E4F32) for contrast
-    activeClass: "bg-[#E8F5E9] text-[#2E4F32] shadow-[0_4px_14px_rgba(46,79,50,0.12)]",
-    desktopActiveClass: "bg-[#E8F5E9] text-[#2E4F32] shadow-sm",
-    iconBg: "bg-[#D6EDD8] text-[#2E4F32]",
+    activeClass: "bg-card text-info-ink shadow-sm ring-1 ring-info",
+    desktopActiveClass: "bg-info-soft text-info-ink",
+    iconBg: "bg-info-soft text-info-ink",
   },
   {
     id: "commission",
     icon: Paintbrush,
     tKey: "typeCommission",
-    // Apricot cream pastel — burnt terracotta text (#6E4A3C) for contrast
-    activeClass: "bg-[#FFF2E6] text-[#6E4A3C] shadow-[0_4px_14px_rgba(110,74,60,0.12)]",
-    desktopActiveClass: "bg-[#FFF2E6] text-[#6E4A3C] shadow-sm",
-    iconBg: "bg-[#FFE4CC] text-[#6E4A3C]",
+    activeClass: "bg-card text-blush-ink shadow-sm ring-1 ring-blush",
+    desktopActiveClass: "bg-blush-soft text-blush-ink",
+    iconBg: "bg-blush-soft text-blush-ink",
   },
 ];
 // "Commission" (order a custom costume) stays hidden until crafters take orders;
@@ -53,16 +54,18 @@ const MARKETPLACE_TYPES = [
 const SHOW_COMMISSION = false;
 const VISIBLE_TYPES = MARKETPLACE_TYPES.filter((type) => SHOW_COMMISSION || type.id !== "commission");
 
+// Categories: one lavender style for all (no random pastel per category).
 const CATEGORIES = [
-  { id: "all",          icon: LayoutGrid, tKey: "all",          text: "text-violet-700",   activeBg: "bg-primary/10 text-primary ring-1 ring-primary/30" },
-  { id: "outfit",       icon: Shirt,      tKey: "outfits",      text: "text-pink-700",     activeBg: "bg-pink-50 text-pink-700 ring-1 ring-pink-200" },
-  { id: "wig",          icon: Waves,      tKey: "wigs",         text: "text-purple-700",   activeBg: "bg-purple-50 text-purple-700 ring-1 ring-purple-200" },
-  { id: "shoes",        icon: Footprints, tKey: "shoes",        text: "text-sky-700",      activeBg: "bg-sky-50 text-sky-700 ring-1 ring-sky-200" },
-  { id: "prop",         icon: Shield,     tKey: "props",        text: "text-emerald-700",  activeBg: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" },
-  { id: "accessories",  icon: Gem,        tKey: "accessories",  text: "text-fuchsia-700",  activeBg: "bg-fuchsia-50 text-fuchsia-700 ring-1 ring-fuchsia-200" },
-  { id: "crafting",     icon: Scissors,   tKey: "materials",    text: "text-orange-700",   activeBg: "bg-orange-50 text-orange-700 ring-1 ring-orange-200" },
-  { id: "collectibles", icon: Archive,    tKey: "collectibles", text: "text-indigo-700",   activeBg: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200" },
+  { id: "all",          icon: LayoutGrid, tKey: "all" },
+  { id: "outfit",       icon: Shirt,      tKey: "outfits" },
+  { id: "wig",          icon: Waves,      tKey: "wigs" },
+  { id: "shoes",        icon: Footprints, tKey: "shoes" },
+  { id: "prop",         icon: Shield,     tKey: "props" },
+  { id: "accessories",  icon: Gem,        tKey: "accessories" },
+  { id: "crafting",     icon: Scissors,   tKey: "materials" },
+  { id: "collectibles", icon: Archive,    tKey: "collectibles" },
 ];
+const CATEGORY_ACTIVE = "bg-lavender-soft text-lavender-ink ring-1 ring-lavender";
 
 function SkeletonGrid({ count = 8 }) {
   return (
@@ -84,7 +87,7 @@ function SkeletonGrid({ count = 8 }) {
 function SectionHeader({ title, count, onViewAll, t }) {
   return (
     <div className="flex items-center justify-between mb-5 px-1">
-      <h2 className="text-xl font-black text-foreground tracking-tight">{title}</h2>
+      <h2 className="type-heading text-foreground">{title}</h2>
       {count > 4 && onViewAll && (
         <button
           onClick={onViewAll}
@@ -130,11 +133,11 @@ function CosmicStars() {
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
       {/* Glow blobs */}
-      <div className="absolute top-[-30%] left-[-8%] w-[500px] h-[500px] rounded-full opacity-0 dark:opacity-25 bg-[radial-gradient(circle,_#4f46e5_0%,_transparent_70%)] blur-3xl transition-opacity duration-500" />
-      <div className="absolute bottom-[-30%] right-[-8%] w-[420px] h-[420px] rounded-full opacity-0 dark:opacity-20 bg-[radial-gradient(circle,_#7c3aed_0%,_transparent_70%)] blur-3xl transition-opacity duration-500" />
+      <div className="absolute top-[-30%] left-[-8%] w-[500px] h-[500px] rounded-full opacity-0 dark:opacity-25 bg-[radial-gradient(circle,_hsl(var(--lavender))_0%,_transparent_70%)] blur-3xl transition-opacity duration-500" />
+      <div className="absolute bottom-[-30%] right-[-8%] w-[420px] h-[420px] rounded-full opacity-0 dark:opacity-20 bg-[radial-gradient(circle,_hsl(var(--info))_0%,_transparent_70%)] blur-3xl transition-opacity duration-500" />
       {/* Light mode whisper glow */}
-      <div className="absolute top-[5%] right-[15%] w-[280px] h-[280px] rounded-full opacity-40 dark:opacity-0 bg-[radial-gradient(circle,_#c4b5fd_0%,_transparent_70%)] blur-2xl transition-opacity duration-500" />
-      <div className="absolute bottom-[5%] left-[20%] w-[200px] h-[200px] rounded-full opacity-30 dark:opacity-0 bg-[radial-gradient(circle,_#ddd6fe_0%,_transparent_70%)] blur-2xl transition-opacity duration-500" />
+      <div className="absolute top-[5%] right-[15%] w-[280px] h-[280px] rounded-full opacity-40 dark:opacity-0 bg-[radial-gradient(circle,_hsl(var(--lavender))_0%,_transparent_70%)] blur-2xl transition-opacity duration-500" />
+      <div className="absolute bottom-[5%] left-[20%] w-[200px] h-[200px] rounded-full opacity-30 dark:opacity-0 bg-[radial-gradient(circle,_hsl(var(--blush))_0%,_transparent_70%)] blur-2xl transition-opacity duration-500" />
       {/* Stars */}
       {HERO_STARS.map((star, i) => (
         <div
@@ -160,15 +163,15 @@ function CommissionComingSoon({ t }) {
       animate={{ opacity: 1, y: 0 }}
       className="flex flex-col items-center justify-center py-20 text-center px-6"
     >
-      <div className="h-20 w-20 rounded-full bg-[#FFF2E6] flex items-center justify-center mb-5">
-        <Paintbrush className="h-9 w-9 text-[#6E4A3C]" />
+      <div className="h-20 w-20 rounded-full bg-blush-soft flex items-center justify-center mb-5">
+        <Paintbrush className="h-9 w-9 text-blush-ink" />
       </div>
-      <h3 className="text-2xl font-black text-foreground mb-2">{t("commissionComingSoonTitle", "Commission Coming Soon")}</h3>
+      <h3 className="type-title text-foreground mb-2">{t("commissionComingSoonTitle", "Commission Coming Soon")}</h3>
       <p className="text-sm text-muted-foreground font-medium leading-relaxed max-w-xs mb-6">
         {t("commissionComingSoonDesc", "Commission listings will let you hire skilled creators for custom cosplay, props, and handmade pieces. Stay tuned!")}
       </p>
       <Link href="/sell">
-        <button className="h-11 px-7 rounded-2xl bg-[#FFF2E6] text-[#6E4A3C] text-sm font-bold hover:bg-[#FFE4CC] transition-all shadow-md shadow-[rgba(110,74,60,0.12)]">
+        <button className="h-11 px-7 rounded-2xl btn-signature text-sm font-bold">
           {t("sellBtn")}
         </button>
       </Link>
@@ -185,6 +188,7 @@ export default function Home() {
   const [query, setQuery] = useState("");
   const [apiItems, setApiItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [events, setEvents] = useState([]);
   const listingsRef = useRef(null);
   const [safetyCardClosed, setSafetyCardClosed] = useState(
     () => localStorage.getItem("kosmeo_safety_card_v1") === "1"
@@ -209,6 +213,10 @@ export default function Home() {
       .catch(() => {})
       .finally(() => setLoading(false));
   };
+
+  useEffect(() => {
+    api.events.list().then((e) => setEvents(e || [])).catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetchListings();
@@ -269,12 +277,13 @@ export default function Home() {
         <div className="md:hidden flex items-center justify-between gap-2 px-5 max-[399px]:px-4 pt-11 pb-3">
           {/* Narrow phones: smaller brand; under 340px only the logo, so the
               header controls always fit on screen. */}
-          <div className="flex items-center gap-2 max-[379px]:gap-1.5 min-w-0">
-            <BrandMark className="h-14 w-14 max-[399px]:h-11 max-[399px]:w-11 max-[379px]:h-9 max-[379px]:w-9 shrink-0" />
-            <div className="min-w-0 max-[339px]:hidden">
-              <h1 className="text-3xl max-[399px]:text-[26px] max-[379px]:text-[22px] font-black tracking-tight text-foreground leading-none">cosmeo</h1>
-            </div>
-          </div>
+          <h1 className="min-w-0">
+            <span className="sr-only">Cosmeo</span>
+            {/* Narrow phones: smaller logo; under 340px only the moon. */}
+            <span className="hidden min-[430px]:inline-flex"><Logo size="lg" /></span>
+            <span className="inline-flex min-[430px]:hidden max-[339px]:hidden"><Logo size="md" /></span>
+            <span className="hidden max-[339px]:inline-flex"><Logo size="md" showWord={false} /></span>
+          </h1>
           <HeaderControls />
         </div>
 
@@ -287,7 +296,7 @@ export default function Home() {
               placeholder={t("searchBrowsePlaceholder")}
               value={query}
               onChange={e => setQuery(e.target.value)}
-              className="w-full h-13 pl-12 pr-10 py-3.5 rounded-2xl bg-muted text-base font-medium placeholder:text-muted-foreground/60 border-none outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
+              className="w-full h-13 pl-12 pr-10 py-3.5 rounded-2xl bg-muted text-base font-medium placeholder:text-muted-foreground border-none outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
               data-testid="input-home-search"
             />
             <AnimatePresence>
@@ -309,7 +318,7 @@ export default function Home() {
       </div>
 
       {/* ── Centered hero + search (desktop) ─────────────────────────── */}
-      <div className="hidden md:block relative overflow-hidden border-b border-border/20 bg-gradient-to-br from-[#faf5ff] via-[#f0e6ff] to-[#e9e3fa] dark:from-[#060b1e] dark:via-[#100528] dark:to-[#060f24]">
+      <div className="hidden md:block relative overflow-hidden border-b border-border/20 bg-signature-soft">
         <CosmicStars />
         <div className="relative isolate z-10 px-8 py-14">
           {/* Brand watermark — large, translucent, sits behind the headline */}
@@ -317,15 +326,12 @@ export default function Home() {
             className="pointer-events-none absolute inset-0 z-[-1] flex items-center justify-center overflow-hidden opacity-[0.15]"
             aria-hidden="true"
           >
-            <BrandMark className="h-auto w-[560px] max-w-none shrink-0" />
+            <BrandMark variant="fine" title={null} className="h-auto w-[560px] max-w-none shrink-0" />
           </div>
 
           <div className="flex flex-col items-center justify-center text-center max-w-4xl mx-auto mb-8 w-full">
-            <div className="flex items-center gap-2.5 mb-4">
-              <BrandMark className="h-10 w-10 shrink-0" />
-              <span className="text-sm font-bold text-primary/80 tracking-wide uppercase">cosmeo</span>
-            </div>
-            <h1 className="text-5xl font-black text-foreground tracking-tight leading-[1.1] mb-4">
+            <div className="mb-4"><Logo size="md" /></div>
+            <h1 className="type-display text-foreground mb-4">
               {t("heroHeadline")}
             </h1>
             <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-lg mb-7">
@@ -333,7 +339,7 @@ export default function Home() {
             </p>
             <div className="flex items-center gap-3 mb-8">
               <Link href="/sell">
-                <button className="h-11 px-7 rounded-2xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-all shadow-md shadow-primary/20">
+                <button className="h-11 px-7 rounded-2xl btn-signature text-sm font-bold">
                   {t("sellBtn")}
                 </button>
               </Link>
@@ -353,7 +359,7 @@ export default function Home() {
                 placeholder={t("searchBrowsePlaceholder")}
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                className="w-full h-14 pl-12 pr-10 py-3.5 rounded-2xl text-base font-medium outline-none transition-shadow bg-white border border-border/60 shadow-sm text-foreground placeholder:text-muted-foreground/60 focus:ring-2 focus:ring-primary/25 dark:bg-slate-700/60 dark:backdrop-blur dark:border-slate-600/40 dark:text-white dark:placeholder:text-slate-400 dark:focus:ring-primary/30"
+                className="w-full h-14 pl-12 pr-10 py-3.5 rounded-2xl text-base font-medium outline-none transition-shadow bg-card border border-border shadow-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
                 data-testid="input-home-search-desktop"
               />
               <AnimatePresence>
@@ -441,8 +447,8 @@ export default function Home() {
                   aria-pressed={active}
                   className={`px-3 py-1 text-xs font-bold rounded-full border shrink-0 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                     active
-                      ? "bg-primary text-white border-primary"
-                      : "border-gray-200 bg-secondary/30 text-muted-foreground active:bg-primary/20"
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "border-border bg-card text-foreground active:bg-lavender-soft"
                   }`}
                 >
                   {t(cat.tKey)}
@@ -465,7 +471,7 @@ export default function Home() {
                   aria-pressed={active}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold w-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                     active
-                      ? cat.activeBg
+                      ? CATEGORY_ACTIVE
                       : "text-muted-foreground hover:text-primary hover:bg-muted"
                   }`}
                 >
@@ -516,14 +522,29 @@ export default function Home() {
             {showEditorial && (
               <motion.div key="editorial" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-10">
 
+                {/* Upcoming events — shown only when there are some */}
+                {events.length > 0 && (
+                  <section data-testid="home-events">
+                    <div className="flex items-center justify-between mb-4 px-1">
+                      <h2 className="type-heading text-foreground">{t("events_upcoming")}</h2>
+                      <Link href="/events" className="flex items-center gap-1 type-body font-bold text-primary">
+                        {t("viewAll")} <ChevronRight className="h-4 w-4" />
+                      </Link>
+                    </div>
+                    <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-1 px-1 snap-x snap-mandatory">
+                      {events.slice(0, 6).map((e) => <EventCard key={e.id} event={e} compact />)}
+                    </div>
+                  </section>
+                )}
+
                 {/* Featured Spotlight carousel — curated by admins */}
                 {!loading && spotlightListings.length > 0 && (
                   <section>
                     <div className="flex items-center gap-2 mb-5 px-1">
-                      <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shrink-0">
-                        <Sparkles className="h-3.5 w-3.5 text-white" />
+                      <div className="h-7 w-7 rounded-lg bg-gold flex items-center justify-center shrink-0">
+                        <Sparkles className="h-3.5 w-3.5 text-on-pastel" />
                       </div>
-                      <h2 className="text-xl font-black text-foreground tracking-tight">{t("featuredSpotlight", "Featured Spotlight")}</h2>
+                      <h2 className="type-heading text-foreground">{t("featuredSpotlight", "Featured Spotlight")}</h2>
                     </div>
                     <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 -mx-1 px-1 snap-x snap-mandatory">
                       {spotlightListings.map((item, i) => (
@@ -535,10 +556,10 @@ export default function Home() {
                           className="shrink-0 w-[220px] snap-start"
                         >
                           <Link href={`/item/${item.id}`}>
-                            <div className="relative rounded-3xl overflow-hidden aspect-[3/4] shadow-[0_10px_30px_rgba(245,158,11,0.25)] ring-2 ring-amber-300/60 cursor-pointer group">
+                            <div className="relative rounded-3xl overflow-hidden aspect-[3/4] shadow-[0_10px_30px_hsl(var(--gold)/0.3)] ring-2 ring-gold cursor-pointer group">
                               <img src={getThumbUrl(item.images[0])} alt={item.title} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-                              <div className="absolute top-2.5 left-2.5 flex items-center gap-1 bg-gradient-to-r from-amber-400 to-orange-500 text-white text-[10px] font-black px-2 py-1 rounded-full shadow">
+                              <div className="absolute top-2.5 left-2.5 flex items-center gap-1 bg-gold text-on-pastel text-[10px] font-black px-2 py-1 rounded-full shadow">
                                 <Sparkles className="h-2.5 w-2.5" /> {t("home_spotlight")}
                               </div>
                               <div className="absolute bottom-0 left-0 right-0 p-3.5">
@@ -561,7 +582,7 @@ export default function Home() {
                     <p className="text-lg font-bold text-foreground mb-1">{t("noListingsYet")}</p>
                     <p className="text-sm text-muted-foreground mb-6">{t("beFirstToList")}</p>
                     <Link href="/sell">
-                      <button className="px-6 py-3 rounded-2xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors shadow-md">
+                      <button className="px-6 py-3 rounded-2xl btn-signature text-sm font-bold">
                         {t("sellBtn")}
                       </button>
                     </Link>
@@ -598,7 +619,7 @@ export default function Home() {
                         <activeType.icon className="h-3.5 w-3.5" />
                       </div>
                     )}
-                    <p className="text-xl font-black text-foreground tracking-tight">
+                    <p className="type-heading text-foreground">
                       {activeCat && activeCategory !== "all"
                         ? t(activeCat.tKey)
                         : t(activeType?.tKey || "typeBuy")}
