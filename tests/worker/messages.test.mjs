@@ -28,7 +28,8 @@ const { MAX_MESSAGE_LENGTH } = await imp("worker/routes/messages.js");
 
 const app = createApp();
 const SECRET = "test-only-jwt-secret-0123456789abcdef-xyz";
-const baseEnv = () => ({ DB, MEDIA, JWT_SECRET: SECRET, CLIENT_URL: "https://www.cosmeo.shop", PUBLIC_LAUNCH: "false" });
+let envExtra = {}; // per-test additions (e.g. an email key)
+const baseEnv = () => ({ DB, MEDIA, JWT_SECRET: SECRET, CLIENT_URL: "https://www.cosmeo.shop", PUBLIC_LAUNCH: "false", ...envExtra });
 const pending = [];
 const ctx = { waitUntil: (p) => pending.push(p), passThroughOnException() {} };
 let ipN = 1;
@@ -48,7 +49,7 @@ const one = (sql, ...b) => DB.prepare(sql).bind(...b).first();
 const exec = (sql, ...b) => DB.prepare(sql).bind(...b).run();
 const count = async (table) => (await one(`SELECT count(*) AS n FROM ${table}`)).n;
 async function resetDb() {
-  for (const t of ["admin_action_log", "admin_auth_log", "message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "blocks", "users"]) await exec(`DELETE FROM ${t}`);
+  for (const t of ["admin_action_log", "admin_auth_log", "message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "blocks", "message_emails", "users"]) await exec(`DELETE FROM ${t}`);
   let cursor;
   do { const l = await MEDIA.list({ cursor }); await Promise.all(l.objects.map((o) => MEDIA.delete(o.key))); cursor = l.truncated ? l.cursor : undefined; } while (cursor);
 }
@@ -307,6 +308,70 @@ await test("M9", "blocking: no messages either way, inbox marks it, blocker stop
   assert.deepEqual((await call("GET", "/api/listings", undefined, buyer.token)).body.map((x) => x.id), [l.id]);
   // blocking needs a login
   assert.equal((await call("POST", `/api/blocks/${seller.id}`)).status, 401);
+});
+
+// ═══ "You have a new message" emails ═════════════════════════════════════════
+await test("M10", "message emails: first unread message → one email (no message text in it); more before reading → none; 3-hour gap per chat; both directions; off switch; unverified / daily limit → none; email failure never blocks the chat", async () => {
+  await resetDb();
+  const realFetch = globalThis.fetch; const sent = []; let failMail = false;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).startsWith("https://api.resend.com/")) {
+      if (failMail) return new Response(JSON.stringify({ name: "daily_quota_exceeded", message: "quota" }), { status: 429 });
+      sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ id: "re_" + sent.length }), { status: 200 });
+    }
+    return realFetch(url, init);
+  };
+  envExtra = { RESEND_API_KEY: "re_test_not_a_real_key" };
+  try {
+    const seller = await userWithToken("seller"); const buyer = await userWithToken("buyer");
+    const l = await listingOf(seller, 'Nezuko <kimono> & "obi"');
+    const cid = (await start(buyer.token, l.id, "hello, my secret phone is 555")).body.conversation_id;
+    assert.equal(sent.length, 1, "first message → one email");
+    const m = sent[0];
+    assert.deepEqual(m.to, "seller@example.com");
+    assert.equal(m.subject, "ახალი შეტყობინება Cosmeo-ზე · New message on Cosmeo");
+    assert.ok(m.html.includes(`https://www.cosmeo.shop/chat/${cid}`) && m.text.includes(`https://www.cosmeo.shop/chat/${cid}`));
+    assert.ok(m.html.includes("@buyer") && m.html.includes("Nezuko &lt;kimono&gt; &amp; &quot;obi&quot;"), "listing title escaped");
+    assert.ok(!m.html.includes("555") && !m.text.includes("555"), "the message itself is never emailed");
+    assert.ok(m.html.includes("https://www.cosmeo.shop/settings"), "how to turn them off");
+    await reply(buyer.token, cid, "are you there?");
+    assert.equal(sent.length, 1, "still unread → no second email");
+    await call("GET", `/api/messages/conversations/${cid}`, undefined, seller.token); // seller reads
+    await reply(buyer.token, cid, "one more");
+    assert.equal(sent.length, 1, "within 3 hours of the last email → none");
+    await reply(seller.token, cid, "yes, available");
+    assert.equal(sent.length, 2, "the other direction has its own email"); assert.equal(sent[1].to, "buyer@example.com");
+    // 4 hours later the seller gets one again
+    await exec("UPDATE message_emails SET sent_at = ?1", new Date(Date.now() - 4 * 3600e3).toISOString());
+    await call("GET", `/api/messages/conversations/${cid}`, undefined, seller.token);
+    await reply(buyer.token, cid, "can we meet?");
+    assert.equal(sent.length, 3); assert.equal(sent[2].to, "seller@example.com");
+    // the off switch
+    const off = await call("PATCH", "/api/auth/me", { message_emails: false }, seller.token);
+    assert.equal(off.status, 200); assert.equal(off.body.message_emails, false);
+    assert.equal((await call("PATCH", "/api/auth/me", { message_emails: "no" }, seller.token)).status, 400);
+    assert.equal((await call("GET", "/api/auth/me", undefined, seller.token)).body.message_emails, false, "the app sees the setting");
+    await exec("UPDATE message_emails SET sent_at = ?1", new Date(Date.now() - 4 * 3600e3).toISOString());
+    await call("GET", `/api/messages/conversations/${cid}`, undefined, seller.token);
+    await reply(buyer.token, cid, "hello?");
+    assert.equal(sent.length, 3, "switched off → none");
+    await call("PATCH", "/api/auth/me", { message_emails: true }, seller.token);
+    // unverified email → none
+    const shady = await userWithToken("shady", { email_verified: 0 });
+    const l2 = await listingOf(shady, "Wig");
+    assert.equal((await start(buyer.token, l2.id, "hi")).status, 201);
+    assert.equal(sent.length, 3, "unverified address → none");
+    // daily limit reached → none, and the message still goes through
+    const seller3 = await userWithToken("seller3"); const l3 = await listingOf(seller3, "Sword");
+    await exec("INSERT OR REPLACE INTO rate_limits (key, window_start, count) VALUES ('message-emails:day', ?1, 60)", Date.now());
+    assert.equal((await start(buyer.token, l3.id, "hi")).status, 201);
+    assert.equal(sent.length, 3, "daily limit → none");
+    await exec("DELETE FROM rate_limits WHERE key = 'message-emails:day'");
+    // the email service refusing never breaks the chat
+    failMail = true;
+    const seller4 = await userWithToken("seller4"); const l4 = await listingOf(seller4, "Prop");
+    assert.equal((await start(buyer.token, l4.id, "hi")).status, 201);
+  } finally { globalThis.fetch = realFetch; envExtra = {}; }
 });
 
 await proxy.dispose();

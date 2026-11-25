@@ -26,6 +26,13 @@ import { hitLimit } from "../lib/rateLimit.js";
 import { mediaKeyFromUrl, mediaUrlForKey } from "../lib/media.js";
 import { UPLOAD_KEY_RE } from "../lib/listings.js";
 import { blockedBetween } from "../lib/blocks.js";
+import { emailAboutMessage } from "../lib/messageEmail.js";
+
+// "You have a new message" email, after the response (never slows the chat).
+function emailLater(c, message) {
+  const job = emailAboutMessage(c.env, message);
+  try { c.executionCtx.waitUntil(job); } catch { /* no execution context (tests): runs on its own */ }
+}
 
 export const MAX_MESSAGE_LENGTH = 2000;
 export const MAX_MESSAGES_RETURNED = 1000; // newest N messages of a conversation
@@ -219,6 +226,7 @@ messages.post("/conversations", async (c) => {
   const results = await db.batch(statements);
   const message = results[1].results[0];
   const attachments = msg.image ? results[2].results : [];
+  emailLater(c, message);
   return c.json({ conversation_id: message.conversation_id, message: shapeMessage(message, attachments) }, 201);
 });
 
@@ -255,6 +263,7 @@ messages.post("/conversations/:id", async (c) => {
   ];
   if (msg.image) statements.push(attachStatement(db, msg.image));
   const results = await db.batch(statements);
+  emailLater(c, results[0].results[0]);
   return c.json(shapeMessage(results[0].results[0], msg.image ? results[1].results : []), 201);
 });
 

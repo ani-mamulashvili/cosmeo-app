@@ -15,6 +15,7 @@ import { prepareImageFile, encodeAvatar, IMAGE_ACCEPT } from "@/lib/imageUtils";
 import { useTranslation } from "react-i18next";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
 import { BlockedMembers } from "@/pages/account/settings/BlockedMembers";
+import { MessageEmails } from "@/pages/account/settings/MessageEmails";
 
 const GEO_CITIES = [
   "Tbilisi", "Kutaisi", "Batumi", "Rustavi",
@@ -344,6 +345,9 @@ export default function Settings() {
             ))}
           </div>
         </div>
+
+        {/* ── Email me about new messages ────────────────────────────── */}
+        <MessageEmails />
 
         {/* ── Blocked members ────────────────────────────────────────── */}
         <BlockedMembers />

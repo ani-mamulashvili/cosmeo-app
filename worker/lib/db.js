@@ -9,7 +9,7 @@ export const nowIso = () => new Date().toISOString();
 // SQLite/D1 booleans come back as 0/1.
 export const bool = (v) => v === true || v === 1 || v === "1";
 
-const USER_BOOLEAN_FIELDS = ["email_verified", "is_admin", "is_verified", "is_banned"];
+const USER_BOOLEAN_FIELDS = ["email_verified", "is_admin", "is_verified", "is_banned", "message_emails"];
 
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
 

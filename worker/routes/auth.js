@@ -49,7 +49,7 @@ const LOGIN_FAILED = "Invalid email or password";
 const ADMIN_LOGIN_WINDOW_MS = 15 * MINUTE;
 const ADMIN_LOGIN_IP_MAX = 10;
 const ADMIN_LOGIN_ACCOUNT_MAX = 5;
-const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status, account_type";
+const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status, account_type, message_emails";
 const ACCOUNT_TYPES = ["cosplayer", "maker", "studio"];
 // Avatars arrive already shrunk to max 512 px by the browser (encodeAvatar in
 // src/lib/imageUtils.js); the limits below leave room for that.
@@ -330,7 +330,7 @@ export function createAuthRoutes() {
 
   // PATCH /api/auth/me — username / bio / location.
   auth.patch("/me", requireAuth, async (c) => {
-    const { username, bio, location, account_type: accountType } = await readJson(c);
+    const { username, bio, location, account_type: accountType, message_emails: messageEmails } = await readJson(c);
     const userId = c.get("userId");
     const db = c.env.DB;
     if (username !== undefined) {
@@ -356,6 +356,11 @@ export function createAuthRoutes() {
     if (accountType !== undefined) {
       if (!ACCOUNT_TYPES.includes(accountType)) return c.json({ error: "Invalid profile value" }, 400);
       values.push(accountType); fields.push(`account_type = ?${values.length}`);
+    }
+    // "Email me when someone messages me" (Settings).
+    if (messageEmails !== undefined) {
+      if (typeof messageEmails !== "boolean") return c.json({ error: "Invalid profile value" }, 400);
+      values.push(messageEmails ? 1 : 0); fields.push(`message_emails = ?${values.length}`);
     }
     if (fields.length === 0) return c.json({ error: "No fields to update" }, 400);
     values.push(userId);
@@ -405,6 +410,7 @@ export function createAuthRoutes() {
       db.prepare(`DELETE FROM waitlist WHERE email = ?3 AND ${mine}`).bind(user.id, marker, String(user.email).toLowerCase()),
       db.prepare(`DELETE FROM account_signals WHERE user_id = ?1 AND ${mine}`).bind(user.id, marker),
       db.prepare(`DELETE FROM blocks WHERE (blocker_id = ?1 OR blocked_id = ?1) AND ${mine}`).bind(user.id, marker),
+      db.prepare(`DELETE FROM message_emails WHERE user_id = ?1 AND ${mine}`).bind(user.id, marker),
       db.prepare(
         `INSERT INTO account_deletion_log (user_id, email, username, was_admin, listings_removed, images_removed, waitlist_removed)
          SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8 WHERE ${mine}`
