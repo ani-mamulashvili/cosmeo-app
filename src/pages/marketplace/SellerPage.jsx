@@ -18,6 +18,7 @@ import MemberMenu from "@/components/MemberMenu";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { themeStyle } from "@/lib/profileThemes";
 
 function Stars({ value }) {
   return (
@@ -176,7 +177,7 @@ export default function SellerPage() {
         {/* Who they are */}
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
           className="bg-card rounded-[2.5rem] overflow-hidden card-shadow">
-          <div className="h-24 pastel-gradient" />
+          <div className={`h-24 ${themeStyle(profile.profile_theme) ? "" : "pastel-gradient"}`} style={themeStyle(profile.profile_theme) || undefined} data-testid="seller-banner" />
           <div className="flex flex-col items-center -mt-12 pb-6 px-6">
             <Avatar className="h-24 w-24 border-4 border-white shadow-xl">
               <AvatarImage src={profile.avatar_url} />

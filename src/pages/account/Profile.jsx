@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
 import { MyListings } from "@/pages/account/profile/MyListings";
+import { themeStyle } from "@/lib/profileThemes";
 
 // ── Main Profile Page ──────────────────────────────────────────────────────────
 export default function Profile() {
@@ -70,7 +71,7 @@ export default function Profile() {
           animate={{ opacity: 1, y: 0 }}
           className="bg-card rounded-[2.5rem] overflow-hidden card-shadow"
         >
-          <div className="h-28 pastel-gradient" />
+          <div className={`h-28 ${themeStyle(user.profile_theme) ? "" : "pastel-gradient"}`} style={themeStyle(user.profile_theme) || undefined} data-testid="profile-banner" />
           <div className="flex flex-col items-center -mt-14 pb-6 px-6">
             <Avatar className="h-28 w-28 border-4 border-white shadow-xl">
               <AvatarImage src={user.avatar_url} />

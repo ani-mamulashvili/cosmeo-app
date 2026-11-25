@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import ListingCard from "@/components/ListingCard";
 import CityPicker from "@/components/CityPicker";
 import { api } from "@/lib/api";
@@ -152,23 +151,28 @@ export default function Browse() {
           </button>
         </div>
 
-        {/* ── Filter chips ─────────────────────────────────────────── */}
-        <div className="flex gap-2.5 overflow-x-auto no-scrollbar -mx-4 px-4 pb-2">
-          {FILTERS.map(f => (
-            <Badge
-              key={f.id}
-              variant={activeFilter === f.id ? "default" : "outline"}
-              className={`cursor-pointer px-5 py-2.5 text-sm font-bold whitespace-nowrap rounded-full transition-all ${
-                activeFilter === f.id
-                  ? "bg-primary text-white shadow-md border-none"
-                  : "bg-card card-shadow border-none text-foreground hover:bg-muted"
-              }`}
-              onClick={() => setActiveFilter(f.id)}
-              data-testid={`filter-${f.id}`}
-            >
-              {f.label}
-            </Badge>
-          ))}
+        {/* ── Filter chips: one scrolling row with room for their edges ── */}
+        <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 py-1.5" role="tablist">
+          {FILTERS.map(f => {
+            const active = activeFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveFilter(f.id)}
+                className={`shrink-0 h-10 px-4 rounded-full text-[13px] font-bold whitespace-nowrap border transition-colors ${
+                  active
+                    ? "bg-primary border-primary text-white shadow-[0_2px_10px_rgba(124,58,237,0.25)]"
+                    : "bg-card border-border/70 text-foreground hover:bg-muted"
+                }`}
+                data-testid={`filter-${f.id}`}
+              >
+                {f.label}
+              </button>
+            );
+          })}
         </div>
         </div>
       </div>

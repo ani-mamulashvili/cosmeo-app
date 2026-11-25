@@ -50,8 +50,10 @@ const LOGIN_FAILED = "Invalid email or password";
 const ADMIN_LOGIN_WINDOW_MS = 15 * MINUTE;
 const ADMIN_LOGIN_IP_MAX = 10;
 const ADMIN_LOGIN_ACCOUNT_MAX = 5;
-const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status, account_type, message_emails";
+const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status, account_type, message_emails, profile_theme";
 const ACCOUNT_TYPES = ["cosplayer", "maker", "studio"];
+// Profile header styles (src/lib/profileThemes.js, migration 0010).
+const PROFILE_THEMES = ["default", "sakura", "neon", "galaxy", "fire", "ocean", "forest", "gold", "mono"];
 // Messages for shared/usernameRules.js (Georgian versions in src/lib/serverMessages.js).
 const USERNAME_ERRORS = {
   required: "Username, email and password are required",
@@ -341,7 +343,7 @@ export function createAuthRoutes() {
 
   // PATCH /api/auth/me — username / bio / location.
   auth.patch("/me", requireAuth, async (c) => {
-    const { username, bio, location, account_type: accountType, message_emails: messageEmails } = await readJson(c);
+    const { username, bio, location, account_type: accountType, message_emails: messageEmails, profile_theme: profileTheme } = await readJson(c);
     const userId = c.get("userId");
     const db = c.env.DB;
     if (username !== undefined) {
@@ -373,6 +375,11 @@ export function createAuthRoutes() {
     if (messageEmails !== undefined) {
       if (typeof messageEmails !== "boolean") return c.json({ error: "Invalid profile value" }, 400);
       values.push(messageEmails ? 1 : 0); fields.push(`message_emails = ?${values.length}`);
+    }
+    // Profile header style.
+    if (profileTheme !== undefined) {
+      if (!PROFILE_THEMES.includes(profileTheme)) return c.json({ error: "Invalid profile value" }, 400);
+      values.push(profileTheme); fields.push(`profile_theme = ?${values.length}`);
     }
     if (fields.length === 0) return c.json({ error: "No fields to update" }, 400);
     values.push(userId);

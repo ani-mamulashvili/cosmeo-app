@@ -403,6 +403,9 @@ await test("P1", "/me shape and PATCH /me validation", async () => {
   }
   const ok = await call("PATCH", "/api/auth/me", { username: "new.name", bio: "hi", location: "Tbilisi" }, r.body.token);
   assert.equal(ok.status, 200); assert.equal(ok.body.username, "new.name");
+  assert.equal(ok.body.profile_theme, "default");
+  assert.equal((await call("PATCH", "/api/auth/me", { profile_theme: "galaxy" }, r.body.token)).body.profile_theme, "galaxy");
+  for (const bad of ["rainbow", 5, null]) assert.equal((await call("PATCH", "/api/auth/me", { profile_theme: bad }, r.body.token)).status, 400, String(bad));
 });
 await test("P1b", "usernames: 2–15 English letters, numbers, _ and . on sign-up and in Settings; 'Ani' = 'ani'; spaces trimmed; a longer name from before the limit may be kept", async () => {
   await resetDb();
