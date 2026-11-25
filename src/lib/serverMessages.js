@@ -37,6 +37,7 @@ const EXACT = {
   "No fields to update": "შესაცვლელი არაფერია",
   "Invalid profile value": "პროფილის მონაცემი არასწორია",
   "Avatar upload failed": "პროფილის ფოტოს ატვირთვა ვერ მოხერხდა",
+  "Cover upload failed": "ფონის ფოტოს ატვირთვა ვერ მოხერხდა",
   "User not found": "მომხმარებელი ვერ მოიძებნა",
   "Unauthorized": "საჭიროა ანგარიშზე შესვლა",
   "Forbidden": "წვდომა აკრძალულია",

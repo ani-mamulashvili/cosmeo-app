@@ -424,7 +424,7 @@ await test("P1", "member page: public fields only (never email, access, warnings
   await resetDb(); const { a, b, banned } = await seedMarket();
   const r = await call("GET", "/api/users/alice", undefined, b.token);
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.body).sort(), ["account_type", "active_listings", "avatar_url", "bio", "blocked_by_me", "buyer_rating", "buyer_review_count", "created_at", "id", "is_me", "is_verified", "location", "profile_theme", "rating", "review_count", "sales_count", "username"].sort());
+  assert.deepEqual(Object.keys(r.body).sort(), ["account_type", "active_listings", "avatar_url", "bio", "blocked_by_me", "buyer_rating", "buyer_review_count", "created_at", "id", "is_me", "is_verified", "cover_url", "location", "rating", "review_count", "sales_count", "username"].sort());
   assert.equal(r.body.id, a.id); assert.equal(r.body.active_listings, 2, "cape + cheap; sold and deleted don't count");
   assert.equal(r.body.is_me, false); assert.equal(r.body.is_verified, false); assert.equal(r.body.blocked_by_me, false);
   assert.equal((await call("GET", "/api/users/ALICE", undefined, a.token)).body.is_me, true);

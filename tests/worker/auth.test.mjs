@@ -403,9 +403,6 @@ await test("P1", "/me shape and PATCH /me validation", async () => {
   }
   const ok = await call("PATCH", "/api/auth/me", { username: "new.name", bio: "hi", location: "Tbilisi" }, r.body.token);
   assert.equal(ok.status, 200); assert.equal(ok.body.username, "new.name");
-  assert.equal(ok.body.profile_theme, "default");
-  assert.equal((await call("PATCH", "/api/auth/me", { profile_theme: "galaxy" }, r.body.token)).body.profile_theme, "galaxy");
-  for (const bad of ["rainbow", 5, null]) assert.equal((await call("PATCH", "/api/auth/me", { profile_theme: bad }, r.body.token)).status, 400, String(bad));
 });
 await test("P1b", "usernames: 2–15 English letters, numbers, _ and . on sign-up and in Settings; 'Ani' = 'ani'; spaces trimmed; a longer name from before the limit may be kept", async () => {
   await resetDb();
@@ -427,6 +424,33 @@ await test("P1b", "usernames: 2–15 English letters, numbers, _ and . on sign-u
   const keep = await call("PATCH", "/api/auth/me", { username: "legacy_name_with_25_chars", bio: "hello" }, other.body.token);
   assert.equal(keep.status, 200); assert.equal(keep.body.bio, "hello");
   assert.equal((await call("PATCH", "/api/auth/me", { username: "another_name_with_25_char" }, other.body.token)).status, 400);
+});
+await test("P2c", "cover photo: bytes checked, size limits, old file deleted on change, remove, shown on /me and the public page, gone with the account", async () => {
+  await resetDb();
+  const r = await call("POST", "/api/auth/register", { username: "cov", email: "cov@example.com", password: "pw123456" });
+  const pic = (w, h, fmt = "webp") => {
+    const s = sharp({ create: { width: w, height: h, channels: 3, background: { r: 30, g: 60, b: 200 } } });
+    return (fmt === "jpeg" ? s.jpeg() : s.webp()).toBuffer();
+  };
+  const send = async (buf, type) => { const f = new FormData(); f.append("cover", new Blob([buf], { type }), "c"); return call("POST", "/api/auth/cover", f, r.body.token); };
+  assert.equal((await send(new TextEncoder().encode("<svg onload=alert(1)>"), "image/jpeg")).status, 400, "not an image");
+  const huge = await send(await pic(3000, 1200), "image/webp");
+  assert.equal(huge.status, 400); assert.match(huge.body.error, /dimensions/);
+  const up = await send(await pic(1500, 600), "image/webp");
+  assert.equal(up.status, 200, up.text); assert.match(up.body.cover_url, /^\/api\/media\/covers\/\d+-\d+-[0-9a-f]{8}\.webp$/);
+  assert.equal((await call("GET", "/api/auth/me", undefined, r.body.token)).body.cover_url, up.body.cover_url);
+  const up2 = await send(await pic(1200, 500, "jpeg"), "image/jpeg");
+  assert.equal(up2.status, 200);
+  assert.equal(await MEDIA.head(up.body.cover_url.replace("/api/media/", "")), null, "old cover file deleted");
+  const del = await call("DELETE", "/api/auth/cover", undefined, r.body.token);
+  assert.equal(del.status, 200); assert.equal(del.body.cover_url, null);
+  assert.equal(await MEDIA.head(up2.body.cover_url.replace("/api/media/", "")), null, "removed cover file deleted");
+  assert.equal((await call("POST", "/api/auth/cover", undefined, r.body.token)).status, 400, "no file");
+  assert.equal((await call("DELETE", "/api/auth/cover")).status, 401, "login needed");
+  const up3 = await send(await pic(1000, 400), "image/webp");
+  const key3 = up3.body.cover_url.replace("/api/media/", "");
+  assert.equal((await call("POST", "/api/auth/delete-account", { confirmation: "DELETE" }, r.body.token)).status, 200);
+  assert.equal(await MEDIA.head(key3), null, "cover deleted with the account");
 });
 await test("P2", "avatar upload: bytes checked, stored with real type, old file deleted, media served", async () => {
   await resetDb();

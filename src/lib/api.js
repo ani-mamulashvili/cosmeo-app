@@ -254,6 +254,13 @@ export const api = {
       formData.append("avatar", file);
       return postForm("/auth/avatar", formData, "Avatar upload failed");
     },
+    // `file` comes from encodeCover (max 1500×900). → { cover_url }
+    cover: async (file) => {
+      const formData = new FormData();
+      formData.append("cover", file);
+      return postForm("/auth/cover", formData, "Cover upload failed");
+    },
+    removeCover: () => request("/auth/cover", { method: "DELETE" }),
     // Listing photos. Each one is checked and resized on its own (one photo
     // at a time keeps memory low on phones), so a photo that can't be read
     // doesn't stop the others. Returns one entry per file, in order:

@@ -96,6 +96,7 @@ const FULL = { maxWidth: 1600, maxHeight: 4800, quality: 0.82 };
 const THUMB = { maxWidth: 600, maxHeight: 1800, quality: 0.75 };
 // Avatars: one small square-ish image (worker/routes/auth.js allows ≤ 1024 px).
 const AVATAR = { maxWidth: 512, maxHeight: 512, quality: 0.85 };
+const COVER = { maxWidth: 1500, maxHeight: 900, quality: 0.82 };
 
 async function decodeImage(file) {
   if (typeof createImageBitmap === "function") {
@@ -175,6 +176,17 @@ export async function encodeAvatar(file) {
   try {
     if (!(decoded.width > 0 && decoded.height > 0)) throw unsupported();
     return asFile(await encodeBest(decoded, AVATAR), "avatar");
+  } finally {
+    decoded.release();
+  }
+}
+
+/** A prepared photo → one profile cover image (max 1500×900). */
+export async function encodeCover(file) {
+  const decoded = await decodeImage(file);
+  try {
+    if (!(decoded.width > 0 && decoded.height > 0)) throw unsupported();
+    return asFile(await encodeBest(decoded, COVER), "cover");
   } finally {
     decoded.release();
   }

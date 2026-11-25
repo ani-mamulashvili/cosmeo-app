@@ -50,10 +50,9 @@ const LOGIN_FAILED = "Invalid email or password";
 const ADMIN_LOGIN_WINDOW_MS = 15 * MINUTE;
 const ADMIN_LOGIN_IP_MAX = 10;
 const ADMIN_LOGIN_ACCOUNT_MAX = 5;
-const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status, account_type, message_emails, profile_theme";
+const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status, account_type, message_emails, cover_url";
 const ACCOUNT_TYPES = ["cosplayer", "maker", "studio"];
-// Profile header styles (src/lib/profileThemes.js, migration 0010).
-const PROFILE_THEMES = ["default", "sakura", "neon", "galaxy", "fire", "ocean", "forest", "gold", "mono"];
+
 // Messages for shared/usernameRules.js (Georgian versions in src/lib/serverMessages.js).
 const USERNAME_ERRORS = {
   required: "Username, email and password are required",
@@ -66,6 +65,9 @@ const USERNAME_ERRORS = {
 const AVATAR_LIMITS = { maxWidth: 1024, maxHeight: 1024, maxBytes: 1024 * 1024 };
 const AVATAR_EXT = { "image/webp": ".webp", "image/jpeg": ".jpg" };
 const AVATARS_PER_HOUR = 30;
+// Cover photo: resized in the browser to max 1500×900 (encodeCover).
+const COVER_LIMITS = { maxWidth: 1600, maxHeight: 1000, maxBytes: 1536 * 1024 };
+const COVERS_PER_HOUR = 20;
 const IMAGE_FORMAT_ERROR = "Unsupported image. Please choose a JPG, PNG, WEBP, AVIF or GIF photo and try again.";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -125,6 +127,10 @@ async function findAuthToken(db, rawToken, type, now) {
 function ownAvatarKey(url, userId) {
   const key = mediaKeyFromUrl(url);
   return key && key.startsWith(`avatars/${userId}-`) ? key : null;
+}
+function ownCoverKey(url, userId) {
+  const key = mediaKeyFromUrl(url);
+  return key && key.startsWith(`covers/${userId}-`) ? key : null;
 }
 
 // Work that must not delay the answer (e.g. remembering the device).
@@ -343,7 +349,7 @@ export function createAuthRoutes() {
 
   // PATCH /api/auth/me — username / bio / location.
   auth.patch("/me", requireAuth, async (c) => {
-    const { username, bio, location, account_type: accountType, message_emails: messageEmails, profile_theme: profileTheme } = await readJson(c);
+    const { username, bio, location, account_type: accountType, message_emails: messageEmails } = await readJson(c);
     const userId = c.get("userId");
     const db = c.env.DB;
     if (username !== undefined) {
@@ -376,11 +382,6 @@ export function createAuthRoutes() {
       if (typeof messageEmails !== "boolean") return c.json({ error: "Invalid profile value" }, 400);
       values.push(messageEmails ? 1 : 0); fields.push(`message_emails = ?${values.length}`);
     }
-    // Profile header style.
-    if (profileTheme !== undefined) {
-      if (!PROFILE_THEMES.includes(profileTheme)) return c.json({ error: "Invalid profile value" }, 400);
-      values.push(profileTheme); fields.push(`profile_theme = ?${values.length}`);
-    }
     if (fields.length === 0) return c.json({ error: "No fields to update" }, 400);
     values.push(userId);
     try {
@@ -393,6 +394,73 @@ export function createAuthRoutes() {
     }
   });
 
+  // POST /api/auth/cover — the member's own cover photo (multipart "cover").
+  // Same checks as the avatar: the bytes must be a real JPEG/WebP within the
+  // size limits; the previous cover file is deleted afterwards.
+  auth.post("/cover", requireAuth, async (c) => {
+    const userId = c.get("userId");
+    const limited = await hitLimit(c, `cover:${userId}`, HOUR, COVERS_PER_HOUR);
+    if (limited.limited) {
+      c.header("Retry-After", String(limited.retryAfter));
+      return c.json({ error: "Too many uploads. Please try again later." }, 429);
+    }
+    let file;
+    try { file = (await c.req.formData()).get("cover"); } catch { return c.json({ error: "No file uploaded" }, 400); }
+    if (!file || typeof file === "string") return c.json({ error: "No file uploaded" }, 400);
+    if (file.size > COVER_LIMITS.maxBytes) return c.json({ error: "Image is too large after resizing. Please try a different photo." }, 400);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const info = imageInfo(bytes);
+    if (!info) return c.json({ error: IMAGE_FORMAT_ERROR }, 400);
+    if (info.width > COVER_LIMITS.maxWidth || info.height > COVER_LIMITS.maxHeight) {
+      return c.json({ error: "Image dimensions are too large. Please refresh the page and try again." }, 400);
+    }
+    const key = `covers/${userId}-${Date.now()}-${randomHex(4)}${AVATAR_EXT[info.type]}`;
+    try {
+      await c.env.MEDIA.put(key, bytes, {
+        httpMetadata: { contentType: info.type },
+        customMetadata: { uploaderId: String(userId), purpose: "cover" },
+      });
+    } catch (err) {
+      console.error("[cover] storage failed:", err?.message || String(err));
+      return c.json({ error: "Storage is temporarily unavailable. Please try again." }, 503);
+    }
+    const url = mediaUrlForKey(key);
+    let previous;
+    try {
+      const [before] = await c.env.DB.batch([
+        c.env.DB.prepare("SELECT cover_url FROM users WHERE id = ?1").bind(userId),
+        c.env.DB.prepare("UPDATE users SET cover_url = ?1 WHERE id = ?2").bind(url, userId),
+      ]);
+      previous = before.results?.[0]?.cover_url;
+    } catch (err) {
+      console.error("[cover] save failed:", err?.message || String(err));
+      await c.env.MEDIA.delete(key).catch(() => {});
+      return c.json({ error: "Cover upload failed" }, 500);
+    }
+    const oldKey = ownCoverKey(previous, userId);
+    if (oldKey && oldKey !== key) {
+      const removal = c.env.MEDIA.delete(oldKey).catch((err) => console.error("[cover] old file delete failed:", err?.message || String(err)));
+      try { c.executionCtx.waitUntil(removal); } catch { await removal; }
+    }
+    return c.json({ cover_url: url });
+  });
+
+  // DELETE /api/auth/cover — back to the plain header.
+  auth.delete("/cover", requireAuth, async (c) => {
+    const userId = c.get("userId");
+    // One transaction: read the old cover, then clear it.
+    const [before] = await c.env.DB.batch([
+      c.env.DB.prepare("SELECT cover_url FROM users WHERE id = ?1").bind(userId),
+      c.env.DB.prepare("UPDATE users SET cover_url = NULL WHERE id = ?1").bind(userId),
+    ]);
+    const oldKey = ownCoverKey(before.results?.[0]?.cover_url, userId);
+    if (oldKey) {
+      const removal = c.env.MEDIA.delete(oldKey).catch(() => {});
+      try { c.executionCtx.waitUntil(removal); } catch { await removal; }
+    }
+    return c.json({ cover_url: null });
+  });
+
   // POST /api/auth/delete-account — self-service soft delete + anonymisation,
   // done as ONE all-or-nothing D1 batch. Every statement after the first is
   // conditioned on this request's deletion marker, so a concurrent second
@@ -401,7 +469,7 @@ export function createAuthRoutes() {
     const { confirmation, adminConfirmation } = await readJson(c);
     if (confirmation !== "DELETE") return c.json({ error: "Type DELETE to confirm account deletion." }, 400);
     const db = c.env.DB;
-    const user = await first(db, "SELECT id, email, username, is_admin, access_status, avatar_url, deleted_at FROM users WHERE id = ?1", c.get("userId"));
+    const user = await first(db, "SELECT id, email, username, is_admin, access_status, avatar_url, cover_url, deleted_at FROM users WHERE id = ?1", c.get("userId"));
     if (!user) return c.json({ error: "User not found" }, 404);
     if (user.deleted_at) return c.json({ error: "This account has already been deleted." }, 400);
 
@@ -421,7 +489,7 @@ export function createAuthRoutes() {
     const results = await db.batch([
       db.prepare(
         `UPDATE users SET username = ?3, email = ?4, password_hash = NULL, google_id = NULL, bio = '',
-                          avatar_url = NULL, location = NULL, is_admin = 0, access_status = 'WAITLIST', deleted_at = ?2
+                          avatar_url = NULL, cover_url = NULL, location = NULL, is_admin = 0, access_status = 'WAITLIST', deleted_at = ?2
          WHERE id = ?1 AND deleted_at IS NULL RETURNING id`
       ).bind(user.id, marker, `deleted_user_${user.id}`, `deleted-${user.id}@removed.invalid`),
       db.prepare(`UPDATE listings SET is_active = 0, status = 'deleted' WHERE seller_id = ?1 AND status <> 'deleted' AND ${mine}`).bind(user.id, marker),
@@ -443,9 +511,11 @@ export function createAuthRoutes() {
 
     // Best-effort R2 cleanup after the deletion is durable; never blocks it.
     const avatarKey = ownAvatarKey(user.avatar_url, user.id);
+    const coverKey = ownCoverKey(user.cover_url, user.id);
     const cleanup = Promise.allSettled([
       ...imageUrls.map((url) => deleteMediaUrl(c.env, url)),
       ...(avatarKey ? [c.env.MEDIA.delete(avatarKey)] : []),
+      ...(coverKey ? [c.env.MEDIA.delete(coverKey)] : []),
     ]);
     try { c.executionCtx.waitUntil(cleanup); } catch { await cleanup; }
     return c.json({ success: true });
