@@ -1,6 +1,6 @@
 import { useParams, useLocation, Link } from "wouter";
 import {
-  ChevronLeft, Send, Loader2, ShieldCheck, Flag, AlertTriangle, X, CheckCircle2, ImagePlus,
+  ChevronLeft, Send, Loader2, ShieldCheck, Flag, AlertTriangle, X, CheckCircle2, ImagePlus, Ban,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { motion, AnimatePresence } from "framer-motion";
@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
 import { prepareImageFile, MAX_CHAT_IMAGE_BYTES, IMAGE_ACCEPT } from "@/lib/imageUtils";
+import ConfirmModal from "@/components/ConfirmModal";
 
 // ─── Keyword → warning key map ────────────────────────────────────────────────
 const KEYWORD_RULES = [
@@ -298,6 +299,11 @@ export default function Chat() {
   const [dismissedWarns, setDismissedWarns] = useState(new Set());
   const [reportOpen, setReportOpen] = useState(false);
 
+  // Blocking (you blocked the other member: nobody can write here)
+  const [blocked, setBlocked] = useState(false);
+  const [blockConfirmOpen, setBlockConfirmOpen] = useState(false);
+  const [blockBusy, setBlockBusy] = useState(false);
+
   // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   useEffect(() => { loadMessages(); }, [id]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
@@ -310,6 +316,7 @@ export default function Chat() {
       const convs = await api.messages.conversations();
       const meta = (convs || []).find((c) => String(c.id) === String(id));
       setConvMeta(meta || null);
+      setBlocked(Boolean(meta?.blocked_by_me));
     } catch (err) {
       console.error(err);
     } finally {
@@ -413,6 +420,22 @@ export default function Chat() {
   const otherUserId  = convMeta?.other_user_id  || null;
   const listingId    = convMeta?.listing_id     || null;
 
+  async function setBlock(block) {
+    if (!otherUserId || blockBusy) return;
+    setBlockBusy(true);
+    try {
+      if (block) await api.blocks.block(otherUserId);
+      else await api.blocks.unblock(otherUserId);
+      setBlocked(block);
+      setBlockConfirmOpen(false);
+      toast({ title: t(block ? "block_done" : "unblock_done", { name: otherName }) });
+    } catch (err) {
+      toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
+    } finally {
+      setBlockBusy(false);
+    }
+  }
+
   const formatTime = (ts) => {
     if (!ts) return "";
     return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -451,6 +474,20 @@ export default function Chat() {
             title={t("report_btn_label")}
           >
             <Flag className="h-4 w-4 text-muted-foreground hover:text-red-500" />
+          </button>
+
+          {/* Block / unblock */}
+          <button
+            onClick={() => (blocked ? setBlock(false) : setBlockConfirmOpen(true))}
+            disabled={!otherUserId || blockBusy}
+            className={`h-9 w-9 rounded-full flex items-center justify-center transition-colors shrink-0 disabled:opacity-40 ${
+              blocked ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400" : "bg-muted text-muted-foreground hover:bg-red-50 hover:text-red-500"
+            }`}
+            aria-label={t(blocked ? "unblock" : "block_btn_label")}
+            title={t(blocked ? "unblock" : "block_btn_label")}
+            data-testid="btn-block"
+          >
+            <Ban className="h-4 w-4" />
           </button>
 
           <div className="h-9 w-9 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
@@ -590,7 +627,17 @@ export default function Chat() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 bg-muted rounded-2xl px-4 py-2.5">
+        {blocked && (
+          <div className="mb-2 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300" data-testid="blocked-bar">
+            <Ban className="h-4 w-4 shrink-0" />
+            <p className="flex-1 text-xs font-semibold leading-snug">{t("block_banner", { name: otherName })}</p>
+            <button onClick={() => setBlock(false)} disabled={blockBusy} className="text-xs font-extrabold underline shrink-0 disabled:opacity-50">
+              {t("unblock")}
+            </button>
+          </div>
+        )}
+
+        <div className={`flex items-center gap-2 bg-muted rounded-2xl px-4 py-2.5 ${blocked ? "opacity-50 pointer-events-none" : ""}`}>
           <input
             ref={imageInputRef}
             type="file"
@@ -601,7 +648,7 @@ export default function Chat() {
           <button
             type="button"
             onClick={() => imageInputRef.current?.click()}
-            disabled={sending || pendingImage?.status === "uploading"}
+            disabled={blocked || sending || pendingImage?.status === "uploading"}
             aria-label={t("attachImage")}
             className="h-9 w-9 shrink-0 rounded-xl flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors disabled:opacity-40"
           >
@@ -615,12 +662,13 @@ export default function Chat() {
             onKeyDown={handleKeyDown}
             placeholder={t("typeMessage")}
             className="flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-muted-foreground/60"
-            disabled={sending}
+            disabled={blocked || sending}
           />
           <motion.button
             whileTap={{ scale: 0.88 }}
             onClick={sendMessage}
             disabled={
+              blocked ||
               (!text.trim() && !(pendingImage?.status === "done")) ||
               sending ||
               pendingImage?.status === "uploading"
@@ -631,6 +679,19 @@ export default function Chat() {
           </motion.button>
         </div>
       </div>
+
+      {/* Block confirmation */}
+      <ConfirmModal
+        open={blockConfirmOpen}
+        variant="destructive"
+        icon={Ban}
+        title={t("block_confirm_title", { name: otherName })}
+        description={t("block_confirm_body")}
+        confirmLabel={t("block_btn_label")}
+        loading={blockBusy}
+        onCancel={() => setBlockConfirmOpen(false)}
+        onConfirm={() => setBlock(true)}
+      />
 
       {/* Report sheet */}
       <ReportSheet

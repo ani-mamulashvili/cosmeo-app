@@ -14,6 +14,7 @@ import { api } from "@/lib/api";
 import { prepareImageFile, encodeAvatar, IMAGE_ACCEPT } from "@/lib/imageUtils";
 import { useTranslation } from "react-i18next";
 import DeleteAccountModal from "@/components/DeleteAccountModal";
+import { BlockedMembers } from "@/pages/account/settings/BlockedMembers";
 
 const GEO_CITIES = [
   "Tbilisi", "Kutaisi", "Batumi", "Rustavi",
@@ -331,7 +332,7 @@ export default function Settings() {
             {["cosplayer", "maker", "studio"].map((type) => (
               <label
                 key={type}
-                className={`min-h-11 rounded-xl text-xs font-bold border-2 px-1 py-2 leading-tight flex items-center justify-center text-center cursor-pointer transition-colors ${
+                className={`min-h-11 rounded-xl text-[11px] sm:text-xs font-bold border-2 px-0.5 py-2 leading-tight flex items-center justify-center text-center cursor-pointer transition-colors ${
                   watch("account_type") === type
                     ? "bg-secondary/10 border-secondary text-secondary"
                     : "bg-muted border-transparent text-foreground hover:border-border"
@@ -343,6 +344,9 @@ export default function Settings() {
             ))}
           </div>
         </div>
+
+        {/* ── Blocked members ────────────────────────────────────────── */}
+        <BlockedMembers />
 
         {/* ── Account info card (read-only) ─────────────────────────── */}
         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-1">

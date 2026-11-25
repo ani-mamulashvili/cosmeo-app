@@ -222,6 +222,14 @@ export const api = {
     deleteListing:  (id) => request(`/admin/listings/${id}`, { method: "DELETE" }),
   },
 
+  // Blocking: members you blocked can't message you (nor you them), and you
+  // don't see their listings. They are not told.
+  blocks: {
+    list: () => request("/blocks"),
+    block: (userId) => request(`/blocks/${userId}`, { method: "POST" }),
+    unblock: (userId) => request(`/blocks/${userId}`, { method: "DELETE" }),
+  },
+
   notifications: {
     list: () => request("/notifications"),
     markRead: (id) => request(`/notifications/${id}/read`, { method: "PUT" }),

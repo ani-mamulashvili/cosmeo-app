@@ -44,6 +44,7 @@ src/                         website (React)
       sell/                  sell form: useSellForm (data + logic), one file per step
     account/                 profile and settings
       profile/               my listings, rate the buyer
+      settings/              blocked members
     messages/                inbox and chat
     admin/                   admin sign-in and dashboard
       tabs/                  one file per dashboard tab
