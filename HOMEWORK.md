@@ -96,7 +96,7 @@
 - Before opening: edit listing, share previews (photo + price when a listing link is shared),
   public seller page.
 - **Invite codes in the admin dashboard:** parked by the owner (the waitlist tab can already email VIP invites).
-- Switch off `cosmeo.kosmeo.workers.dev` (`workers_dev: false` in wrangler.jsonc + deploy).
+- ~~Switch off `cosmeo.kosmeo.workers.dev`~~ — done in code (`workers_dev: false`); takes effect at the next deploy.
 - Later, when it's quiet: split Home.jsx (667 lines) and Chat.jsx (647 lines) like the other big pages.
 
 ## Rules (from the owner)

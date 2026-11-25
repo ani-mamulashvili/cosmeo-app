@@ -20,10 +20,11 @@
   // Readable error stack traces (original file and line) in those logs.
   "upload_source_maps": true,
 
-  // Public address: cosmeo.<subdomain>.workers.dev stays on. Preview URLs stay
-  // OFF, so versions that are not live are never publicly reachable (without
-  // this line a deploy would switch them back on).
-  "workers_dev": true,
+  // Only www.cosmeo.shop serves the site: the duplicate address
+  // cosmeo.<subdomain>.workers.dev is OFF (from the deploy after 25 Nov 2026).
+  // Preview URLs stay OFF too, so versions that are not live are never publicly
+  // reachable (without these lines a deploy would switch them back on).
+  "workers_dev": false,
   "preview_urls": false,
 
   // The site's own domain (zone cosmeo.shop on Cloudflare, nameservers moved
