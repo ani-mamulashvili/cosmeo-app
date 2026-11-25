@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 26 Nov 2026: step 1, cleanup, reorganization, blocking, list batches 1–3, payments (off), cover photos and picture check merged)
+# Cosmeo — homework & handover (updated 26 Nov 2026: step 1, cleanup, reorganization, blocking, list batches 1–3, payments (off), cover photos and picture check, follow, events + sorting, new look merged)
 
 
 ## Where things are
@@ -16,9 +16,9 @@
   live database just before (restore point taken 02:52 UTC). Checked after deploy: pages and API respond, custom domains
   + daily clean-up schedule (03:17 UTC, log-only) in place, human check correctly off (no Turnstile keys yet).
   Previous version for rollback: `491efb5b` (before that: `1bd80339`). A code rollback keeps the `0005` database change, which is fine.
-- **Waiting to be deployed:** items 14–22 below are in `main` but NOT live yet. They need database updates `0006`
-  (account type), `0007` (blocking), `0008` (message emails), `0009` (payments) and `0010` (cover photo) BEFORE
-  the deploy — one command applies all five, see homework 1.
+- **Waiting to be deployed:** items 14–25 below are in `main` but NOT live yet. They need database updates `0006`
+  (account type), `0007` (blocking), `0008` (message emails), `0009` (payments), `0010` (cover photo), `0011` (follows)
+  and `0012` (events) BEFORE the deploy — one command applies all seven, see homework 1.
 
 ## Done today
 1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
@@ -33,7 +33,7 @@
 9. Production readiness: error logging, source maps, emergency guide (OPERATIONS.md).
 10. Photo uploads fixed: Android photos without a type work, fake files are refused, Sell keeps the good photos
     and names the bad ones, profile pictures shrunk to 512 px, old profile-picture files deleted, all messages in Georgian.
-11. Tests: `npm run build` then `npm run test:worker` → 11 of 11 suites pass (local only).
+11. Tests: `npm run build` then `npm run test:worker` → 13 of 13 suites pass (162 tests, local only).
 12. Technical bug review (24 Nov, live in `491efb5b`): double-clicked Publish could make two listings sharing photos;
     double-clicked Report filed two reports; "Mark as sold" double click put a listing back on sale; profile "Sold"
     double click showed an error; heart could show the wrong state; a verification link opened twice said "invalid"
@@ -91,13 +91,28 @@
     uploads still go through. Meta's Llama licence is accepted automatically on first use (owner agreed). Also:
     Terms section 11 "Paid services & refunds", contact hello@cosmeo.shop, cleaner catalog filter pills.
 
+23. Follow a member (in `main`, not live; database update `0011`): Follow button + follower count on member pages;
+    followers get a notification (tap opens the listing) when a new listing goes live.
+24. Events + sorting (in `main`, not live; database update `0012`): admin dashboard → Events tab (name, dates, place,
+    short description, cover photo); members see `/events` and an "upcoming events" strip on Home, can tag a listing
+    "for event X" in the Sell form; each event page lists the tagged rentals ("available for {date}") and items.
+    Catalog: sort by newest / cheapest first / most expensive first.
+25. New look (in `main`, not live; no database update): lavender (main) + light blue (rentals, links, info) + light pink
+    (likes, badges), gold only for "top"/boosts; warm logo gradient (mostly lavender, a touch of periwinkle, pink);
+    bold moon + star for small sizes (new favicon, app icons, share picture); lowercase "cosmeo" wordmark everywhere,
+    tapping the logo goes home; full three-colour gradient only on Sell / Publish / event / waitlist / sign-in
+    buttons and the desktop hero, other buttons plain lavender; "night at a convention" dark mode; all screens pass
+    contrast in light and dark; 5 text sizes + headline font (Fredoka + Noto Sans Georgian); Georgian texts use "შენ".
+
 ## Homework (owner, on the PC / in browsers)
-1. **Deploy the new `main`** (items 14–22). FIRST apply database updates 0006–0010 (one command):
+1. **Deploy the new `main`** (items 14–25). FIRST take a restore point (`npx.cmd wrangler d1 time-travel info cosmeo`,
+   note the bookmark), then apply database updates 0006–0012 (one command):
    `npx.cmd wrangler d1 migrations apply cosmeo --remote` — then deploy as below. Afterwards check: Sell asks
    "how does the buyer get it?", catalog has a "Shipping" filter, Settings has "I am a…", your own listing has an
    "Edit" button, tapping a seller opens their page, Settings has "Email me about new messages" and a cover photo,
    uploading a normal cosplay photo works (Cloudflare → AI → Workers AI shows a little usage), and
-   https://cosmeo.kosmeo.workers.dev no longer opens the site.
+   https://cosmeo.kosmeo.workers.dev no longer opens the site. Also: the new colours and moon logo show, the admin
+   dashboard has an "Events" tab, and the catalog has a sort button.
    Deploy steps (PowerShell, one command at a time):
    `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run lint` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
    Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → pick the previous version (now `491efb5b`) → Rollback.
