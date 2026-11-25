@@ -68,7 +68,7 @@ const createListingSchema = z.object({
   .refine((d) => !!d.delivery_method, { message: "Please choose how the buyer gets the item: pickup, shipping, or both.", path: ["delivery_method"] });
 
 // Catalog filters: standard sizes and brand codes (src/pages/marketplace/sell/sellOptions.js).
-const FILTER_SIZES = ["XS", "S", "M", "L", "XL"];
+const FILTER_SIZES = ["XS", "S", "M", "L", "XL", "2XL"];
 
 const listings = new Hono();
 
@@ -125,7 +125,7 @@ listings.get("/", async (c) => {
   if (c.get("userId")) { params.push(c.get("userId")); where.push(notBlockedBy(params.length)); }
   // "Ships across Georgia" filter. Listings from before this option existed count as meet-in-person.
   if (c.req.query("ships") === "1") where.push("l.delivery_method IN ('shipping', 'both')");
-  // Size (XS–XL) and brand filters.
+  // Size (XS–2XL) and brand filters.
   const size = c.req.query("size") || "";
   if (FILTER_SIZES.includes(size)) { params.push(size); where.push(`l.size = ?${params.length}`); }
   const brand = (c.req.query("brand") || "").slice(0, 50);

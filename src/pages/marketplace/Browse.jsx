@@ -13,7 +13,7 @@ import Price, { LariAdornment } from "@/components/Price";
 import { BRAND_OPTIONS } from "@/pages/marketplace/sell/sellOptions";
 
 // Standard sizes buyers can filter by (the same as in the Sell form).
-const FILTER_SIZES = ["XS", "S", "M", "L", "XL"];
+const FILTER_SIZES = ["XS", "S", "M", "L", "XL", "2XL"];
 
 export default function Browse() {
   const { t } = useTranslation();

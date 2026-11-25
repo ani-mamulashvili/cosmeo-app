@@ -403,7 +403,7 @@ await test("S3", "buyers: only the seller sees who messaged about the listing", 
   assert.equal((await call("GET", "/api/listings/abc/buyers", undefined, a.token)).status, 404);
 });
 
-await test("B4", "catalog filters: size (XS–XL) and brand; unknown values are ignored", async () => {
+await test("B4", "catalog filters: size (XS–2XL) and brand; unknown values are ignored", async () => {
   await resetDb();
   const s = await userWithToken("sizer");
   await exec("UPDATE users SET access_status = 'ADMIN' WHERE id = ?1", s.id); // no 3-listing limit for this test
@@ -415,6 +415,8 @@ await test("B4", "catalog filters: size (XS–XL) and brand; unknown values are 
   assert.deepEqual(await ids("?size=M&brand=uwowo"), [a]);
   assert.equal((await ids("?size=XXXL")).length, 3, "unknown size ignored");
   assert.equal((await ids("?brand=Robert'); DROP")).length, 3, "odd brand ignored");
+  const d = await mk("2XL", "");
+  assert.deepEqual(await ids("?size=2XL"), [d], "2XL works too");
 });
 
 // ═══ Public member page (/u/:username) ══════════════════════════════════════

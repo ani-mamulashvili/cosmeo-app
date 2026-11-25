@@ -46,7 +46,7 @@ export function useSellForm({ editId = null } = {}) {
   const [depositAmount, setDepositAmount]   = useState("");
   const [rentalDuration, setRentalDuration] = useState(""); // "1_day" | "3_days" | "1_week" | "custom"
   const [rentalDurationCustom, setRentalDurationCustom] = useState("");
-  const [sizeOption, setSizeOption]   = useState(""); // "XS" | "S" | "M" | "L" | "XL" | "custom"
+  const [sizeOption, setSizeOption]   = useState(""); // "XS" | "S" | "M" | "L" | "XL" | "2XL" | "custom"
   const [sizeCustom, setSizeCustom]   = useState("");
   const [heightRange, setHeightRange] = useState("");
   const [measurements, setMeasurements] = useState("");
@@ -71,7 +71,7 @@ export function useSellForm({ editId = null } = {}) {
     { id: "1_week", label: t("sl_dur_1w") },
     { id: "custom", label: t("sl_custom") },
   ];
-  const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "custom"];
+  const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "2XL", "custom"];
   const INCLUDED_ITEM_OPTIONS = [
     { id: "costume",     label: t("sl_inc_costume") },
     { id: "wig",         label: t("sl_inc_wig") },
