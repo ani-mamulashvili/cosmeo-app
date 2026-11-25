@@ -286,7 +286,7 @@ export default function Chat() {
             {listingTitle && (
               <p className="text-xs text-primary font-bold truncate">{listingTitle}</p>
             )}
-            <MemberSince createdAt={convMeta?.other_created_at} sales={convMeta?.other_sales} compact />
+            <MemberSince createdAt={convMeta?.other_created_at} sales={convMeta?.other_sales} />
           </div>
           </Link>
 

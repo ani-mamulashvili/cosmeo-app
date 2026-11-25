@@ -386,8 +386,9 @@ export default function ItemDetail() {
                   <AvatarFallback className="bg-primary/10 text-primary font-black">{sellerInitial}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
-                  <p className="font-extrabold text-foreground text-sm leading-tight flex items-center gap-1.5 truncate">
-                    {listing.seller_username}
+                  {/* Name + badges wrap instead of cutting the badge off */}
+                  <p className="font-extrabold text-foreground text-sm leading-tight flex items-center gap-x-1.5 gap-y-1 flex-wrap min-w-0">
+                    <span className="truncate max-w-full">{listing.seller_username}</span>
                     {listing.seller_is_verified && <VerifiedBadge size={14} />}
                     <AccountTypeBadge type={listing.seller_account_type} />
                   </p>
