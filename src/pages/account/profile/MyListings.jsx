@@ -1,7 +1,7 @@
 // Profile → My listings: the member's own listings with sold / available /
 // delete actions.
 
-import { Package, ShoppingBag, ChevronRight, CheckCircle2, Trash2, Tag } from "lucide-react";
+import { Package, ShoppingBag, ChevronRight, CheckCircle2, Trash2, Tag, Pencil } from "lucide-react";
 import { useLocation } from "wouter";
 import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -126,7 +126,7 @@ export function MyListings() {
               : "bg-muted text-muted-foreground hover:bg-muted/80"
           }`}
         >
-          Active{activeListings.length > 0 && ` (${activeListings.length})`}
+          {t("ml_tab_active")}{activeListings.length > 0 && ` (${activeListings.length})`}
         </button>
         <button
           onClick={() => setTab("sold")}
@@ -136,7 +136,7 @@ export function MyListings() {
               : "bg-muted text-muted-foreground hover:bg-muted/80"
           }`}
         >
-          Sold{soldListings.length > 0 && ` (${soldListings.length})`}
+          {t("ml_tab_sold")}{soldListings.length > 0 && ` (${soldListings.length})`}
         </button>
       </div>
 
@@ -205,6 +205,14 @@ export function MyListings() {
                       >
                         <CheckCircle2 className="h-3 w-3" />
                         {t("pr_btn_mark_sold")}
+                      </button>
+                      <button
+                        onClick={() => setLocation(`/sell/${l.id}`)}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary/10 text-primary text-[11px] font-bold hover:bg-primary/15 transition-colors"
+                        data-testid={`edit-${l.id}`}
+                      >
+                        <Pencil className="h-3 w-3" />
+                        {t("sl_edit_btn")}
                       </button>
                       <button
                         onClick={() => handleDelete(l.id)}

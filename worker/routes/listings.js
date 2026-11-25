@@ -224,6 +224,28 @@ async function checkImages(c, urls) {
   return null;
 }
 
+// The listing's columns in a fixed order (create and edit). Rental-only fields
+// are stored only for rentals; the handover method for every listing.
+const LISTING_COLUMNS = [
+  "title", "description", "price", "rent_price", "is_for_rent", "is_for_sale",
+  "category", "fandom", "brand", "size", "condition", "location",
+  "deposit_amount", "rental_duration", "rental_duration_custom",
+  "height_range", "measurements", "shoe_size", "included_items",
+  "care_instructions", "delivery_method", "damage_policy",
+];
+function columnValues(d) {
+  const rent = d.is_for_rent;
+  return [
+    d.title.trim(), d.description, d.is_for_sale ? d.price : null, rent ? d.rent_price : null,
+    rent ? 1 : 0, d.is_for_sale ? 1 : 0, d.category, d.fandom, d.brand, d.size, d.condition, d.location,
+    rent ? d.deposit_amount : null, rent ? d.rental_duration : null,
+    rent && d.rental_duration === "custom" ? d.rental_duration_custom : null,
+    rent ? (d.height_range || null) : null, rent ? (d.measurements || null) : null, rent ? (d.shoe_size || null) : null,
+    JSON.stringify(rent ? d.included_items : []),
+    rent ? (d.care_instructions || null) : null, d.delivery_method, rent ? (d.damage_policy || null) : null,
+  ];
+}
+
 // POST /api/listings
 listings.post("/", async (c) => {
   const db = c.env.DB;
@@ -245,19 +267,7 @@ listings.post("/", async (c) => {
   const imageError = await checkImages(c, d.images);
   if (imageError) return c.json({ error: imageError }, 400);
 
-  // Rental-only fields are stored only for rentals (as before); the handover
-  // method (meet / ship / both) is stored for every listing.
-  const rent = d.is_for_rent;
-  const values = [
-    userId, d.title.trim(), d.description, d.is_for_sale ? d.price : null, rent ? d.rent_price : null,
-    rent ? 1 : 0, d.is_for_sale ? 1 : 0, d.category, d.fandom, d.brand, d.size, d.condition, d.location,
-    rent ? d.deposit_amount : null, rent ? d.rental_duration : null,
-    rent && d.rental_duration === "custom" ? d.rental_duration_custom : null,
-    rent ? (d.height_range || null) : null, rent ? (d.measurements || null) : null, rent ? (d.shoe_size || null) : null,
-    JSON.stringify(rent ? d.included_items : []),
-    rent ? (d.care_instructions || null) : null, d.delivery_method, rent ? (d.damage_policy || null) : null,
-    isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT,
-  ];
+  const values = [userId, ...columnValues(d), isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT];
   // The beta limit is re-checked INSIDE the insert, so two parallel requests
   // can't both slip under it.
   const inserted = await first(db,
@@ -294,7 +304,7 @@ listings.post("/", async (c) => {
   }
   if (claimed !== d.images.length) {
     await removeDraft();
-    return c.json({ error: "One of the photos is already used by another listing. Please upload it again." }, 409);
+    return c.json({ error: PHOTO_TAKEN }, 409);
   }
 
   const full = await first(db,
@@ -305,6 +315,70 @@ listings.post("/", async (c) => {
 });
 
 // ── seller actions ───────────────────────────────────────────────────────────
+
+const PHOTO_TAKEN = "One of the photos is already used by another listing. Please upload it again.";
+
+// PATCH /api/listings/:id — the seller edits their listing, with the same
+// rules as creating one. The photo list replaces the old one: kept photos
+// stay, new ones must be the seller's own unused uploads, removed ones are
+// deleted from storage afterwards. Deleted listings can't be edited; a listing
+// under moderator review stays under review.
+listings.patch("/:id", async (c) => {
+  const id = parseId(c.req.param("id"));
+  if (!id) return c.json({ error: "Not found or not authorized" }, 404);
+  const db = c.env.DB;
+  const userId = c.get("userId");
+  const own = await first(db, "SELECT id FROM listings WHERE id = ?1 AND seller_id = ?2 AND status <> 'deleted'", id, userId);
+  if (!own) return c.json({ error: "Not found or not authorized" }, 404);
+
+  const parsed = createListingSchema.safeParse(await readJson(c));
+  if (!parsed.success) {
+    const firstIssue = parsed.error.errors[0];
+    return c.json({ error: firstIssue.message, details: parsed.error.errors }, 400);
+  }
+  const d = parsed.data;
+  if (new Set(d.images).size !== d.images.length) return c.json({ error: "The same photo was added twice." }, 400);
+  const oldUrls = (await all(db, "SELECT image_url FROM listing_images WHERE listing_id = ?1", id)).map((r) => r.image_url);
+  const added = d.images.filter((u) => !oldUrls.includes(u));
+  if (added.length) {
+    const imageError = await checkImages(c, added);
+    if (imageError) return c.json({ error: imageError }, 400);
+  }
+
+  const values = columnValues(d);
+  const set = LISTING_COLUMNS.map((col, i) => `${col} = ?${i + 2}`).join(", ");
+  try {
+    // One transaction: update, swap the photo list, then a guard that undoes
+    // everything if a new photo was taken by another listing in the meantime
+    // (abs() of the smallest integer raises an error, rolling the batch back).
+    await db.batch([
+      db.prepare(`UPDATE listings SET ${set} WHERE id = ?1 AND status <> 'deleted'`).bind(id, ...values),
+      db.prepare("DELETE FROM listing_images WHERE listing_id = ?1").bind(id),
+      ...d.images.map((url, i) => db.prepare(
+        `INSERT INTO listing_images (listing_id, image_url, sort_order)
+         SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM listing_images WHERE image_url = ?2)`
+      ).bind(id, url, i)),
+      db.prepare(
+        "SELECT CASE WHEN (SELECT count(*) FROM listing_images WHERE listing_id = ?1) <> ?2 THEN abs(-9223372036854775808) ELSE 0 END"
+      ).bind(id, d.images.length),
+    ]);
+  } catch (err) {
+    if (/overflow/i.test(String(err?.message))) return c.json({ error: PHOTO_TAKEN }, 409);
+    throw err;
+  }
+
+  // Photos taken out of the listing are deleted from storage (not blocking).
+  const removed = oldUrls.filter((u) => !d.images.includes(u));
+  if (removed.length) {
+    const cleanup = Promise.allSettled(removed.map((u) => deleteMediaUrl(c.env, u)));
+    try { c.executionCtx.waitUntil(cleanup); } catch { await cleanup; }
+  }
+  const full = await first(db,
+    `SELECT l.*, u.username AS seller_username, u.location AS seller_location,
+            u.rating AS seller_rating, u.review_count AS seller_review_count, ${IMAGES_SQL}
+     FROM listings l JOIN users u ON u.id = l.seller_id WHERE l.id = ?1`, id);
+  return c.json(shapeListing(full));
+});
 
 // DELETE /api/listings/:id — the seller's soft delete; photos removed afterwards.
 listings.delete("/:id", async (c) => {

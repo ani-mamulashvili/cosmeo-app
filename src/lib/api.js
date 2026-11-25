@@ -119,6 +119,8 @@ export const api = {
     get: (id) => request(`/listings/${id}`),
     create: (body) =>
       request("/listings", { method: "POST", body: JSON.stringify(body) }),
+    update: (id, body) =>
+      request(`/listings/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
     delete: (id) => request(`/listings/${id}`, { method: "DELETE" }),
     byUser: (userId) => request(`/listings/user/${userId}`),
     me: () => request("/listings/me"),

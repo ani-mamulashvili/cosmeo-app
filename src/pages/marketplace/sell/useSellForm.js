@@ -11,8 +11,11 @@ import { MAX_IMAGES_PER_LISTING } from "@/lib/imageUtils";
 import { useTranslation } from "react-i18next";
 import { validateListingTitle } from "../../../../shared/titleValidation.js";
 import { CATEGORIES } from "./sellOptions";
+import { useAuth } from "@/hooks/useAuth";
 
-export function useSellForm() {
+// editId: the listing being edited (the form opens with its values and
+// "Publish" saves the changes), or nothing for a new listing.
+export function useSellForm({ editId = null } = {}) {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const { t } = useTranslation();
@@ -185,7 +188,7 @@ export function useSellForm() {
   // step entirely.
   const navigatingRef = useRef(false);
 
-  const { register, trigger, getValues, formState: { errors } } = useForm({
+  const { register, trigger, getValues, reset, formState: { errors } } = useForm({
     resolver: zodResolver(detailsSchema),
     mode: "onBlur",
   });
@@ -351,6 +354,51 @@ export function useSellForm() {
   };
   const makeCover = (idx) => moveImage(idx, 0);
 
+  // ── Edit mode: load the listing and fill the form with it ──────────────────
+  const { user } = useAuth();
+  const [loadingEdit, setLoadingEdit] = useState(Boolean(editId));
+  useEffect(() => {
+    if (!editId) return;
+    let cancelled = false;
+    api.listings.get(editId).then((l) => {
+      if (cancelled) return;
+      if (!user || l.seller_id !== user.id) {
+        toast({ title: t("sl_not_your_listing"), variant: "destructive" });
+        setLocation(`/item/${editId}`);
+        return;
+      }
+      setCategory(l.category || "");
+      setCity(l.location || "");
+      setIsForSale(Boolean(l.is_for_sale));
+      setIsForRent(Boolean(l.is_for_rent));
+      setSalePrice(l.price ?? "");
+      setRentPrice(l.rent_price ?? "");
+      setBrand(l.brand || "");
+      setDepositAmount(l.deposit_amount ?? "");
+      setRentalDuration(l.rental_duration || "");
+      setRentalDurationCustom(l.rental_duration_custom || "");
+      if (SIZE_OPTIONS.includes(l.size)) setSizeOption(l.size);
+      else if (l.size) { setSizeOption("custom"); setSizeCustom(l.size); }
+      setHeightRange(l.height_range || "");
+      setMeasurements(l.measurements || "");
+      setShoeSize(l.shoe_size || "");
+      setIncludedItems(Array.isArray(l.included_items) ? l.included_items : []);
+      setCondition(l.condition || "");
+      setCareInstructions(l.care_instructions || "");
+      setDeliveryMethod(l.delivery_method || "pickup");
+      setDamagePolicy(l.damage_policy || "");
+      setUploadedImages((l.images || []).map((url) => ({ id: url, url, previewUrl: null, status: "done" })));
+      reset({ title: l.title || "", description: l.description || "", fandom: l.fandom || "" });
+      setLoadingEdit(false);
+    }).catch((err) => {
+      if (cancelled) return;
+      toast({ title: t("couldNotSave"), description: err.message, variant: "destructive" });
+      setLocation("/profile");
+    });
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: load once per listing
+  }, [editId]);
+
   const onPublish = async () => {
     console.debug('[sell:publish] onPublish fired — step=%d | uploadedImages:', step,
       uploadedImages.map(i => ({ id: i.id?.slice(0, 8), status: i.status, url: i.url, previewUrl: i.previewUrl?.slice(0, 40) })));
@@ -433,7 +481,7 @@ export function useSellForm() {
 
     setSubmitting(true);
     try {
-      await api.listings.create({
+      const payload = {
         title,
         description,
         fandom: fandom || "",
@@ -459,7 +507,15 @@ export function useSellForm() {
         delivery_method:        deliveryMethod,
         damage_policy:          isForRent ? damagePolicy : "",
         images,
-      });
+      };
+      if (editId) {
+        await api.listings.update(editId, payload);
+        toast({ title: t("sl_changes_saved") });
+        window.dispatchEvent(new Event("kosmeo:listingChanged"));
+        setLocation(`/item/${editId}`);
+        return;
+      }
+      await api.listings.create(payload);
       setSuccess(true);
       toast({ title: t("listingPublished"), description: t("itemIsLive") });
       window.dispatchEvent(new Event("kosmeo:listingChanged"));
@@ -491,6 +547,6 @@ export function useSellForm() {
     uploadErrors, imageError, uploading, submitting, success, isUploading, priceErrors,
     setPriceErrors, listingTypeError, setListingTypeError, salePriceRef, rentPriceRef,
     listingTypeRef, fileInputRef, register, getValues, errors, STEP_LABELS, goNext, goBack,
-    handleFileSelect, removeImage, moveImage, makeCover, onPublish, activeCat,
+    handleFileSelect, removeImage, moveImage, makeCover, onPublish, activeCat, editId, loadingEdit,
   };
 }

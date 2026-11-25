@@ -1,6 +1,6 @@
 import { useParams, Link, useLocation } from "wouter";
 import {
-  ChevronLeft, Share2, Heart, ShieldCheck, MapPin, Eye, Star, MessageCircle, Calendar, Tag,
+  ChevronLeft, Share2, Heart, ShieldCheck, MapPin, Eye, Star, MessageCircle, Calendar, Tag, Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -201,6 +201,18 @@ export default function ItemDetail() {
   // ── Shared CTA block — rendered once in the sticky right panel, used on
   // both mobile (flows right after the gallery) and desktop (sticky sidebar).
   const ctaBlock = isOwner ? (
+    <div className="flex flex-col gap-3">
+    {!isSold && (
+      <Button
+        variant="outline"
+        className="w-full h-12 rounded-2xl border-2 border-primary/40 text-primary font-black text-sm hover:bg-primary/5"
+        onClick={() => setLocation(`/sell/${listing.id}`)}
+        data-testid="btn-edit-listing"
+      >
+        <Pencil className="h-4 w-4 mr-1.5" />
+        {t("sl_edit_btn")}
+      </Button>
+    )}
     <div className="flex gap-3">
       <Button
         variant="outline"
@@ -223,6 +235,7 @@ export default function ItemDetail() {
         {t("deleteListing")}
       </Button>
     </div>
+    </div>
   ) : isSold ? (
     user && listing.seller_id !== user.id ? (
       <motion.button
@@ -231,7 +244,7 @@ export default function ItemDetail() {
         className="w-full h-14 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-white font-black text-base flex items-center justify-center gap-2 shadow-md hover:opacity-90 transition-opacity"
       >
         <Star className="h-5 w-5 fill-white" />
-        Rate this Seller
+        {t("id_rate_seller")}
       </motion.button>
     ) : (
       <div className="w-full h-14 rounded-2xl bg-muted/60 border-2 border-muted flex items-center justify-center gap-2">

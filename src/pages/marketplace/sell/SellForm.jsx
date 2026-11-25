@@ -10,11 +10,20 @@ import { PhotoStep } from "./PhotoStep";
 import { DetailsStep } from "./DetailsStep";
 import { PriceStep } from "./PriceStep";
 
-export function SellForm() {
-  const form = useSellForm();
+// editId: edit that listing instead of creating a new one.
+export function SellForm({ editId = null }) {
+  const form = useSellForm({ editId });
   const {
-    setLocation, t, step, direction, success, isUploading, STEP_LABELS, goNext, goBack,
+    setLocation, t, step, direction, success, isUploading, STEP_LABELS, goNext, goBack, loadingEdit,
   } = form;
+
+  if (loadingEdit) {
+    return (
+      <div className="flex h-full items-center justify-center bg-background" data-testid="edit-loading">
+        <span className="h-6 w-6 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+      </div>
+    );
+  }
 
   if (success) {
     return (
@@ -61,7 +70,7 @@ export function SellForm() {
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
           <div className="flex-1">
-            <h1 className="text-xl font-black text-foreground leading-tight">{t("listAnItem")}</h1>
+            <h1 className="text-xl font-black text-foreground leading-tight">{editId ? t("sl_edit_title") : t("listAnItem")}</h1>
             <p className="text-xs text-muted-foreground font-medium">
               {t("stepLabel")} {step + 1} {t("ofLabel")} {STEP_LABELS.length} · {STEP_LABELS[step]}
             </p>

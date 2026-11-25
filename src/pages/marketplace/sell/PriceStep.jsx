@@ -8,7 +8,7 @@ import { RentalTerms } from "./RentalTerms";
 
 export function PriceStep({ form }) {
   const {
-    t, category, city, isForSale, setIsForSale, isForRent, setIsForRent, salePrice, setSalePrice,
+    t, editId, category, city, isForSale, setIsForSale, isForRent, setIsForRent, salePrice, setSalePrice,
     rentPrice, setRentPrice, deliveryMethod, setDeliveryMethod, deliveryError, setDeliveryError,
     deliveryRef, DELIVERY_OPTIONS, uploadedImages, submitting, priceErrors, setPriceErrors,
     listingTypeError, setListingTypeError, salePriceRef, rentPriceRef, listingTypeRef, getValues,
@@ -222,7 +222,7 @@ export function PriceStep({ form }) {
           {submitting ? (
             <span className="h-5 w-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
           ) : (
-            t("publishListing")
+            editId ? t("sl_save_changes") : t("publishListing")
           )}
         </Button>
       </motion.div>

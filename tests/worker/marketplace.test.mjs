@@ -207,6 +207,56 @@ await test("C2b", "handover: every listing needs pickup / shipping / both (sales
   assert.deepEqual(ships.body.map((l) => l.id).sort(), [ids.shipping, ids.both].sort());
   assert.equal((await call("GET", "/api/listings", undefined, a.token)).body.length, 3);
 });
+await test("E1", "edit: the seller changes text, price, handover and photos (reorder, replace); removed photo deleted from storage", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const [p1, p2, p3] = await uploadPhotos(a.token, 3);
+  const created = await call("POST", "/api/listings", validListing([p1, p2]), a.token);
+  assert.equal(created.status, 201, created.text);
+  const id = created.body.id;
+  const edit = await call("PATCH", `/api/listings/${id}`, validListing([p2, p3], { title: "Genshin Raiden cosplay set, size M", price: 95, delivery_method: "both" }), a.token);
+  assert.equal(edit.status, 200, edit.text);
+  assert.equal(edit.body.title, "Genshin Raiden cosplay set, size M"); assert.equal(edit.body.price, 95); assert.equal(edit.body.delivery_method, "both");
+  assert.deepEqual(edit.body.images, [p2, p3], "new order, p2 is the cover");
+  assert.equal(await MEDIA.head(p1.replace("/api/media/", "")), null, "removed photo deleted");
+  assert.ok(await MEDIA.head(p2.replace("/api/media/", "")), "kept photo stays");
+  // switching to rental only stores rental fields; switching back clears them
+  const rent = await call("PATCH", `/api/listings/${id}`, validListing([p2, p3], { is_for_sale: false, price: null, is_for_rent: true, rent_price: 20, deposit_amount: 60, rental_duration: "1_week" }), a.token);
+  assert.equal(rent.status, 200, rent.text); assert.equal(rent.body.rent_price, 20); assert.equal(rent.body.price, null);
+  const sale = await call("PATCH", `/api/listings/${id}`, validListing([p2, p3]), a.token);
+  assert.equal(sale.body.rent_price, null); assert.equal(sale.body.deposit_amount, null);
+});
+await test("E2", "edit refusals: someone else's listing, deleted listing, bad input, photo of another listing, the same photo twice, someone else's photo → nothing changed", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const b = await userWithToken("bob");
+  const [p1, p2] = await uploadPhotos(a.token, 2); const [bp] = await uploadPhotos(b.token, 1);
+  const id = (await call("POST", "/api/listings", validListing([p1]), a.token)).body.id;
+  const other = (await call("POST", "/api/listings", validListing([p2], { title: "Second Raiden cosplay set" }), a.token)).body.id;
+  const before = await one("SELECT title, price FROM listings WHERE id = ?1", id);
+  assert.equal((await call("PATCH", `/api/listings/${id}`, validListing([p1], { price: 1 }), b.token)).status, 404, "not the seller");
+  assert.equal((await call("PATCH", `/api/listings/abc`, validListing([p1]), a.token)).status, 404);
+  for (const [body, msg] of [
+    [validListing([p1], { title: "test" }), /descriptive title/],
+    [validListing([p1, p2]), /already used by another listing/],
+    [validListing([p1, p1]), /same photo/],
+    [validListing([p1, bp]), /could not be found/],
+    [validListing([], {}), /At least one image/],
+  ]) { const r = await call("PATCH", `/api/listings/${id}`, body, a.token); assert.equal(r.status, 400, r.text); assert.match(r.body.error, msg); }
+  assert.deepEqual(await one("SELECT title, price FROM listings WHERE id = ?1", id), before, "nothing changed");
+  assert.deepEqual((await rows("SELECT image_url FROM listing_images WHERE listing_id = ?1", id)).map((r) => r.image_url), [p1]);
+  assert.equal((await call("DELETE", `/api/listings/${other}`, undefined, a.token)).status, 200);
+  assert.equal((await call("PATCH", `/api/listings/${other}`, validListing([p1]), a.token)).status, 404, "deleted listing");
+});
+await test("E3", "edit safety net: if the photo count is wrong at the end, the whole edit is rolled back", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const [p1] = await uploadPhotos(a.token, 1);
+  const id = (await call("POST", "/api/listings", validListing([p1]), a.token)).body.id;
+  let failed = false;
+  try {
+    await DB.batch([
+      DB.prepare("UPDATE listings SET title = 'changed' WHERE id = ?1").bind(id),
+      DB.prepare("SELECT CASE WHEN 1 <> 2 THEN abs(-9223372036854775808) ELSE 0 END"),
+    ]);
+  } catch (err) { failed = /overflow/i.test(String(err.message)); }
+  assert.ok(failed, "the guard raises an integer overflow");
+  assert.notEqual((await one("SELECT title FROM listings WHERE id = ?1", id)).title, "changed", "the update was rolled back");
+});
 await test("C3", "validation: placeholder title, short description, bad category, neither sale nor rent, no price, no images, >5 images, unknown included item, huge text → 400; nothing created", async () => {
   await resetDb(); const a = await userWithToken("alice"); const urls = await uploadPhotos(a.token, 1);
   const cases = [

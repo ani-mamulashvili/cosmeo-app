@@ -378,6 +378,7 @@ function AppShell() {
             <Route path="/verify-email" component={VerifyEmail} />
             <Route path="/settings"><ProtectedRoute component={Settings} /></Route>
             <Route path="/sell"><ProtectedRoute component={Sell} /></Route>
+            <Route path="/sell/:id"><ProtectedRoute component={Sell} /></Route>
             <Route path="/messages"><ProtectedRoute component={Messages} /></Route>
             <Route path="/chat/:id"><ProtectedRoute component={Chat} /></Route>
             <Route path="/profile"><ProtectedRoute component={Profile} /></Route>

@@ -3,13 +3,16 @@ import { motion } from "framer-motion";
 import { ChevronLeft, Sparkles, MailCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/useToast";
-import { useLocation } from "wouter";
+import { useLocation, useParams } from "wouter";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import { SellForm } from "./sell/SellForm";
 
+// /sell creates a listing; /sell/:id edits that listing (the owner only).
 export default function Sell() {
+  const params = useParams();
+  const editId = /^\d+$/.test(params?.id || "") ? Number(params.id) : null;
   const { user, setUser } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -168,7 +171,8 @@ export default function Sell() {
   // ADMIN is exempt — the cap bounds beta testers (VIP), not the site's
   // own operator/owner account. Mirrors the same exemption enforced
   // server-side in POST /api/listings.
-  if (user && user.email_verified && user.access_status !== "ADMIN" && activeListingCount >= 3) {
+  // Editing doesn't add a listing, so the 3-listing limit doesn't apply to it.
+  if (!editId && user && user.email_verified && user.access_status !== "ADMIN" && activeListingCount >= 3) {
     return (
       <div className="flex flex-col h-full bg-background">
         {/* Header */}
@@ -230,11 +234,11 @@ export default function Sell() {
 
   // Verified non-admin sellers: wait for the active-listing count before
   // showing the form, so it can't flash and then swap to the limit gate.
-  if (user && user.email_verified && user.access_status !== "ADMIN" && activeListingCount === null) {
+  if (!editId && user && user.email_verified && user.access_status !== "ADMIN" && activeListingCount === null) {
     return null;
   }
 
-  return <SellForm />;
+  return <SellForm editId={editId} />;
 }
 
 // The listing form lives in its own component so that every hook it uses is
