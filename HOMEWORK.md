@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 25 Nov 2026: step 1, cleanup, reorganization, blocking, list batches 1 and 2 merged)
+# Cosmeo — homework & handover (updated 26 Nov 2026: step 1, cleanup, reorganization, blocking, list batches 1–3 merged)
 
 
 ## Where things are
@@ -16,7 +16,7 @@
   live database just before (restore point taken 02:52 UTC). Checked after deploy: pages and API respond, custom domains
   + daily clean-up schedule (03:17 UTC, log-only) in place, human check correctly off (no Turnstile keys yet).
   Previous version for rollback: `491efb5b` (before that: `1bd80339`). A code rollback keeps the `0005` database change, which is fine.
-- **Waiting to be deployed:** items 14–19 below are in `main` but NOT live yet. They need database updates `0006`
+- **Waiting to be deployed:** items 14–20 below are in `main` but NOT live yet. They need database updates `0006`
   (account type), `0007` (blocking) and `0008` (message emails) BEFORE the deploy — one command applies all three, see homework 1.
 
 ## Done today
@@ -75,9 +75,13 @@
       under "More details"), chat header; "New member" instead of "joined N days ago"; everything in Georgian.
     - **Badges** "კრაფტერი" (crafter) and "მაღაზია" (shop). **Usernames:** 2–15 English letters, numbers, _ and .;
       "Ani" = "ani" (older longer names stay until changed).
+20. List batch 3 (in `main`, not live; no database update needed): each page has its own browser-tab title; the
+    Sell form remembers an unfinished new listing on that device for 24 hours ("Start over" to clear it); Home
+    header without the tagline; the "Commission" tab hidden (`SHOW_COMMISSION` in Home.jsx); **size (XS–2XL or
+    other) on every listing** and **catalog filters by size and brand**. Drafts were tried and dropped (owner).
 
 ## Homework (owner, on the PC / in browsers)
-1. **Deploy the new `main`** (items 14–19). FIRST apply database updates 0006, 0007 and 0008 (one command):
+1. **Deploy the new `main`** (items 14–20). FIRST apply database updates 0006, 0007 and 0008 (one command):
    `npx.cmd wrangler d1 migrations apply cosmeo --remote` — then deploy as below. Afterwards check: Sell asks
    "how does the buyer get it?", catalog has a "Shipping" filter, Settings has "I am a…", your own listing has an
    "Edit" button, tapping a seller opens their page, Settings has "Email me about new messages", and
@@ -105,9 +109,8 @@
 - Workers Paid: real data shows ~1% of requests above the free plan's 10 ms CPU limit (slowest ~41 ms) — no failures yet, upgrade before inviting users.
 
 ## Next coding tasks (can be done in the cloud workspace)
-- **Next (agreed):** a title per page in the browser tab; the Sell form remembers a half-finished listing; lighter
-  Home header (dark mode into Settings, no tagline); hide the "Commission" tab for now; "Brand" under more details.
-  Then sizes (XS–XL) on every listing + filters and sorting.
+- Done in batch 3: tab titles, Sell form memory, lighter Home, size + brand filters. Possible next: sorting
+  (newest / price), fandom and condition filters.
 - **Later (owner):** waitlist page changes; deals (below).
 - **Step 2 — Deals:** "we have a deal" from the chat, the seller marks it sold to that buyer, the buyer confirms;
   reviews only after a confirmed deal. Then **step 3 — ranks and boosts** (Newbie, Hero, Champion, Legend;
