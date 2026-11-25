@@ -49,7 +49,7 @@ const one = (sql, ...b) => DB.prepare(sql).bind(...b).first();
 const rows = async (sql, ...b) => (await DB.prepare(sql).bind(...b).all()).results;
 const exec = (sql, ...b) => DB.prepare(sql).bind(...b).run();
 async function resetDb() {
-  for (const t of ["blocks", "admin_action_log", "admin_auth_log", "message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "users"]) await exec(`DELETE FROM ${t}`);
+  for (const t of ["follows", "blocks", "admin_action_log", "admin_auth_log", "message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "users"]) await exec(`DELETE FROM ${t}`);
   let cursor;
   do { const l = await MEDIA.list({ cursor }); await Promise.all(l.objects.map((o) => MEDIA.delete(o.key))); cursor = l.truncated ? l.cursor : undefined; } while (cursor);
 }
@@ -439,7 +439,7 @@ await test("P1", "member page: public fields only (never email, access, warnings
   await resetDb(); const { a, b, banned } = await seedMarket();
   const r = await call("GET", "/api/users/alice", undefined, b.token);
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(r.body).sort(), ["account_type", "active_listings", "avatar_url", "bio", "blocked_by_me", "buyer_rating", "buyer_review_count", "created_at", "id", "is_me", "is_verified", "cover_url", "location", "rating", "review_count", "sales_count", "username"].sort());
+  assert.deepEqual(Object.keys(r.body).sort(), ["account_type", "active_listings", "avatar_url", "bio", "blocked_by_me", "buyer_rating", "buyer_review_count", "created_at", "followers", "following", "id", "is_me", "is_verified", "cover_url", "location", "rating", "review_count", "sales_count", "username"].sort());
   assert.equal(r.body.id, a.id); assert.equal(r.body.active_listings, 2, "cape + cheap; sold and deleted don't count");
   assert.equal(r.body.is_me, false); assert.equal(r.body.is_verified, false); assert.equal(r.body.blocked_by_me, false);
   assert.equal((await call("GET", "/api/users/ALICE", undefined, a.token)).body.is_me, true);
@@ -462,6 +462,45 @@ await test("P2", "member page: blocked_by_me only for the blocker; seller's list
   assert.deepEqual(seen, [ids.cape, ids.sold].sort((x, y) => x - y));
   const own = (await call("GET", `/api/listings/user/${a.id}`, undefined, a.token)).body.map((l) => l.id);
   assert.ok(own.includes(ids.cheap) && own.includes(hidden.id), "the seller still sees their own");
+});
+
+// ═══ Follow a member ═════════════════════════════════════════════════════════
+await test("P3", "follow: follow / unfollow (repeats fine), count + 'following' on the member page, not yourself / unknown / in a block; blocking ends it", async () => {
+  await resetDb(); const { a, b } = await seedMarket();
+  assert.deepEqual((await call("POST", `/api/follows/${a.id}`, undefined, b.token)).body, { following: true });
+  assert.equal((await call("POST", `/api/follows/${a.id}`, undefined, b.token)).status, 200, "twice is fine");
+  const page = (await call("GET", "/api/users/alice", undefined, b.token)).body;
+  assert.equal(page.followers, 1); assert.equal(page.following, true);
+  assert.equal((await call("GET", "/api/users/alice", undefined, a.token)).body.following, false);
+  assert.deepEqual((await call("GET", "/api/follows", undefined, b.token)).body.map((u) => u.username), ["alice"]);
+  assert.equal((await call("POST", `/api/follows/${b.id}`, undefined, b.token)).status, 400, "not yourself");
+  assert.equal((await call("POST", "/api/follows/999999", undefined, b.token)).status, 404);
+  await call("POST", `/api/blocks/${b.id}`, undefined, a.token);
+  assert.equal((await call("GET", "/api/users/alice", undefined, b.token)).body.followers, 0, "a block ends the follow");
+  const refused = await call("POST", `/api/follows/${a.id}`, undefined, b.token);
+  assert.equal(refused.status, 403); assert.match(refused.body.error, /can't follow/);
+  await call("DELETE", `/api/blocks/${b.id}`, undefined, a.token);
+  await call("POST", `/api/follows/${a.id}`, undefined, b.token);
+  assert.deepEqual((await call("DELETE", `/api/follows/${a.id}`, undefined, b.token)).body, { following: false });
+  assert.equal((await call("GET", "/api/users/alice", undefined, b.token)).body.followers, 0);
+});
+
+await test("P4", "new listing → each follower gets a notification with a link to it (in both languages); blocked or deleted followers don't; no followers → nothing", async () => {
+  await resetDb();
+  const s = await userWithToken("maker1"); const f1 = await userWithToken("fan1"); const f2 = await userWithToken("fan2"); const f3 = await userWithToken("fan3");
+  for (const f of [f1, f2, f3]) await call("POST", `/api/follows/${s.id}`, undefined, f.token);
+  await call("POST", `/api/blocks/${s.id}`, undefined, f2.token); // f2 blocks the seller (and stops following)
+  await exec("INSERT INTO follows (follower_id, followed_id) VALUES (?1, ?2)", f2.id, s.id); // even if a follow row slipped through
+  await exec("UPDATE users SET deleted_at = '2026-01-01T00:00:00Z' WHERE id = ?1", f3.id);
+  const id = (await call("POST", "/api/listings", validListing(await uploadPhotos(s.token, 1), { title: "Hand-made Zhongli spear" }), s.token)).body.id;
+  const notes = await rows("SELECT user_id, type, message_en, message_ka, link FROM notifications ORDER BY user_id");
+  assert.equal(notes.length, 1, "only the active, unblocked follower");
+  assert.equal(notes[0].user_id, f1.id); assert.equal(notes[0].type, "new_listing"); assert.equal(notes[0].link, `/item/${id}`);
+  assert.equal(notes[0].message_en, "@maker1 listed: Hand-made Zhongli spear"); assert.match(notes[0].message_ka, /^@maker1-მა დაამატა:/);
+  const mine = (await call("GET", "/api/notifications", undefined, f1.token)).body;
+  assert.equal(mine[0].link, `/item/${id}`, "the app gets the link");
+  await call("POST", "/api/listings", validListing(await uploadPhotos(f1.token, 1)), f1.token);
+  assert.equal((await one("SELECT count(*) AS n FROM notifications")).n, 1, "a member without followers notifies nobody");
 });
 
 // ═══ Link previews (/item/:id and /u/:username) ════════════════════════════

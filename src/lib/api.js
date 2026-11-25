@@ -234,6 +234,12 @@ export const api = {
 
   // Blocking: members you blocked can't message you (nor you them), and you
   // don't see their listings. They are not told.
+  follows: {
+    list: () => request("/follows"),
+    follow: (userId) => request(`/follows/${userId}`, { method: "POST" }),
+    unfollow: (userId) => request(`/follows/${userId}`, { method: "DELETE" }),
+  },
+
   blocks: {
     list: () => request("/blocks"),
     block: (userId) => request(`/blocks/${userId}`, { method: "POST" }),

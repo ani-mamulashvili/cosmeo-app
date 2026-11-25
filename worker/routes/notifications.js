@@ -8,7 +8,7 @@
 import { Hono } from "hono";
 import { bool, first, all } from "../lib/db.js";
 
-const COLUMNS = "id, type, message_en, message_ka, is_read, created_at";
+const COLUMNS = "id, type, message_en, message_ka, link, is_read, created_at";
 const MAX_RETURNED = 50;
 
 const notifications = new Hono();

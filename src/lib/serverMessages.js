@@ -59,6 +59,8 @@ const EXACT = {
   // Listings
   "Listing not found": "განცხადება ვერ მოიძებნა",
   "Member not found": "წევრი ვერ მოიძებნა",
+  "You can't follow this member.": "ამ წევრის გამოწერა შეუძლებელია.",
+  "You can't follow yourself.": "საკუთარი თავის გამოწერა შეუძლებელია.",
   "Invalid body": "მოთხოვნა არასწორია",
   "Invalid signature": "ხელმოწერა არასწორია",
   "This listing doesn't need paying for.": "ამ განცხადებაზე გადახდა საჭირო არ არის.",

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Bell, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 
 // Localized message field for the current language, falling back to English.
@@ -24,6 +25,7 @@ export default function NotificationBell() {
   const { user } = useAuth();
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [, setLocation] = useLocation();
   const [notifications, setNotifications] = useState([]);
   // Set of notification IDs currently animating out
   const [dismissing, setDismissing] = useState(new Set());
@@ -61,6 +63,8 @@ export default function NotificationBell() {
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   async function handleNotificationClick(n) {
+    // A notification about something (e.g. a followed member's new listing) opens it.
+    if (n.link && n.link.startsWith("/")) { setOpen(false); setLocation(n.link); }
     if (!n.is_read) {
       try {
         await api.notifications.markRead(n.id);

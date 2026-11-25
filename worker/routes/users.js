@@ -24,7 +24,10 @@ users.get("/:username", async (c) => {
   const row = await first(c.env.DB,
     `SELECT ${PUBLIC_COLUMNS},
        (SELECT count(*) FROM listings l WHERE l.seller_id = u.id AND l.status = 'active' AND l.is_active = 1 AND l.is_flagged = 0) AS active_listings,
-       EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ?2 AND b.blocked_id = u.id) AS blocked_by_me
+       EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ?2 AND b.blocked_id = u.id) AS blocked_by_me,
+       (SELECT count(*) FROM follows f JOIN users fu ON fu.id = f.follower_id
+        WHERE f.followed_id = u.id AND fu.deleted_at IS NULL AND fu.is_banned = 0) AS followers,
+       EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?2 AND f.followed_id = u.id) AS following
      FROM users u
      WHERE u.username = ?1 COLLATE NOCASE AND u.deleted_at IS NULL AND u.is_banned = 0
      LIMIT 1`, username, me);
@@ -33,6 +36,7 @@ users.get("/:username", async (c) => {
     ...row,
     is_verified: !!row.is_verified,
     blocked_by_me: !!row.blocked_by_me,
+    following: !!row.following,
     is_me: row.id === me,
   });
 });

@@ -30,7 +30,11 @@ blocks.post("/:userId", async (c) => {
   if (other === me) return c.json({ error: "You can't block yourself." }, 400);
   const exists = await first(c.env.DB, "SELECT id FROM users WHERE id = ?1 AND deleted_at IS NULL", other);
   if (!exists) return c.json({ error: "User not found" }, 404);
-  await c.env.DB.prepare("INSERT OR IGNORE INTO blocks (blocker_id, blocked_id) VALUES (?1, ?2)").bind(me, other).run();
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT OR IGNORE INTO blocks (blocker_id, blocked_id) VALUES (?1, ?2)").bind(me, other),
+    // A block ends any follow between the two, both ways.
+    c.env.DB.prepare("DELETE FROM follows WHERE (follower_id = ?1 AND followed_id = ?2) OR (follower_id = ?2 AND followed_id = ?1)").bind(me, other),
+  ]);
   return c.json({ blocked: true });
 });
 

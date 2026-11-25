@@ -14,6 +14,7 @@ import { Hono } from "hono";
 import { first } from "../lib/db.js";
 import { hitLimit } from "../lib/rateLimit.js";
 import { paymentsEnabled, createOrder, getOrder, verifyCallback, BankError } from "../lib/bog.js";
+import { notifyFollowers } from "../lib/follows.js";
 
 // What can be bought, for how much (lari) and for how long.
 export const PRODUCTS = {
@@ -38,7 +39,7 @@ export function paymentsConfig(env) {
 // Apply the bank's status to a payment. Safe to call many times (callback
 // retries, status checks): the extra is switched on only while the payment is
 // still unpaid, in the same transaction that marks it paid.
-export async function applyStatus(db, payment, bankStatus, paidAmount) {
+export async function applyStatus(db, payment, bankStatus, paidAmount, env = null) {
   const id = payment.id;
   if (bankStatus === "completed") {
     if (!(Number(paidAmount) + 0.001 >= Number(payment.amount))) {
@@ -61,7 +62,12 @@ export async function applyStatus(db, payment, bankStatus, paidAmount) {
                   WHERE id = ?1 AND status IN ('created', 'pending')`).bind(id),
     ]);
     // Nothing changed: already paid (a repeat) or already failed/refunded.
-    return (results[1].meta?.changes ?? 0) > 0 ? "paid" : "already_settled";
+    const paidNow = (results[1].meta?.changes ?? 0) > 0;
+    if (paidNow && payment.product === "extra_listing" && env) {
+      const seller = await first(db, "SELECT seller_id FROM listings WHERE id = ?1", payment.listing_id);
+      if (seller) await notifyFollowers(env, seller.seller_id, payment.listing_id);
+    }
+    return paidNow ? "paid" : "already_settled";
   }
   if (bankStatus === "rejected") {
     await db.prepare(`UPDATE payments SET status = 'failed', updated_at = ${NOW} WHERE id = ?1 AND status IN ('created', 'pending')`).bind(id).run();
@@ -143,7 +149,7 @@ payments.post("/callback", async (c) => {
     console.warn("[payments] callback for an unknown order");
     return c.json({ ok: true });
   }
-  const result = await applyStatus(c.env.DB, payment, order.order_status?.key, order.purchase_units?.transfer_amount);
+  const result = await applyStatus(c.env.DB, payment, order.order_status?.key, order.purchase_units?.transfer_amount, c.env);
   console.log(`[payments] payment ${payment.id} (${payment.product}): ${result}`);
   return c.json({ ok: true });
 });
@@ -160,7 +166,7 @@ payments.get("/:id", async (c) => {
   if (p.status === "pending" && p.bank_order_id && waited > 20_000 && paymentsEnabled(c.env)) {
     try {
       const o = await getOrder(c.env, p.bank_order_id);
-      await applyStatus(db, p, o.order_status?.key, o.purchase_units?.transfer_amount);
+      await applyStatus(db, p, o.order_status?.key, o.purchase_units?.transfer_amount, c.env);
       p = await first(db, "SELECT * FROM payments WHERE id = ?1", id);
     } catch (err) {
       console.error("[payments] status check failed:", String(err?.message || err));

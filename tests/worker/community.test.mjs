@@ -209,7 +209,7 @@ await test("N1", "notifications: own only, newest first, is_read boolean, max 50
   const list = await call("GET", "/api/notifications", undefined, a.token);
   assert.equal(list.status, 200);
   assert.equal(list.body.length, 50); assert.equal(list.body[0].message_en, "en 54");
-  assert.deepEqual(Object.keys(list.body[0]).sort(), ["created_at", "id", "is_read", "message_en", "message_ka", "type"]);
+  assert.deepEqual(Object.keys(list.body[0]).sort(), ["created_at", "id", "is_read", "link", "message_en", "message_ka", "type"]);
   assert.equal(list.body[0].is_read, false);
   const id = list.body[0].id;
   const read = await call("PUT", `/api/notifications/${id}/read`, undefined, a.token);

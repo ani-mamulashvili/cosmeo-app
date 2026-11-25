@@ -20,6 +20,7 @@ import { mediaKeyFromUrl, deleteMediaUrl } from "../lib/media.js";
 import { MAX_IMAGES_PER_LISTING } from "./upload.js";
 import { notBlockedBy } from "../lib/blocks.js";
 import { paymentsEnabled } from "../lib/bog.js";
+import { notifyFollowers } from "../lib/follows.js";
 
 const BETA_ACTIVE_LISTING_LIMIT = 3;
 // Only free listings count toward the 3: paid extra listings have paid_until set.
@@ -332,6 +333,11 @@ listings.post("/", async (c) => {
     return c.json({ error: PHOTO_TAKEN }, 409);
   }
 
+  // Followers hear about it (a listing waiting for payment: once it's paid).
+  if (!needsPayment) {
+    const job = notifyFollowers(c.env, userId, inserted.id);
+    try { c.executionCtx.waitUntil(job); } catch { await job; }
+  }
   const full = await first(db,
     `SELECT l.*, u.username AS seller_username, u.location AS seller_location,
             u.rating AS seller_rating, u.review_count AS seller_review_count, ${IMAGES_SQL}

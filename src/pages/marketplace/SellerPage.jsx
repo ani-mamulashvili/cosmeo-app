@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useParams, Link } from "wouter";
 import { motion } from "framer-motion";
-import { ChevronLeft, MapPin, Star, Ban, Package, Pencil } from "lucide-react";
+import { ChevronLeft, MapPin, Star, Ban, Package, Pencil, UserPlus, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -70,6 +70,9 @@ export default function SellerPage() {
   const [blockConfirmOpen, setBlockConfirmOpen] = useState(false);
   const [blockBusy, setBlockBusy] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [following, setFollowing] = useState(false);
+  const [followers, setFollowers] = useState(0);
+  const [followBusy, setFollowBusy] = useState(false);
   usePageTitle(profile ? `@${profile.username}` : null);
 
   useEffect(() => {
@@ -85,6 +88,8 @@ export default function SellerPage() {
         if (!alive) return;
         setProfile(p);
         setBlocked(!!p.blocked_by_me);
+        setFollowing(!!p.following);
+        setFollowers(Number(p.followers) || 0);
         setListings(ls.filter((l) => l.status === "active"));
         setReviews(rs);
         setState("ready");
@@ -102,12 +107,26 @@ export default function SellerPage() {
       if (block) await api.blocks.block(profile.id);
       else await api.blocks.unblock(profile.id);
       setBlocked(block);
+      if (block && following) { setFollowing(false); setFollowers((n) => Math.max(0, n - 1)); }
       setBlockConfirmOpen(false);
       toast({ title: t(block ? "block_done" : "unblock_done", { name: profile.username }) });
     } catch (err) {
       toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
     } finally {
       setBlockBusy(false);
+    }
+  }
+
+  async function toggleFollow() {
+    if (!profile || followBusy) return;
+    setFollowBusy(true);
+    try {
+      if (following) { await api.follows.unfollow(profile.id); setFollowing(false); setFollowers((n) => Math.max(0, n - 1)); }
+      else { await api.follows.follow(profile.id); setFollowing(true); setFollowers((n) => n + 1); toast({ title: t("follow_done", { name: profile.username }) }); }
+    } catch (err) {
+      toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
+    } finally {
+      setFollowBusy(false);
     }
   }
 
@@ -194,6 +213,22 @@ export default function SellerPage() {
               </p>
             )}
             <MemberSince createdAt={profile.created_at} sales={profile.sales_count} className="mt-1.5 justify-center" />
+            <p className="text-xs font-bold text-muted-foreground mt-1" data-testid="followers-count">
+              {t("followers_count", { count: followers })}
+            </p>
+            {!profile.is_me && !blocked && (
+              <button
+                type="button"
+                onClick={toggleFollow}
+                disabled={followBusy}
+                className={`mt-3 h-10 px-6 rounded-full text-sm font-black flex items-center gap-1.5 transition-colors disabled:opacity-60 ${
+                  following ? "bg-muted text-foreground hover:bg-muted/70" : "bg-gradient-to-r from-cta-from to-cta-to text-white shadow-md hover:opacity-90"
+                }`}
+                data-testid="follow-btn"
+              >
+                {following ? <><Check className="h-4 w-4" />{t("following_btn")}</> : <><UserPlus className="h-4 w-4" />{t("follow_btn")}</>}
+              </button>
+            )}
             {profile.bio && (
               <p className="text-sm font-medium text-center mt-2 max-w-[300px] text-muted-foreground leading-relaxed break-words">{profile.bio}</p>
             )}
