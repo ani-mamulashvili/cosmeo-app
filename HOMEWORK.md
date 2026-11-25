@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 25 Nov 2026: step 1, cleanup, reorganization, blocking and list batch 1 merged)
+# Cosmeo — homework & handover (updated 25 Nov 2026: step 1, cleanup, reorganization, blocking, list batches 1 and 2 merged)
 
 
 ## Where things are
@@ -16,8 +16,8 @@
   live database just before (restore point taken 02:52 UTC). Checked after deploy: pages and API respond, custom domains
   + daily clean-up schedule (03:17 UTC, log-only) in place, human check correctly off (no Turnstile keys yet).
   Previous version for rollback: `491efb5b` (before that: `1bd80339`). A code rollback keeps the `0005` database change, which is fine.
-- **Waiting to be deployed:** items 14–18 below are in `main` but NOT live yet. They need database updates `0006`
-  (account type) and `0007` (blocking) BEFORE the deploy — one command applies both, see homework 1.
+- **Waiting to be deployed:** items 14–19 below are in `main` but NOT live yet. They need database updates `0006`
+  (account type), `0007` (blocking) and `0008` (message emails) BEFORE the deploy — one command applies all three, see homework 1.
 
 ## Done today
 1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
@@ -65,12 +65,23 @@
     photo and the photo order in Sell; **Edit a listing** (Edit button on the item page and in My listings; owner
     only; removed photos are deleted from storage); the old address `cosmeo.kosmeo.workers.dev` switched off
     (takes effect at the deploy). Also translated: "Rate this seller", the My listings "Active / Sold" tabs.
+19. List batch 2 (in `main`, not live; database update `0008`):
+    - **Seller page** `/u/name`: photo, badge, "member since", rating, sales, live listings, reviews; Report / Block in a ⋯ menu.
+    - **Link previews:** item and seller links show photo, title and price in Messenger, Instagram, WhatsApp…
+      (anyone with the link sees the preview, even while the site is closed; the page itself still needs a login).
+    - **Message emails:** one email per chat until it's read, at most one per chat every 3 hours, never the message
+      text, at most 60 a day (Resend free plan: 100/day); switch in Settings. Needs RESEND_API_KEY (homework 2).
+    - **Simpler screens:** item page (one Details card), Settings, Profile, Sell form (photos first, rental extras
+      under "More details"), chat header; "New member" instead of "joined N days ago"; everything in Georgian.
+    - **Badges** "კრაფტერი" (crafter) and "მაღაზია" (shop). **Usernames:** 2–15 English letters, numbers, _ and .;
+      "Ani" = "ani" (older longer names stay until changed).
 
 ## Homework (owner, on the PC / in browsers)
-1. **Deploy the new `main`** (items 14–18). FIRST apply database updates 0006 and 0007 (one command):
+1. **Deploy the new `main`** (items 14–19). FIRST apply database updates 0006, 0007 and 0008 (one command):
    `npx.cmd wrangler d1 migrations apply cosmeo --remote` — then deploy as below. Afterwards check: Sell asks
    "how does the buyer get it?", catalog has a "Shipping" filter, Settings has "I am a…", your own listing has an
-   "Edit" button, and https://cosmeo.kosmeo.workers.dev no longer opens the site.
+   "Edit" button, tapping a seller opens their page, Settings has "Email me about new messages", and
+   https://cosmeo.kosmeo.workers.dev no longer opens the site.
    Deploy steps (PowerShell, one command at a time):
    `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run lint` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
    Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → pick the previous version (now `491efb5b`) → Rollback.
@@ -94,13 +105,17 @@
 - Workers Paid: real data shows ~1% of requests above the free plan's 10 ms CPU limit (slowest ~41 ms) — no failures yet, upgrade before inviting users.
 
 ## Next coding tasks (can be done in the cloud workspace)
+- **Next (agreed):** a title per page in the browser tab; the Sell form remembers a half-finished listing; lighter
+  Home header (dark mode into Settings, no tagline); hide the "Commission" tab for now; "Brand" under more details.
+  Then sizes (XS–XL) on every listing + filters and sorting.
+- **Later (owner):** waitlist page changes; deals (below).
 - **Step 2 — Deals:** "we have a deal" from the chat, the seller marks it sold to that buyer, the buyer confirms;
   reviews only after a confirmed deal. Then **step 3 — ranks and boosts** (Newbie, Hero, Champion, Legend;
   free monthly boosts; plan in branch `plan-ranks-verification`).
 - Anti-scam extras: "member since" + sales shown — done (item 18). "Check your bank app, not a screenshot" tip —
   owner said Later. No links in chat for accounts younger than 7 days — not decided yet.
-- Before opening: share previews (photo + price when a listing link is shared), public seller page, email when
-  someone messages you, waitlist page that explains Cosmeo (full list: "Change list" tab in the roadmap doc).
+- Done in batch 2: share previews, public seller page, message emails (full list: "Change list" tab in the roadmap doc).
+- Open questions for the owner: Terms contact email says hello@cosmeo.ge — should it be hello@cosmeo.shop?
 - **Invite codes in the admin dashboard:** parked by the owner (the waitlist tab can already email VIP invites).
 - ~~Switch off `cosmeo.kosmeo.workers.dev`~~ — done in code (`workers_dev: false`); takes effect at the next deploy.
 - Later, when it's quiet: split Home.jsx (667 lines) and Chat.jsx (647 lines) like the other big pages.
