@@ -10,6 +10,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import NotificationBell from "@/components/NotificationBell";
+import ThemeToggle from "@/components/ThemeToggle";
 import RestrictedScreen from "@/components/RestrictedScreen";
 import BrandMark from "@/components/BrandMark";
 
@@ -295,6 +296,7 @@ function DesktopNav() {
 
       <div className="flex items-center gap-4 shrink-0">
         <LanguageSwitcher />
+        <ThemeToggle />
         {user && <NotificationBell />}
         {user ? (
           <Link href="/profile">

@@ -10,6 +10,10 @@ import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
 import Price, { LariAdornment } from "@/components/Price";
+import { BRAND_OPTIONS } from "@/pages/marketplace/sell/sellOptions";
+
+// Standard sizes buyers can filter by (the same as in the Sell form).
+const FILTER_SIZES = ["XS", "S", "M", "L", "XL"];
 
 export default function Browse() {
   const { t } = useTranslation();
@@ -24,6 +28,11 @@ export default function Browse() {
   const [maxPrice, setMaxPrice] = useState("");
   const [appliedCity, setAppliedCity] = useState("");
   const [appliedMaxPrice, setAppliedMaxPrice] = useState("");
+  // Size and brand: filtered on the server.
+  const [sizeFilter, setSizeFilter] = useState("");
+  const [brandFilter, setBrandFilter] = useState("");
+  const [appliedSize, setAppliedSize] = useState("");
+  const [appliedBrand, setAppliedBrand] = useState("");
 
   const searchParams = new URLSearchParams(window.location.search);
   const initialCategory = searchParams.get("category");
@@ -55,6 +64,8 @@ export default function Browse() {
         // Listings store costumes under the "outfit" category (see Sell.jsx).
         if (activeFilter === "costumes") params.category = "outfit";
         if (activeFilter === "props")    params.category = "prop";
+        if (appliedSize)  params.size = appliedSize;
+        if (appliedBrand) params.brand = appliedBrand;
         const data = await api.listings.list(params);
         setListings(data || []);
       } catch (err) {
@@ -66,7 +77,7 @@ export default function Browse() {
     fetchListings();
     window.addEventListener("kosmeo:listingChanged", fetchListings);
     return () => window.removeEventListener("kosmeo:listingChanged", fetchListings);
-  }, [debouncedSearch, activeFilter, initialCategory]);
+  }, [debouncedSearch, activeFilter, initialCategory, appliedSize, appliedBrand]);
 
   const displayed = useMemo(() => {
     return listings.filter(l => {
@@ -80,11 +91,14 @@ export default function Browse() {
     });
   }, [listings, appliedCity, appliedMaxPrice]);
 
-  const hasActiveAdvFilters = appliedCity || appliedMaxPrice;
+  const activeAdvCount = [appliedCity, appliedMaxPrice, appliedSize, appliedBrand].filter(Boolean).length;
+  const hasActiveAdvFilters = activeAdvCount > 0;
 
   function applyFilters() {
     setAppliedCity(cityFilter);
     setAppliedMaxPrice(maxPrice);
+    setAppliedSize(sizeFilter);
+    setAppliedBrand(brandFilter);
     setFilterOpen(false);
   }
 
@@ -93,6 +107,10 @@ export default function Browse() {
     setMaxPrice("");
     setAppliedCity("");
     setAppliedMaxPrice("");
+    setSizeFilter("");
+    setBrandFilter("");
+    setAppliedSize("");
+    setAppliedBrand("");
     setFilterOpen(false);
   }
 
@@ -128,7 +146,7 @@ export default function Browse() {
             <SlidersHorizontal className="h-6 w-6" />
             {hasActiveAdvFilters && (
               <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-secondary text-white text-[9px] font-black flex items-center justify-center">
-                {[appliedCity, appliedMaxPrice].filter(Boolean).length}
+                {activeAdvCount}
               </span>
             )}
           </button>
@@ -213,6 +231,45 @@ export default function Browse() {
                   >
                     <X className="h-4 w-4 text-muted-foreground" />
                   </button>
+                </div>
+
+                {/* Size */}
+                <div className="mb-5">
+                  <label className="text-xs font-black text-muted-foreground uppercase tracking-widest mb-2 block">
+                    {t("sl_size")}
+                  </label>
+                  <div className="flex gap-2">
+                    {FILTER_SIZES.map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => setSizeFilter(sizeFilter === sz ? "" : sz)}
+                        aria-pressed={sizeFilter === sz}
+                        className={`flex-1 h-11 rounded-xl text-sm font-black transition-colors ${
+                          sizeFilter === sz ? "bg-primary text-white" : "bg-primary/10 text-primary hover:bg-primary/20"
+                        }`}
+                        data-testid={`filter-size-${sz}`}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Brand */}
+                <div className="mb-5">
+                  <label className="text-xs font-black text-muted-foreground uppercase tracking-widest mb-2 block">
+                    {t("brandLabel")}
+                  </label>
+                  <select
+                    value={brandFilter}
+                    onChange={(e) => setBrandFilter(e.target.value)}
+                    className="w-full h-12 rounded-xl bg-muted border-none px-4 text-sm font-bold text-foreground outline-none focus:ring-2 focus:ring-primary/25"
+                    data-testid="filter-brand"
+                  >
+                    <option value="">{t("filter_any_brand")}</option>
+                    {BRAND_OPTIONS.map((b) => <option key={b.id} value={b.id}>{t(b.labelKey)}</option>)}
+                  </select>
                 </div>
 
                 {/* City */}

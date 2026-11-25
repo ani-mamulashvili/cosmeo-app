@@ -1,6 +1,6 @@
 // Sell form, step 3 — the rental terms (shown when "for rent" is on).
 // Always visible: the two required ones (deposit, how long). Everything else
-// (size, what's included, condition, care and damage rules) is optional and
+// (height and measurements, what's included, condition, care and damage rules) is optional and
 // sits behind "More details", opened automatically when something is filled.
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -11,14 +11,13 @@ import { LariAdornment } from "@/components/Price";
 export function RentalTerms({ form }) {
   const {
     t, isForRent, depositAmount, setDepositAmount, rentalDuration, setRentalDuration,
-    rentalDurationCustom, setRentalDurationCustom, sizeOption, setSizeOption, sizeCustom,
-    setSizeCustom, heightRange, setHeightRange, measurements, setMeasurements, shoeSize,
+    rentalDurationCustom, setRentalDurationCustom, heightRange, setHeightRange, measurements, setMeasurements, shoeSize,
     setShoeSize, includedItems, condition, setCondition, careInstructions, setCareInstructions,
     damagePolicy, setDamagePolicy, rentalErrors, setRentalErrors, depositRef, durationRef,
-    RENTAL_DURATION_OPTIONS, SIZE_OPTIONS, INCLUDED_ITEM_OPTIONS, CONDITION_OPTIONS,
+    RENTAL_DURATION_OPTIONS, INCLUDED_ITEM_OPTIONS, CONDITION_OPTIONS,
     toggleIncludedItem,
   } = form;
-  const filledExtras = !!(sizeOption || sizeCustom || heightRange || measurements || shoeSize ||
+  const filledExtras = !!(heightRange || measurements || shoeSize ||
     includedItems?.length || condition || careInstructions || damagePolicy);
   const [moreOpen, setMoreOpen] = useState(false);
   const showMore = moreOpen || filledExtras;
@@ -128,34 +127,6 @@ export function RentalTerms({ form }) {
             {/* Size information */}
             <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-4">
               <p className="text-sm font-bold text-foreground">{t("sl_size_info")}</p>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">{t("sl_size")}</label>
-                <div className="flex flex-wrap gap-2">
-                  {SIZE_OPTIONS.map(opt => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setSizeOption(opt)}
-                      className={`h-10 px-4 rounded-xl text-sm font-bold border-2 transition-colors ${
-                        sizeOption === opt
-                          ? "bg-secondary/10 border-secondary text-secondary"
-                          : "bg-muted border-transparent text-foreground hover:border-border"
-                      }`}
-                    >
-                      {opt === "custom" ? t("sl_custom") : opt}
-                    </button>
-                  ))}
-                </div>
-                {sizeOption === "custom" && (
-                  <Input
-                    value={sizeCustom}
-                    onChange={e => setSizeCustom(e.target.value)}
-                    placeholder={t("sl_ph_size")}
-                    className="bg-muted border-none h-12 rounded-xl text-sm font-medium focus-visible:ring-secondary/30 mt-1"
-                  />
-                )}
-              </div>
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">{t("sl_height")}</label>

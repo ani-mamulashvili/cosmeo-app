@@ -478,7 +478,7 @@ export function useSellForm({ editId = null } = {}) {
     const images = uploadedImages
       .filter(img => img.status === "done")
       .map(img => img.url);
-    const finalSize = isForRent ? (sizeOption === "custom" ? sizeCustom : sizeOption) : "";
+    const finalSize = sizeOption === "custom" ? sizeCustom.trim() : sizeOption;
 
     setSubmitting(true);
     try {

@@ -57,9 +57,9 @@ const EXPECTED_TABLES = Object.keys(pgCols).sort();
 
 // Worker-only tables added by later migrations (not in the PostgreSQL schema).
 const WORKER_ONLY_TABLES = ["rate_limits", "admin_auth_log", "admin_action_log", "account_signals", "blocks", "message_emails"]; // migrations 0002, 0003, 0004, 0005, 0007, 0008
-// Intentional column changes by migrations 0003 (auth hardening), 0005 (sign-up protection), 0006 (account type), 0008 (message emails) and 0009 (drafts).
+// Intentional column changes by migrations 0003 (auth hardening), 0005 (sign-up protection), 0006 (account type) and 0008 (message emails).
 const COL_RENAMED = { auth_tokens: { token: "token_hash" } };
-const COL_ADDED = { users: ["session_version", "email_canonical", "account_type", "message_emails"], listings: ["is_draft"] };
+const COL_ADDED = { users: ["session_version", "email_canonical", "account_type", "message_emails"] };
 const expectedCols = (t) => [...[...pgCols[t]].map((c) => COL_RENAMED[t]?.[c] || c), ...(COL_ADDED[t] || [])];
 await test(`exactly the ${EXPECTED_TABLES.length} application tables + ${WORKER_ONLY_TABLES.join(", ")} exist (plus D1/SQLite internals only)`, async () => {
   const rows = await all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");

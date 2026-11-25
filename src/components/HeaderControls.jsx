@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import NotificationBell from "@/components/NotificationBell";
+import ThemeToggle from "@/components/ThemeToggle";
 
 /**
  * Shared right-side header group: language pill + avatar/settings button.
@@ -22,6 +23,7 @@ export default function HeaderControls({ variant = "avatar" }) {
   return (
     <div className="md:hidden flex items-center gap-2 max-[399px]:gap-1.5 max-[359px]:gap-1 shrink-0">
       <LanguageSwitcher />
+      <ThemeToggle />
       <NotificationBell />
 
       {variant === "plain" ? null : variant === "settings" ? (

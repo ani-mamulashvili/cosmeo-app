@@ -57,8 +57,6 @@ const EXACT = {
   // Listings
   "Listing not found": "განცხადება ვერ მოიძებნა",
   "Member not found": "წევრი ვერ მოიძებნა",
-  "You can keep up to 10 drafts. Publish or delete one first.": "შეგიძლია მაქსიმუმ 10 მონახაზი გქონდეს. ჯერ ერთი გამოაქვეყნე ან წაშალე.",
-  "Only a draft can be saved as a draft.": "მონახაზად მხოლოდ მონახაზის შენახვა შეიძლება.",
   "Invalid listing id": "განცხადება ვერ მოიძებნა",
   "Not found or not authorized": "ვერ მოიძებნა ან წვდომა არ გაქვს",
   "Please enter a descriptive title for your listing.": "ჩაწერე განცხადების გასაგები სათაური.",

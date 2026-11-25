@@ -36,7 +36,7 @@ favorites.post("/", async (c) => {
   const row = await c.env.DB.prepare(
     `INSERT INTO favorites (user_id, listing_id)
      SELECT ?1, l.id FROM listings l JOIN users u ON u.id = l.seller_id
-     WHERE l.id = ?2 AND l.status <> 'deleted' AND l.is_draft = 0 AND u.is_banned = 0 AND u.deleted_at IS NULL
+     WHERE l.id = ?2 AND l.status <> 'deleted' AND u.is_banned = 0 AND u.deleted_at IS NULL
      ON CONFLICT DO NOTHING
      RETURNING id`
   ).bind(c.get("userId"), listingId).first();

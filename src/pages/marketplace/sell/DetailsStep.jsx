@@ -1,6 +1,4 @@
-// Sell form — Step 2 of 3: title, description, fandom, brand, city.
-import { useState } from "react";
-import { Plus } from "lucide-react";
+// Sell form — Step 2 of 3: title, description, fandom, size, brand, city.
 import CityPicker from "@/components/CityPicker";
 import { Input } from "@/components/ui/input";
 import { BRAND_OPTIONS } from "./sellOptions";
@@ -8,10 +6,8 @@ import { BRAND_OPTIONS } from "./sellOptions";
 export function DetailsStep({ form }) {
   const {
     t, city, setCity, brand, setBrand, register, errors, activeCat,
+    SIZE_OPTIONS, sizeOption, setSizeOption, sizeCustom, setSizeCustom,
   } = form;
-  // Brand rarely matters for cosplay: behind a small link, open when already set.
-  const [brandOpen, setBrandOpen] = useState(false);
-  const showBrand = brandOpen || !!brand;
   return (
     <>
       <div>
@@ -60,14 +56,41 @@ export function DetailsStep({ form }) {
           />
         </div>
 
-        {/* Brand / Maker (optional, folded) */}
-        {!showBrand && (
-          <button type="button" onClick={() => setBrandOpen(true)}
-            className="self-start flex items-center gap-1 text-xs font-bold text-primary hover:underline" data-testid="add-brand">
-            <Plus className="h-3.5 w-3.5" />{t("brandLabel")}
-          </button>
-        )}
-        {showBrand && (
+        {/* Size (every listing — buyers can filter by it) */}
+        <div className="flex flex-col gap-1.5" data-testid="size-picker">
+          <label className="text-sm font-bold text-foreground">
+            {t("sl_size")}
+            <span className="text-muted-foreground font-normal ml-2 text-xs">{t("optional")}</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {SIZE_OPTIONS.map(opt => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => setSizeOption(sizeOption === opt ? "" : opt)}
+                aria-pressed={sizeOption === opt}
+                className={`h-10 px-4 rounded-xl text-sm font-bold border-2 transition-colors ${
+                  sizeOption === opt
+                    ? "bg-primary/10 border-primary text-primary"
+                    : "bg-muted border-transparent text-foreground hover:border-border"
+                }`}
+                data-testid={`size-${opt}`}
+              >
+                {opt === "custom" ? t("sl_custom") : opt}
+              </button>
+            ))}
+          </div>
+          {sizeOption === "custom" && (
+            <Input
+              value={sizeCustom}
+              onChange={e => setSizeCustom(e.target.value)}
+              placeholder={t("sl_ph_size")}
+              className="bg-muted border-none h-12 rounded-xl text-sm font-medium focus-visible:ring-primary/30 mt-1"
+            />
+          )}
+        </div>
+
+        {/* Brand / Maker (buyers can filter by it) */}
         <div className="flex flex-col gap-1.5">
           <label className="text-sm font-bold text-foreground">
             {t("brandLabel")}
@@ -77,6 +100,7 @@ export function DetailsStep({ form }) {
             value={brand}
             onChange={e => setBrand(e.target.value)}
             className="bg-muted border-none h-12 rounded-xl text-sm font-medium px-3.5 outline-none focus:ring-2 focus:ring-primary/25 text-foreground"
+            data-testid="brand-select"
           >
             <option value="">{t("brandPlaceholder")}</option>
             {BRAND_OPTIONS.map(b => (
@@ -84,7 +108,6 @@ export function DetailsStep({ form }) {
             ))}
           </select>
         </div>
-        )}
 
         {/* Location */}
         <div className="flex flex-col gap-1.5">
