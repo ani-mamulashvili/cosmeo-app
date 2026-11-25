@@ -228,7 +228,7 @@ await test("A9", "Google is gone: /api/auth/google and /api/auth/admin-google â†
     const r = await call("POST", p, { credential: "x" }); assert.equal(r.status, 404, p); assert.deepEqual(r.body, { error: "Not found" });
   }
   const cfg = await call("GET", "/api/config");
-  assert.deepEqual(cfg.body, { waitlistEnabled: true, turnstileSiteKey: null });
+  assert.deepEqual(cfg.body, { waitlistEnabled: true, turnstileSiteKey: null, payments: { enabled: false } });
 });
 await test("A10", "ATTACK: registering the admin's email gives nothing â€” WAITLIST, user scope, gate refuses (not_admin), nothing promoted", async () => {
   await resetDb();

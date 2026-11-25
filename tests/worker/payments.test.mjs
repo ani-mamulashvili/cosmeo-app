@@ -25,7 +25,6 @@ const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jso
 const { DB, MEDIA } = proxy.env;
 const { createApp } = await imp("worker/app.js");
 const { hashPassword } = await imp("worker/lib/passwords.js");
-const { imageInfo } = await imp("worker/lib/imageInfo.js");
 
 const app = createApp();
 const SECRET = "test-only-jwt-secret-0123456789abcdef-xyz";
@@ -47,7 +46,6 @@ async function call(method, p, body, token, opts = {}) {
   return { status: res.status, body: json, text, headers: res.headers };
 }
 const one = (sql, ...b) => DB.prepare(sql).bind(...b).first();
-const rows = async (sql, ...b) => (await DB.prepare(sql).bind(...b).all()).results;
 const exec = (sql, ...b) => DB.prepare(sql).bind(...b).run();
 async function resetDb() {
   for (const t of ["payments", "blocks", "admin_action_log", "admin_auth_log", "message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "users"]) await exec(`DELETE FROM ${t}`);
@@ -71,13 +69,6 @@ const img = (w, h, fmt = "webp", opts = {}) => {
   return (fmt === "jpeg" ? s.jpeg({ progressive: !!opts.progressive }) : fmt === "png" ? s.png() : s.webp({ lossless: !!opts.lossless })).toBuffer();
 };
 const fileOf = (buf, type = "image/webp") => new Blob([buf], { type });
-async function pairForm({ fullW = 800, fullH = 600, thumbW = 300, thumbH = 225, fmt = "webp" } = {}) {
-  const f = new FormData();
-  const type = fmt === "jpeg" ? "image/jpeg" : "image/webp";
-  f.append("image", fileOf(await img(fullW, fullH, fmt), type), "photo");
-  f.append("thumb", fileOf(await img(thumbW, thumbH, fmt), type), "thumb");
-  return f;
-}
 async function uploadPhotos(token, n = 1) {
   const f = new FormData();
   for (let i = 0; i < n; i++) { f.append("images", fileOf(await img(640, 480)), "p"); f.append("thumbs", fileOf(await img(300, 225)), "t"); }
