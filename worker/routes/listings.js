@@ -187,7 +187,7 @@ listings.get("/:id", async (c) => {
   const row = await first(db,
     `SELECT l.*,
             u.username AS seller_username, u.avatar_url AS seller_avatar, u.rating AS seller_rating,
-            u.review_count AS seller_review_count, u.bio AS seller_bio, u.sales_count AS seller_sales,
+            u.review_count AS seller_review_count, u.bio AS seller_bio, u.sales_count AS seller_sales, u.created_at AS seller_created_at,
             u.location AS seller_location, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
             u.is_banned AS seller_is_banned, u.deleted_at AS seller_deleted_at,
             ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL},

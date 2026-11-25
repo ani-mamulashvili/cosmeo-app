@@ -116,6 +116,7 @@ messages.get("/conversations", async (c) => {
             CASE WHEN c.buyer_id = ?1 THEN c.seller_id ELSE c.buyer_id END AS other_user_id,
             CASE WHEN ou.deleted_at IS NOT NULL THEN 'Deleted User' ELSE ou.username END AS other_username,
             CASE WHEN ou.deleted_at IS NOT NULL THEN NULL ELSE ou.avatar_url END AS other_avatar,
+            ou.created_at AS other_created_at, ou.sales_count AS other_sales,
             lm.body AS last_body,
             lm.created_at AS last_message_at,
             EXISTS (SELECT 1 FROM message_attachments ma WHERE ma.message_id = lm.id) AS last_has_photo,

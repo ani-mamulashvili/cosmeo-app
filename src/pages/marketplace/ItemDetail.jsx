@@ -16,6 +16,7 @@ import VerifiedBadge from "@/components/VerifiedBadge";
 import ConfirmModal from "@/components/ConfirmModal";
 import Price from "@/components/Price";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
+import MemberSince from "@/components/MemberSince";
 import { ImageGallery } from "@/pages/marketplace/item/ImageGallery";
 import { CONDITION_KEYS, labelFor } from "@/pages/marketplace/item/detailParts";
 import { SellerReviewModal } from "@/pages/marketplace/item/SellerReviewModal";
@@ -378,6 +379,7 @@ export default function ItemDetail() {
                     <span className="text-foreground">{listing.seller_rating ? Number(listing.seller_rating).toFixed(1) : t("newSeller")}</span>
                     {listing.seller_review_count > 0 && <span>({t("pr_reviews_count", { count: listing.seller_review_count })})</span>}
                   </div>
+                  <MemberSince createdAt={listing.seller_created_at} sales={listing.seller_sales} className="mt-0.5" />
                 </div>
                 <div className="h-9 w-9 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
                   <ShieldCheck className="h-4.5 w-4.5 text-primary" />

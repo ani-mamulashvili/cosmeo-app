@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
 import { prepareImageFile, MAX_CHAT_IMAGE_BYTES, IMAGE_ACCEPT } from "@/lib/imageUtils";
 import ConfirmModal from "@/components/ConfirmModal";
+import MemberSince from "@/components/MemberSince";
 
 // ─── Keyword → warning key map ────────────────────────────────────────────────
 const KEYWORD_RULES = [
@@ -464,6 +465,7 @@ export default function Chat() {
             {listingTitle && (
               <p className="text-xs text-primary font-bold truncate">{listingTitle}</p>
             )}
+            <MemberSince createdAt={convMeta?.other_created_at} sales={convMeta?.other_sales} />
           </div>
 
           {/* Report button */}

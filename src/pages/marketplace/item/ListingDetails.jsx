@@ -7,6 +7,7 @@ import { Star, MessageCircle, Calendar, Tag, Ruler, Truck, ListChecks, Sparkles,
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
+import MemberSince from "@/components/MemberSince";
 import Price from "@/components/Price";
 import { InfoSection, CONDITION_KEYS, INCLUDED_ITEM_KEYS, labelFor, DetailRow } from "@/pages/marketplace/item/detailParts";
 
@@ -15,7 +16,6 @@ export function ListingDetails({ listing, isOwner, onMessageSeller }) {
   const [descExpanded, setDescExpanded] = useState(false);
 
   const sellerInitial = listing.seller_username ? listing.seller_username.slice(0, 2).toUpperCase() : "U";
-  const memberSinceYear = listing.seller_created_at ? new Date(listing.seller_created_at).getFullYear() : null;
   const description = listing.description || "";
   const descIsLong = description.length > 220;
   const rentalDurationText = listing.rental_duration === "custom"
@@ -112,9 +112,8 @@ export function ListingDetails({ listing, isOwner, onMessageSeller }) {
                 <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                 {listing.seller_rating ? Number(listing.seller_rating).toFixed(1) : t("newSeller")}
               </span>
-              {listing.seller_sales > 0 && <span>{t("salesCountLabel", { count: listing.seller_sales })}</span>}
-              {memberSinceYear && <span>{t("memberSince", { year: memberSinceYear })}</span>}
             </div>
+            <MemberSince createdAt={listing.seller_created_at} sales={listing.seller_sales} className="mt-0.5" />
           </div>
         </div>
         {listing.seller_bio && (

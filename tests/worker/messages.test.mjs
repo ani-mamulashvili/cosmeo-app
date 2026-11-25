@@ -147,7 +147,7 @@ await test("M3", "inbox: both sides see it with the expected fields; unread_coun
   assert.equal(inbox.status, 200, inbox.text);
   assert.deepEqual(inbox.body.map((x) => x.id), [c1, c2], "newest activity first");
   const first = inbox.body[0];
-  assert.deepEqual(Object.keys(first).sort(), ["blocked_by_me", "created_at", "id", "last_message", "last_message_at", "listing_id", "listing_title", "other_avatar", "other_user_id", "other_username", "unread_count"]);
+  assert.deepEqual(Object.keys(first).sort(), ["blocked_by_me", "created_at", "id", "last_message", "last_message_at", "listing_id", "listing_title", "other_avatar", "other_created_at", "other_sales", "other_user_id", "other_username", "unread_count"]);
   assert.equal(first.listing_title, "Cape"); assert.equal(first.other_user_id, buyer.id); assert.equal(first.other_username, "buyer");
   assert.equal(first.other_avatar, "/api/media/avatar-buyer.webp");
   assert.equal(first.last_message, "still there?"); assert.equal(first.unread_count, 2);
