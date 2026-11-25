@@ -1,25 +1,21 @@
-// Sell form — Step 3 of 3: price, rental terms, handover, preview and publish.
+// Sell form — Step 3 of 3: price, rental terms, handover and publish.
 import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import Price, { LariAdornment } from "@/components/Price";
-import { PLACEHOLDER } from "./sellOptions";
+import { LariAdornment } from "@/components/Price";
 import { RentalTerms } from "./RentalTerms";
 
 export function PriceStep({ form }) {
   const {
-    t, editId, category, city, isForSale, setIsForSale, isForRent, setIsForRent, salePrice, setSalePrice,
+    t, editId, city, isForSale, setIsForSale, isForRent, setIsForRent, salePrice, setSalePrice,
     rentPrice, setRentPrice, deliveryMethod, setDeliveryMethod, deliveryError, setDeliveryError,
-    deliveryRef, DELIVERY_OPTIONS, uploadedImages, submitting, priceErrors, setPriceErrors,
-    listingTypeError, setListingTypeError, salePriceRef, rentPriceRef, listingTypeRef, getValues,
-    onPublish, activeCat,
+    deliveryRef, DELIVERY_OPTIONS, submitting, priceErrors, setPriceErrors,
+    listingTypeError, setListingTypeError, salePriceRef, rentPriceRef, listingTypeRef,
+    onPublish,
   } = form;
   return (
     <>
-      <div>
-        <h2 className="text-2xl font-black text-foreground mb-1">{t("setYourPrice")}</h2>
-        <p className="text-sm text-muted-foreground font-medium">{t("pricingBothOptions")}</p>
-      </div>
+      <h2 className="text-2xl font-black text-foreground">{t("setYourPrice")}</h2>
 
       {/* Listing type selection error (Sell / Rent) */}
       {listingTypeError && (
@@ -169,46 +165,6 @@ export function PriceStep({ form }) {
             : t("sl_handover_hint")}
         </p>
       </div>
-
-      {/* Preview card */}
-      {(getValues("title") || category) && (
-        <div className="bg-card rounded-3xl card-shadow p-4">
-          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">{t("preview")}</p>
-          <div className="flex items-center gap-3">
-            <div className="h-14 w-14 rounded-2xl overflow-hidden bg-muted shrink-0">
-              <img
-                key={uploadedImages[0]?.id ?? "placeholder"}
-                src={uploadedImages[0]?.url || uploadedImages[0]?.previewUrl || PLACEHOLDER[category]}
-                alt=""
-                className="h-full w-full object-cover"
-                onError={(e) => {
-                  // Mirror the step-0 thumbnail's resilience: if the
-                  // server URL fails, fall back to the still-alive
-                  // local blob preview instead of showing nothing.
-                  const fallback = uploadedImages[0]?.previewUrl;
-                  if (fallback && e.target.src !== fallback) {
-                    console.warn("[sell] preview server URL failed, falling back to blob preview:", e.target.src);
-                    e.target.src = fallback;
-                  } else {
-                    console.error("[sell] preview image failed to load:", e.target.src);
-                  }
-                }}
-              />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-foreground text-sm line-clamp-1">{getValues("title") || t("yourListingTitle")}</p>
-              <p className="text-xs text-muted-foreground font-medium mt-0.5 flex items-center gap-1 flex-wrap">
-                {activeCat && t(activeCat.labelKey)}
-                {city && <><MapPin className="h-3 w-3 inline" />{city}</>}
-              </p>
-              <div className="flex gap-2 mt-1.5">
-                {isForSale && salePrice && <span className="text-xs font-bold bg-primary/10 text-primary px-2 py-0.5 rounded-full"><Price value={salePrice} /></span>}
-                {isForRent && rentPrice && <span className="text-xs font-bold bg-secondary/10 text-secondary px-2 py-0.5 rounded-full"><Price value={rentPrice} />{t("perDay")}</span>}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Publish */}
       <motion.div whileTap={{ scale: 0.97 }}>

@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useParams, Link } from "wouter";
 import { motion } from "framer-motion";
-import { ChevronLeft, MapPin, Star, Flag, Ban, Package, Pencil } from "lucide-react";
+import { ChevronLeft, MapPin, Star, Ban, Package, Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -14,6 +14,7 @@ import VerifiedBadge from "@/components/VerifiedBadge";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
 import ConfirmModal from "@/components/ConfirmModal";
 import ReportSheet from "@/components/ReportSheet";
+import MemberMenu from "@/components/MemberMenu";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
 
@@ -120,19 +121,13 @@ export default function SellerPage() {
           {profile ? `@${profile.username}` : ""}
         </h1>
         {state === "ready" && !profile.is_me && (
-          <>
-            <button onClick={() => setReportOpen(true)} aria-label={t("report_btn_label")} title={t("report_btn_label")}
-              className="h-9 w-9 bg-muted rounded-full flex items-center justify-center hover:bg-red-50 hover:text-red-500 transition-colors shrink-0">
-              <Flag className="h-4 w-4" />
-            </button>
-            {!blocked && (
-              <button onClick={() => setBlockConfirmOpen(true)} aria-label={t("block_btn_label")} title={t("block_btn_label")}
-                className="h-9 w-9 bg-muted rounded-full flex items-center justify-center hover:bg-red-50 hover:text-red-500 transition-colors shrink-0"
-                data-testid="seller-block">
-                <Ban className="h-4 w-4" />
-              </button>
-            )}
-          </>
+          <MemberMenu
+            blocked={blocked}
+            disabled={blockBusy}
+            onReport={() => setReportOpen(true)}
+            onBlock={() => setBlockConfirmOpen(true)}
+            onUnblock={() => setBlock(false)}
+          />
         )}
         <span className="md:hidden"><LanguageSwitcher /></span>
       </div>

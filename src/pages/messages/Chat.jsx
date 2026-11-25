@@ -1,6 +1,6 @@
 import { useParams, useLocation, Link } from "wouter";
 import {
-  ChevronLeft, Send, Loader2, ShieldCheck, Flag, AlertTriangle, X, ImagePlus, Ban,
+  ChevronLeft, Send, Loader2, AlertTriangle, X, ImagePlus, Ban,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,6 +13,7 @@ import { prepareImageFile, MAX_CHAT_IMAGE_BYTES, IMAGE_ACCEPT } from "@/lib/imag
 import ConfirmModal from "@/components/ConfirmModal";
 import MemberSince from "@/components/MemberSince";
 import ReportSheet from "@/components/ReportSheet";
+import MemberMenu from "@/components/MemberMenu";
 
 // ─── Keyword → warning key map ────────────────────────────────────────────────
 const KEYWORD_RULES = [
@@ -285,37 +286,18 @@ export default function Chat() {
             {listingTitle && (
               <p className="text-xs text-primary font-bold truncate">{listingTitle}</p>
             )}
-            <MemberSince createdAt={convMeta?.other_created_at} sales={convMeta?.other_sales} />
+            <MemberSince createdAt={convMeta?.other_created_at} sales={convMeta?.other_sales} compact />
           </div>
           </Link>
 
-          {/* Report button */}
-          <button
-            onClick={() => setReportOpen(true)}
-            className="h-9 w-9 bg-muted rounded-full flex items-center justify-center hover:bg-red-50 hover:text-red-500 transition-colors shrink-0"
-            aria-label={t("report_btn_label")}
-            title={t("report_btn_label")}
-          >
-            <Flag className="h-4 w-4 text-muted-foreground hover:text-red-500" />
-          </button>
-
-          {/* Block / unblock */}
-          <button
-            onClick={() => (blocked ? setBlock(false) : setBlockConfirmOpen(true))}
+          {/* Report / block: one quiet menu */}
+          <MemberMenu
+            blocked={blocked}
             disabled={!otherUserId || blockBusy}
-            className={`h-9 w-9 rounded-full flex items-center justify-center transition-colors shrink-0 disabled:opacity-40 ${
-              blocked ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400" : "bg-muted text-muted-foreground hover:bg-red-50 hover:text-red-500"
-            }`}
-            aria-label={t(blocked ? "unblock" : "block_btn_label")}
-            title={t(blocked ? "unblock" : "block_btn_label")}
-            data-testid="btn-block"
-          >
-            <Ban className="h-4 w-4" />
-          </button>
-
-          <div className="h-9 w-9 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
-            <ShieldCheck className="h-4 w-4 text-primary" />
-          </div>
+            onReport={() => setReportOpen(true)}
+            onBlock={() => setBlockConfirmOpen(true)}
+            onUnblock={() => setBlock(false)}
+          />
         </div>
       </div>
 

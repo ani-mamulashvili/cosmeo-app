@@ -10,7 +10,8 @@ import ThemeToggle from "@/components/ThemeToggle";
 /**
  * Shared right-side header group: language pill + avatar/settings button.
  * variant="avatar"   → profile avatar or sign-in button  (Home, Browse, Messages, Wishlist)
- * variant="settings" → gear icon button                   (Profile)
+ * variant="settings" → gear icon button
+ * variant="plain"    → no extra button                    (Profile: it has its own "Edit profile")
  *
  * Both the language pill and the adjacent button are 34px tall so they
  * form a visually unified control group.
@@ -25,7 +26,7 @@ export default function HeaderControls({ variant = "avatar" }) {
       <ThemeToggle />
       <NotificationBell />
 
-      {variant === "settings" ? (
+      {variant === "plain" ? null : variant === "settings" ? (
         <Link href="/settings">
           <button
             className="h-[34px] w-[34px] rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"

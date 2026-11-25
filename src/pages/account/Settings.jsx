@@ -1,10 +1,10 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, MapPin, Check, Camera } from "lucide-react";
-import { useLocation, Link } from "wouter";
+import { useLocation } from "wouter";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -21,32 +21,6 @@ const GEO_CITIES = [
   "Tbilisi", "Kutaisi", "Batumi", "Rustavi",
   "Gori", "Zugdidi", "Poti", "Akhaltsikhe",
 ];
-
-function getScrollEl() {
-  if (typeof window === "undefined") return null;
-  if (window.matchMedia("(min-width: 768px)").matches) return window;
-  return document.querySelector("[data-scroll-container]") || window;
-}
-function getScrollTop() {
-  const el = getScrollEl();
-  if (!el) return 0;
-  return el === window ? window.scrollY : el.scrollTop;
-}
-function restoreScrollTop(top) {
-  const el = getScrollEl();
-  if (!el) return;
-  if (el === window) window.scrollTo({ top, behavior: "instant" });
-  else el.scrollTop = top;
-}
-
-// Scroll position saved when leaving /settings for a submenu.
-// null means "no saved position" — do not restore on next mount.
-let _savedScrollTop = null;
-let _isGoingToSubpage = false;
-
-function markSubpageNav() {
-  _isGoingToSubpage = true;
-}
 
 export default function Settings() {
   const { user, setUser } = useAuth();
@@ -95,28 +69,6 @@ export default function Settings() {
   useEffect(() => {
     return () => { if (avatarPreview) URL.revokeObjectURL(avatarPreview); };
   }, [avatarPreview]);
-
-  // Save scroll in layout-effect cleanup so it fires BEFORE AppShell resets
-  // the container. Only persist the position when going to a submenu page.
-  useLayoutEffect(() => {
-    return () => {
-      if (_isGoingToSubpage) {
-        _savedScrollTop = getScrollTop();
-        _isGoingToSubpage = false;
-      } else {
-        _savedScrollTop = null;
-      }
-    };
-  }, []);
-
-  // Restore scroll after AppShell's layout-effect has already run (and reset
-  // the container to 0). rAF lets the page content paint before jumping.
-  useEffect(() => {
-    if (_savedScrollTop === null) return;
-    const top = _savedScrollTop;
-    const id = requestAnimationFrame(() => restoreScrollTop(top));
-    return () => cancelAnimationFrame(id);
-  }, []);
 
   if (!user) return null;
 
@@ -228,20 +180,16 @@ export default function Settings() {
             onChange={handleAvatarChange}
             data-testid="input-avatar-file"
           />
-          <p className="text-xs text-muted-foreground font-medium">
-            {isConverting
-              ? "Converting photo…"
-              : pendingAvatarFile
-              ? t("newPhotoSelected", "New photo selected — tap Save")
-              : t("tapToChangePhoto", "Tap to change photo")}
-          </p>
+          {/* Only say something when there is something to say. */}
+          {(isConverting || pendingAvatarFile) && (
+            <p className="text-xs text-muted-foreground font-medium">
+              {isConverting ? t("set_preparing_photo") : t("newPhotoSelected", "New photo selected — tap Save")}
+            </p>
+          )}
         </div>
 
         {/* ── Profile info card ─────────────────────────────────────── */}
         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-5">
-          <h2 className="text-sm font-extrabold text-muted-foreground uppercase tracking-wider">
-            {t("profileInfo")}
-          </h2>
 
           {/* Username */}
           <div className="flex flex-col gap-1.5">
@@ -260,12 +208,8 @@ export default function Settings() {
                 className="pl-8 h-12 rounded-xl bg-muted border-none text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/30"
               />
             </div>
-            {errors.username ? (
+            {errors.username && (
               <p className="text-xs text-error font-medium">{errors.username.message}</p>
-            ) : (
-              <p className="text-xs text-muted-foreground font-medium">
-                {t("usernameHint")}
-              </p>
             )}
           </div>
 
@@ -276,9 +220,12 @@ export default function Settings() {
                 {t("bio")}
                 <span className="text-muted-foreground font-normal ml-2 text-xs">{t("optional")}</span>
               </label>
-              <span className={`text-xs font-bold ${bioValue.length > 180 ? "text-amber-500" : "text-muted-foreground"}`}>
-                {bioValue.length}/200
-              </span>
+              {/* The counter only appears near the limit. */}
+              {bioValue.length > 150 && (
+                <span className={`text-xs font-bold ${bioValue.length > 180 ? "text-amber-500" : "text-muted-foreground"}`}>
+                  {bioValue.length}/200
+                </span>
+              )}
             </div>
             <textarea
               {...register("bio")}
@@ -325,10 +272,7 @@ export default function Settings() {
 
         {/* ── I am a… (cosplayer / costume maker / studio) ─────────────── */}
         <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-3" data-testid="account-type-card">
-          <div>
-            <p className="text-sm font-bold text-foreground">{t("acct_title")}</p>
-            <p className="text-xs text-muted-foreground font-medium mt-0.5">{t("acct_hint")}</p>
-          </div>
+          <p className="text-sm font-bold text-foreground">{t("acct_title")}</p>
           <div className="grid grid-cols-3 gap-2">
             {["cosplayer", "maker", "studio"].map((type) => (
               <label
@@ -352,51 +296,17 @@ export default function Settings() {
         {/* ── Blocked members ────────────────────────────────────────── */}
         <BlockedMembers />
 
-        {/* ── Account info card (read-only) ─────────────────────────── */}
-        <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-1">
-          <h2 className="text-sm font-extrabold text-muted-foreground uppercase tracking-wider mb-3">
-            {t("accountSection")}
-          </h2>
-
-          <div className="flex items-center justify-between py-2.5 border-b border-border/30">
-            <span className="text-sm font-medium text-muted-foreground">{t("email")}</span>
-            <span className="text-sm font-bold text-foreground truncate max-w-[180px]">{user.email}</span>
-          </div>
-
-          <div className="flex items-center justify-between py-2.5">
-            <span className="text-sm font-medium text-muted-foreground">{t("emailVerified")}</span>
+        {/* ── Account email (read-only) ─────────────────────────────── */}
+        <div className="bg-card rounded-3xl card-shadow px-5 py-4 flex items-center justify-between gap-3">
+          <span className="text-sm font-medium text-muted-foreground shrink-0">{t("email")}</span>
+          <span className="flex items-center gap-1.5 min-w-0">
+            <span className="text-sm font-bold text-foreground truncate">{user.email}</span>
             {user.email_verified ? (
-              <span className="flex items-center gap-1 text-xs font-bold bg-green-100 text-green-700 px-2.5 py-1 rounded-full">
-                <Check className="h-3 w-3" />
-                {t("verified")}
-              </span>
+              <Check className="h-4 w-4 text-green-600 shrink-0" aria-label={t("verified")} />
             ) : (
-              <span className="text-xs font-bold bg-amber-100 text-amber-700 px-2.5 py-1 rounded-full">
-                {t("pending")}
-              </span>
+              <span className="text-[11px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full shrink-0">{t("pending")}</span>
             )}
-          </div>
-        </div>
-
-        {/* ── Stats card (read-only) ────────────────────────────────── */}
-        <div className="bg-card rounded-3xl card-shadow p-5">
-          <h2 className="text-sm font-extrabold text-muted-foreground uppercase tracking-wider mb-4">
-            {t("statsSection")}
-          </h2>
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              { labelKey: "rating",       value: user.rating || t("pr_new") },
-              { labelKey: "salesLabel",   value: user.sales_count || 0 },
-              { labelKey: "reviewsCount", value: user.review_count || 0 },
-            ].map((stat) => (
-              <div key={stat.labelKey} className="flex flex-col items-center bg-muted/50 rounded-2xl p-3">
-                <span className="text-xl font-black text-foreground">{stat.value}</span>
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide mt-0.5">
-                  {t(stat.labelKey)}
-                </span>
-              </div>
-            ))}
-          </div>
+          </span>
         </div>
 
         {/* ── Save button ───────────────────────────────────────────── */}
@@ -426,38 +336,16 @@ export default function Settings() {
           </Button>
         </motion.div>
 
-        {!isDirty && !pendingAvatarFile && !saved && (
-          <p className="text-xs text-center text-muted-foreground font-medium -mt-2">
-            {t("makeAChange")}
-          </p>
-        )}
 
-        <Link
-          href="/terms"
-          onClick={markSubpageNav}
-          className="text-xs text-muted-foreground underline mt-4 block text-center"
+        {/* ── Delete account: a quiet link; the window that opens explains it ── */}
+        <button
+          type="button"
+          onClick={() => setDeleteModalOpen(true)}
+          className="mx-auto mt-4 text-xs font-bold text-red-500/80 hover:text-red-600 hover:underline"
+          data-testid="button-delete-account"
         >
-          {t("tos_pageTitle")}
-        </Link>
-
-        {/* ── Danger zone ──────────────────────────────────────────── */}
-        <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-3 border border-red-200 dark:border-red-900/40 mt-2">
-          <h2 className="text-sm font-extrabold text-red-600 dark:text-red-400 uppercase tracking-wider">
-            {t("dangerZone", "Danger Zone")}
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {t("deleteAccountHint", "Permanently delete your account and remove your listings. This cannot be undone.")}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setDeleteModalOpen(true)}
-            className="w-full h-12 rounded-2xl border-red-300 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-900/20"
-            data-testid="button-delete-account"
-          >
-            {t("deleteMyAccount", "Delete my account")}
-          </Button>
-        </div>
+          {t("deleteMyAccount", "Delete my account")}
+        </button>
 
       </form>
 

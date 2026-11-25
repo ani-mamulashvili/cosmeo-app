@@ -11,35 +11,7 @@ export function PhotoStep({ form }) {
   } = form;
   return (
     <>
-      <div>
-        <h2 className="text-2xl font-black text-foreground mb-1">{t("whatAreYouSelling")}</h2>
-        <p className="text-sm text-muted-foreground font-medium">{t("pickCategory")}</p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        {CATEGORIES.map((cat) => {
-          const active = category === cat.id;
-          return (
-            <motion.button
-              key={cat.id}
-              type="button"
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setCategory(cat.id)}
-              className={`flex flex-col items-center justify-center gap-2 p-5 rounded-3xl border-2 transition-all duration-150 ${
-                active ? `${cat.activeBg} ${cat.border} shadow-md` : "bg-card border-border/40 hover:border-border"
-              } ${cat.id === "crafting" ? "col-span-2" : ""}`}
-            >
-              <cat.icon className="h-7 w-7" />
-              <span className={`text-sm font-bold ${active ? cat.text : "text-foreground"}`}>{t(cat.labelKey)}</span>
-              {active && (
-                <span className={`text-[10px] font-bold ${cat.text} bg-white/60 px-2 py-0.5 rounded-full`}>
-                  {t("selectedMark")}
-                </span>
-              )}
-            </motion.button>
-          );
-        })}
-      </div>
+      <h2 className="text-2xl font-black text-foreground">{t("whatAreYouSelling")}</h2>
 
       <div>
         <p className="text-sm font-bold text-foreground mb-3">
@@ -161,12 +133,36 @@ export function PhotoStep({ form }) {
           </div>
         )}
 
-        {/* Real Photos Only warning */}
-        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-800">
-          <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-amber-500" />
-          <p className="text-xs font-semibold leading-relaxed">
-            <span className="font-black">{t("realPhotosWarningTitle")}:</span> {t("realPhotosWarningBody")}
-          </p>
+        {/* Real photos only — one quiet line */}
+        <p className="mt-3 flex items-start gap-1.5 text-[11.5px] font-semibold text-muted-foreground leading-snug">
+          <Camera className="h-3.5 w-3.5 shrink-0 mt-px text-amber-500" />
+          {t("sl_real_photos")}
+        </p>
+      </div>
+
+      {/* Category: small chips (one tap) */}
+      <div>
+        <p className="text-sm font-bold text-foreground mb-2.5">{t("category")}</p>
+        <div className="flex flex-wrap gap-2">
+          {CATEGORIES.map((cat) => {
+            const active = category === cat.id;
+            return (
+              <motion.button
+                key={cat.id}
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setCategory(cat.id)}
+                aria-pressed={active}
+                className={`h-10 px-3.5 rounded-full border-2 flex items-center gap-1.5 text-sm font-bold transition-colors ${
+                  active ? `${cat.activeBg} ${cat.border} ${cat.text}` : "bg-card border-border/50 text-foreground hover:border-border"
+                }`}
+                data-testid={`cat-${cat.id}`}
+              >
+                <cat.icon className="h-4 w-4" />
+                {t(cat.labelKey)}
+              </motion.button>
+            );
+          })}
         </div>
       </div>
     </>

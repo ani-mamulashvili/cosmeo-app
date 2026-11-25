@@ -1,7 +1,10 @@
-// Sell form, step 3 — the rental terms (shown when "for rent" is on):
-// deposit, duration, size, included items, condition, care and damage rules.
+// Sell form, step 3 — the rental terms (shown when "for rent" is on).
+// Always visible: the two required ones (deposit, how long). Everything else
+// (size, what's included, condition, care and damage rules) is optional and
+// sits behind "More details", opened automatically when something is filled.
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { CheckCircle2, AlertTriangle, ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { LariAdornment } from "@/components/Price";
 
@@ -15,6 +18,10 @@ export function RentalTerms({ form }) {
     RENTAL_DURATION_OPTIONS, SIZE_OPTIONS, INCLUDED_ITEM_OPTIONS, CONDITION_OPTIONS,
     toggleIncludedItem,
   } = form;
+  const filledExtras = !!(sizeOption || sizeCustom || heightRange || measurements || shoeSize ||
+    includedItems?.length || condition || careInstructions || damagePolicy);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const showMore = moreOpen || filledExtras;
   return (
     <AnimatePresence>
       {isForRent && (
@@ -105,6 +112,19 @@ export function RentalTerms({ form }) {
               )}
             </div>
 
+            {/* Optional extras, folded */}
+            {!showMore && (
+              <button
+                type="button"
+                onClick={() => setMoreOpen(true)}
+                className="flex items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-secondary/30 py-3 text-sm font-bold text-secondary hover:bg-secondary/5"
+                data-testid="rental-more"
+              >
+                {t("sl_more_details")}
+                <ChevronDown className="h-4 w-4" />
+              </button>
+            )}
+            {showMore && (<>
             {/* Size information */}
             <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-4">
               <p className="text-sm font-bold text-foreground">{t("sl_size_info")}</p>
@@ -243,6 +263,7 @@ export function RentalTerms({ form }) {
                 className="w-full rounded-xl bg-muted border-none p-3.5 text-sm font-medium resize-none outline-none focus:ring-2 focus:ring-secondary/25 placeholder:text-muted-foreground/50 leading-relaxed"
               />
             </div>
+            </>)}
 
           </div>
         </motion.div>

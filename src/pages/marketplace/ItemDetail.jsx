@@ -194,9 +194,6 @@ export default function ItemDetail() {
   const images = listing.images && listing.images.length > 0 ? listing.images : [];
   const sellerInitial = listing.seller_username ? listing.seller_username.slice(0, 2).toUpperCase() : "U";
   const isSold = listing.status === "sold";
-  const description = listing.description || "";
-  // Categories are stored as codes ("outfit", "wig", …) with names cat_<code>.
-  const categoryName = listing.category ? t(`cat_${listing.category}`, { defaultValue: listing.category }) : null;
 
   // ── Shared CTA block — rendered once in the sticky right panel, used on
   // both mobile (flows right after the gallery) and desktop (sticky sidebar).
@@ -363,10 +360,13 @@ export default function ItemDetail() {
                     {listing.location || listing.seller_location}
                   </span>
                 )}
-                <span className="flex items-center gap-1.5">
-                  <Eye className="h-3.5 w-3.5 text-secondary" />
-                  {listing.views || 0} {t("viewedLabel")}
-                </span>
+                {/* View count: only the seller needs it. */}
+                {isOwner && (
+                  <span className="flex items-center gap-1.5">
+                    <Eye className="h-3.5 w-3.5 text-secondary" />
+                    {listing.views || 0} {t("viewedLabel")}
+                  </span>
+                )}
                 {listing.sold_at && (
                   <span className="flex items-center gap-1.5 text-amber-600">
                     <Calendar className="h-3.5 w-3.5" />
@@ -420,65 +420,19 @@ export default function ItemDetail() {
               {/* Main CTA */}
               {ctaBlock}
 
-              {/* Hand-to-hand + safety reminder, compact */}
-              <div className="space-y-2">
-                <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200/60 rounded-2xl px-3.5 py-2.5">
-                  <MapPin className="h-3.5 w-3.5 text-amber-600 mt-0.5 shrink-0" />
-                  <p className="text-[12px] font-semibold text-amber-800 leading-snug">
-                    {t("handoffBanner")}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 px-1">
-                  <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                    <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" />{t("safetyMeetReminder")}
-                  </span>
-                  <Link href="/terms">
-                    <span className="text-[11px] font-bold text-primary hover:underline cursor-pointer">
-                      {t("readSafetyGuide")} →
-                    </span>
-                  </Link>
-                </div>
-              </div>
+              {/* One short safety line (details and handover are in the card below) */}
+              <p className="flex items-center gap-1.5 px-1 text-[12px] font-semibold text-muted-foreground flex-wrap">
+                <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" />
+                {t("safetyMeetReminder")}
+                <Link href="/terms" className="font-bold text-primary hover:underline">{t("id_safety_tips")}</Link>
+              </p>
 
-              {/* Short summary */}
-              {description && (
-                <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
-                  {description}
-                </p>
-              )}
-
-              {/* Key details chips */}
-              {(listing.size || listing.category || listing.fandom) && (
-                <div>
-                  <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">{t("keyDetails")}</p>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {listing.size && (
-                      <div className="bg-muted/50 px-3.5 py-2.5 rounded-xl">
-                        <p className="text-[11px] text-muted-foreground font-bold mb-0.5">{t("size")}</p>
-                        <p className="font-extrabold text-sm text-foreground">{listing.size}</p>
-                      </div>
-                    )}
-                    {listing.category && (
-                      <div className="bg-muted/50 px-3.5 py-2.5 rounded-xl">
-                        <p className="text-[11px] text-muted-foreground font-bold mb-0.5">{t("category")}</p>
-                        <p className="font-extrabold text-sm text-foreground capitalize">{categoryName}</p>
-                      </div>
-                    )}
-                    {listing.fandom && (
-                      <div className="bg-muted/50 px-3.5 py-2.5 rounded-xl col-span-2">
-                        <p className="text-[11px] text-muted-foreground font-bold mb-0.5">{t("fandomLabel")}</p>
-                        <p className="font-extrabold text-sm text-foreground">{listing.fandom}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>
 
         {/* ── Below-the-fold sections (item/ListingDetails.jsx) ── */}
-        <ListingDetails listing={listing} isOwner={isOwner} onMessageSeller={openChat} />
+        <ListingDetails listing={listing} />
       </div>
 
       {/* ── Quick chat with the seller (item/QuickChat.jsx) ── */}

@@ -32,6 +32,9 @@ export function BlockedMembers() {
     }
   }
 
+  // Nothing to show until someone is blocked (fewer things on the Settings page).
+  if (!members || members.length === 0) return null;
+
   return (
     <div className="bg-card rounded-3xl card-shadow p-5 flex flex-col gap-3" data-testid="blocked-members">
       <div>

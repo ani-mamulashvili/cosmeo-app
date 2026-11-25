@@ -232,10 +232,6 @@ export default function Home() {
 
   const showEditorial = marketplaceType === "buy" && activeCategory === "all" && !query.trim();
 
-  const featuredListings = useMemo(() =>
-    typeFiltered.filter(i => i.images?.length > 0).slice(0, 8),
-    [typeFiltered]
-  );
   const spotlightListings = useMemo(() =>
     apiItems.filter(i => i.is_featured && i.images?.length > 0),
     [apiItems]
@@ -569,21 +565,7 @@ export default function Home() {
                   </div>
                 )}
 
-                {(loading || featuredListings.length > 0) && (
-                  <section>
-                    <SectionHeader title={t("featuredListings")} count={featuredListings.length} t={t} />
-                    {loading ? <SkeletonGrid count={8} /> : (
-                      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-                        {featuredListings.map((item, i) => (
-                          <motion.div key={item.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.035 }}>
-                            <ListingCard listing={item} index={i} />
-                          </motion.div>
-                        ))}
-                      </div>
-                    )}
-                  </section>
-                )}
-
+                {/* One list of the newest items (a second "featured" list showed the same ones). */}
                 {(loading || newArrivals.length > 0) && (
                   <section>
                     <SectionHeader title={t("newArrivals")} count={newArrivals.length} t={t} />
