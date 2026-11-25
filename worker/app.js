@@ -18,6 +18,7 @@ import notificationsRoutes from "./routes/notifications.js";
 import blocksRoutes from "./routes/blocks.js";
 import usersRoutes from "./routes/users.js";
 import followsRoutes from "./routes/follows.js";
+import eventsRoutes from "./routes/events.js";
 import paymentsRoutes, { paymentsConfig } from "./routes/payments.js";
 import { sharePage, listingPreview, memberPreview } from "./lib/sharePreview.js";
 
@@ -64,6 +65,7 @@ export function createApp() {
   // Public member pages (/u/:username in the app).
   app.route("/api/users", usersRoutes);
   app.route("/api/follows", followsRoutes);
+  app.route("/api/events", eventsRoutes);
   // Paid extras (Bank of Georgia). /api/payments/callback is public: the bank calls it, signed.
   app.route("/api/payments", paymentsRoutes);
   // Admin-only API: apiGate (above) checks the session; the router then

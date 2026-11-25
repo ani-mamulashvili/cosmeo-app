@@ -87,6 +87,16 @@ const EXACT = {
   "Please specify the custom rental duration": "მიუთითე ქირის ვადა",
   "Please choose how the buyer gets the item: pickup, shipping, or both.": "აირჩიე, როგორ მიიღებს მყიდველი ნივთს: თვითგატანა, მიწოდება ან ორივე.",
   "Invalid filter": "ფილტრი არასწორია",
+  // Events
+  "Event not found": "ივენთი ვერ მოიძებნა",
+  "This event has already ended.": "ეს ივენთი უკვე დასრულდა.",
+  "Name must be at least 2 characters": "სახელი უნდა იყოს მინიმუმ 2 სიმბოლო",
+  "Name must be 100 characters or fewer": "სახელი უნდა იყოს მაქსიმუმ 100 სიმბოლო",
+  "Add a place": "მიუთითე ადგილი",
+  "Place must be 150 characters or fewer": "ადგილი უნდა იყოს მაქსიმუმ 150 სიმბოლო",
+  "Description must be 1000 characters or fewer": "აღწერა უნდა იყოს მაქსიმუმ 1000 სიმბოლო",
+  "The end date can't be before the start date": "დასრულების თარიღი დაწყებამდე ვერ იქნება",
+  "Choose a date": "აირჩიე თარიღი",
   // Photos
   "Upload failed": "ატვირთვა ვერ მოხერხდა",
   "No file uploaded": "ფაილი არ აიტვირთა",

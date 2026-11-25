@@ -21,6 +21,7 @@ import { MAX_IMAGES_PER_LISTING } from "./upload.js";
 import { notBlockedBy } from "../lib/blocks.js";
 import { paymentsEnabled } from "../lib/bog.js";
 import { notifyFollowers } from "../lib/follows.js";
+import { checkListingEvent } from "../lib/events.js";
 
 const BETA_ACTIVE_LISTING_LIMIT = 3;
 // Only free listings count toward the 3: paid extra listings have paid_until set.
@@ -62,6 +63,8 @@ const createListingSchema = z.object({
   care_instructions: z.string().max(2000).optional().default(""),
   delivery_method: z.enum(DELIVERY_METHODS).nullable().optional(),
   damage_policy: z.string().max(2000).optional().default(""),
+  // Optional "for event X" tag (an upcoming event; see lib/events.js).
+  event_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable().optional().default(null),
 })
   .refine((d) => d.is_for_sale || d.is_for_rent, { message: "Must be listed for sale or for rent (or both)" })
   .refine((d) => !d.is_for_sale || (d.price != null && d.price > 0), { message: "Sale price required when listing for sale", path: ["price"] })
@@ -113,7 +116,7 @@ async function isAdminUser(db, userId) {
 
 // ── browsing ─────────────────────────────────────────────────────────────────
 
-// GET /api/listings?search&category&filter&limit&offset
+// GET /api/listings?search&category&filter&size&brand&ships&event&sort&limit&offset
 listings.get("/", async (c) => {
   const search = (c.req.query("search") || "").trim().slice(0, 100);
   const category = c.req.query("category") || "";
@@ -136,10 +139,20 @@ listings.get("/", async (c) => {
   if (FILTER_SIZES.includes(size)) { params.push(size); where.push(`l.size = ?${params.length}`); }
   const brand = (c.req.query("brand") || "").slice(0, 50);
   if (/^[a-z_]+$/.test(brand)) { params.push(brand); where.push(`l.brand = ?${params.length}`); }
+  // Listings tagged for one event (the event page).
+  const eventId = parseId(c.req.query("event"));
+  if (eventId) { params.push(eventId); where.push(`l.event_id = ?${params.length}`, "l.is_flagged = 0"); }
   // Browse sends "rentals" / "sale" / "under50"; old display values still accepted.
   if (filter === "rentals" || filter === "Rentals") where.push("l.is_for_rent = 1");
   else if (filter === "sale" || filter === "For Sale") where.push("l.is_for_sale = 1");
   else if (filter === "under50" || filter === "Under $50") where.push("l.is_for_sale = 1 AND l.price < 50");
+  // Sorting: newest (boosted first), or by price — a listing's price is its
+  // sale price, or its rental price per day when it's only for rent.
+  const sort = c.req.query("sort") || "";
+  const PRICE = "coalesce(l.price, l.rent_price)";
+  const order = sort === "price_asc" ? `${PRICE} ASC, l.id DESC`
+    : sort === "price_desc" ? `${PRICE} DESC, l.id DESC`
+    : `${IS_BOOSTED_SQL} DESC, l.is_featured DESC, l.created_at DESC, l.id DESC`;
   params.push(limit, offset);
   const rows = await all(c.env.DB,
     `SELECT l.*,
@@ -149,7 +162,7 @@ listings.get("/", async (c) => {
             ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted
      FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE ${where.join(" AND ")}
-     ORDER BY ${IS_BOOSTED_SQL} DESC, l.is_featured DESC, l.created_at DESC, l.id DESC
+     ORDER BY ${order}
      LIMIT ?${params.length - 1} OFFSET ?${params.length}`, ...params);
   return c.json(rows.map(shapeListing));
 });
@@ -208,8 +221,10 @@ listings.get("/:id", async (c) => {
             u.location AS seller_location, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
             u.is_banned AS seller_is_banned, u.deleted_at AS seller_deleted_at,
             ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted,
-            EXISTS (SELECT 1 FROM favorites WHERE user_id = ?2 AND listing_id = l.id) AS is_favorited
+            EXISTS (SELECT 1 FROM favorites WHERE user_id = ?2 AND listing_id = l.id) AS is_favorited,
+            ev.title AS event_title, ev.starts_on AS event_starts_on, ev.ends_on AS event_ends_on
      FROM listings l JOIN users u ON u.id = l.seller_id
+     LEFT JOIN events ev ON ev.id = l.event_id
      WHERE l.id = ?1 AND l.status <> 'deleted'`, id, userId ?? 0);
   if (!row) return c.json({ error: "Listing not found" }, 404);
   // A listing waiting to be paid for is only visible to its seller.
@@ -250,7 +265,7 @@ const LISTING_COLUMNS = [
   "category", "fandom", "brand", "size", "condition", "location",
   "deposit_amount", "rental_duration", "rental_duration_custom",
   "height_range", "measurements", "shoe_size", "included_items",
-  "care_instructions", "delivery_method", "damage_policy",
+  "care_instructions", "delivery_method", "damage_policy", "event_id",
 ];
 function columnValues(d) {
   const rent = d.is_for_rent;
@@ -262,6 +277,7 @@ function columnValues(d) {
     rent ? (d.height_range || null) : null, rent ? (d.measurements || null) : null, rent ? (d.shoe_size || null) : null,
     JSON.stringify(rent ? d.included_items : []),
     rent ? (d.care_instructions || null) : null, d.delivery_method, rent ? (d.damage_policy || null) : null,
+    d.event_id ?? null,
   ];
 }
 
@@ -289,22 +305,23 @@ listings.post("/", async (c) => {
   const d = parsed.data;
   const imageError = await checkImages(c, d.images);
   if (imageError) return c.json({ error: imageError }, 400);
+  const eventError = await checkListingEvent(db, d.event_id);
+  if (eventError) return c.json({ error: eventError }, 400);
 
   // An "extra" request under the free limit simply makes a normal listing.
   const freeCount = (await first(db, `SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND ${FREE_ACTIVE}`, userId)).n;
   const needsPayment = extra && freeCount >= BETA_ACTIVE_LISTING_LIMIT;
   const values = [userId, ...columnValues(d), isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT, needsPayment ? 1 : 0];
+  // ?1 = seller, ?2… = LISTING_COLUMNS, then admin / limit / needs-payment.
+  const n = LISTING_COLUMNS.length;
+  const [ADMIN, LIMIT, PAY] = [n + 2, n + 3, n + 4].map((i) => `?${i}`);
+  const marks = LISTING_COLUMNS.map((_, i) => `?${i + 2}`).join(", ");
   // The beta limit is re-checked INSIDE the insert, so two parallel requests
   // can't both slip under it.
   const inserted = await first(db,
-    `INSERT INTO listings
-       (seller_id, title, description, price, rent_price, is_for_rent, is_for_sale,
-        category, fandom, brand, size, condition, location,
-        deposit_amount, rental_duration, rental_duration_custom,
-        height_range, measurements, shoe_size, included_items,
-        care_instructions, delivery_method, damage_policy, is_active, awaiting_payment)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, 1 - ?26, ?26
-     WHERE ?24 = 1 OR ?26 = 1 OR (SELECT count(*) FROM listings WHERE seller_id = ?1 AND ${FREE_ACTIVE}) < ?25
+    `INSERT INTO listings (seller_id, ${LISTING_COLUMNS.join(", ")}, is_active, awaiting_payment)
+     SELECT ?1, ${marks}, 1 - ${PAY}, ${PAY}
+     WHERE ${ADMIN} = 1 OR ${PAY} = 1 OR (SELECT count(*) FROM listings WHERE seller_id = ?1 AND ${FREE_ACTIVE}) < ${LIMIT}
      RETURNING id`, ...values);
   if (!inserted) return c.json({ error: "listing_limit_reached" }, 403);
 
@@ -359,7 +376,7 @@ listings.patch("/:id", async (c) => {
   if (!id) return c.json({ error: "Not found or not authorized" }, 404);
   const db = c.env.DB;
   const userId = c.get("userId");
-  const own = await first(db, "SELECT id FROM listings WHERE id = ?1 AND seller_id = ?2 AND status <> 'deleted'", id, userId);
+  const own = await first(db, "SELECT id, event_id FROM listings WHERE id = ?1 AND seller_id = ?2 AND status <> 'deleted'", id, userId);
   if (!own) return c.json({ error: "Not found or not authorized" }, 404);
 
   const parsed = createListingSchema.safeParse(await readJson(c));
@@ -369,6 +386,8 @@ listings.patch("/:id", async (c) => {
   }
   const d = parsed.data;
   if (new Set(d.images).size !== d.images.length) return c.json({ error: "The same photo was added twice." }, 400);
+  const eventError = await checkListingEvent(db, d.event_id, own.event_id);
+  if (eventError) return c.json({ error: eventError }, 400);
   const oldUrls = (await all(db, "SELECT image_url FROM listing_images WHERE listing_id = ?1", id)).map((r) => r.image_url);
   const added = d.images.filter((u) => !oldUrls.includes(u));
   if (added.length) {

@@ -28,6 +28,7 @@ import { deleteMediaUrl } from "../lib/media.js";
 import { shapeListing, likePattern, IMAGES_SQL } from "../lib/listings.js";
 import { sendWaitlistLinkEmail, sendWaitlistVipInvite } from "../lib/email.js";
 import { linkedAccounts } from "../lib/accountSignals.js";
+import adminEvents from "./adminEvents.js";
 
 const admin = new Hono();
 
@@ -276,7 +277,7 @@ admin.delete("/listings/:id", async (c) => {
     ).bind(
       listing.seller_id,
       `Your listing "${listing.title}" was removed by our moderation team for violating our marketplace guidelines. Reminder: all listing photos must be real photos of the actual item — no stock or stolen images ("Real Photos Only" policy).`,
-      `თქვენი განცხადება "${listing.title}" წაიშალა მოდერაციის მიერ წესების დარღვევის გამო. შეგახსენებთ: ყველა ფოტო უნდა იყოს ნივთის რეალური ფოტო — არ დაუშვებთ საწყობის ან სხვისი ფოტოების გამოყენებას ("მხოლოდ რეალური ფოტოები" წესი).`,
+      `შენი განცხადება "${listing.title}" წაიშალა, რადგან წესებს არღვევდა. შეგახსენებ: ყველა ფოტო უნდა იყოს ნივთის რეალური ფოტო — სხვისი ან ინტერნეტიდან აღებული ფოტოები არ შეიძლება ("მხოლოდ რეალური ფოტოები").`,
       id
     ));
   }
@@ -366,7 +367,7 @@ admin.post("/users/:id/warn", (c) =>
     notify: {
       type: "warning",
       en: "You have received a warning from our moderation team for violating our community marketplace guidelines. Please review our Terms & Safety policy.",
-      ka: "თქვენ მიიღეთ გაფრთხილება მოდერაციისგან საზოგადოების წესების დარღვევის გამო. გთხოვთ გაეცნოთ ჩვენს წესებსა და უსაფრთხოების პოლიტიკას.",
+      ka: "მოდერაციისგან გაფრთხილება მიიღე, რადგან საზოგადოების წესებს არღვევდი. გადახედე ჩვენს წესებს და უსაფრთხოების რჩევებს.",
     },
   })
 );
@@ -436,6 +437,9 @@ admin.patch("/reports/:id", async (c) => {
   if (!report) return c.json({ error: "Report not found" }, 404);
   return c.json(report);
 });
+
+// ── events (worker/routes/adminEvents.js) ────────────────────────────────────
+admin.route("/events", adminEvents);
 
 // Anything else under /api/admin: JSON 404, reached only AFTER requireAdmin,
 // so non-admins can't map which admin routes exist.
