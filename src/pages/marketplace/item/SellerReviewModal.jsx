@@ -66,7 +66,7 @@ export function SellerReviewModal({ listing, onClose, onSubmitted }) {
                 </p>
                 <Button onClick={onClose}
                   className="mt-8 w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-base">
-                  Done
+                  {t("rv_done")}
                 </Button>
               </motion.div>
             ) : (
@@ -102,7 +102,7 @@ export function SellerReviewModal({ listing, onClose, onSubmitted }) {
                 </div>
                 <div className="mb-6">
                   <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
-                    Comment (optional)
+                    {t("rv_comment_optional")}
                   </label>
                   <textarea
                     value={comment}

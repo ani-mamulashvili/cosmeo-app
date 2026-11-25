@@ -226,6 +226,21 @@ function RootRoute() {
   return <WaitlistLanding />;
 }
 
+// Unknown address: a friendly "page not found" with a way back.
+function NotFound() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+      <p className="text-5xl font-black text-primary/30">404</p>
+      <p className="text-lg font-black text-foreground">{t("nf_title")}</p>
+      <p className="text-sm font-medium text-muted-foreground">{t("nf_body")}</p>
+      <Link href="/home" className="mt-2 rounded-2xl bg-primary/10 px-5 py-2.5 text-sm font-bold text-primary hover:bg-primary/20">
+        {t("nf_home")}
+      </Link>
+    </div>
+  );
+}
+
 // ── Desktop top navigation bar ────────────────────────────────────────────────
 // Visible on md+ screens for every non-auth route (including /terms).
 function DesktopNav() {
@@ -386,11 +401,7 @@ function AppShell() {
             <Route path="/invite/:code" component={Invite} />
             <Route path="/terms" component={TermsAndSafety} />
             <Route path="/admin"><AdminRoute component={AdminDashboard} /></Route>
-            <Route>
-              <div className="flex h-full items-center justify-center p-8 text-center text-muted-foreground">
-                404 - Lost in the multiverse
-              </div>
-            </Route>
+            <Route><NotFound /></Route>
           </Switch>
           </Suspense>
         </div>

@@ -36,10 +36,10 @@ export function RentalTerms({ form }) {
               }`}
             >
               <label className="text-sm font-bold text-foreground">
-                Refundable Security Deposit <span className="text-error">*</span>
+                {t("sl_deposit_title")} <span className="text-error">*</span>
               </label>
               <p className="text-xs text-muted-foreground font-medium -mt-1">
-                Protects you if the costume/props are damaged, lost, or returned in bad condition.
+                {t("sl_deposit_hint")}
               </p>
               <div className="relative mt-1">
                 <LariAdornment className="text-secondary" />
@@ -71,7 +71,7 @@ export function RentalTerms({ form }) {
               }`}
             >
               <label className="text-sm font-bold text-foreground">
-                Rental Duration <span className="text-error">*</span>
+                {t("rentalDurationLabel")} <span className="text-error">*</span>
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {RENTAL_DURATION_OPTIONS.map(opt => (
@@ -149,7 +149,7 @@ export function RentalTerms({ form }) {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
-                  Measurements <span className="text-muted-foreground/70 font-normal normal-case">(optional)</span>
+                  {t("measurementsLabel")} <span className="text-muted-foreground/70 font-normal normal-case">({t("sl_optional")})</span>
                 </label>
                 <Input
                   value={measurements}
@@ -161,7 +161,7 @@ export function RentalTerms({ form }) {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
-                  Shoe size <span className="text-muted-foreground/70 font-normal normal-case">(optional)</span>
+                  {t("shoeSizeLabel")} <span className="text-muted-foreground/70 font-normal normal-case">({t("sl_optional")})</span>
                 </label>
                 <Input
                   value={shoeSize}

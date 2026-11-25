@@ -50,13 +50,13 @@ export function PhotoStep({ form }) {
           </span>
           {imageError && (
             <span className="text-error font-normal ml-2 text-xs">
-              Please upload at least one image.
+              {t("sl_need_photo")}
             </span>
           )}
           {isUploading && (
             <span className="text-primary font-normal ml-2 text-xs inline-flex items-center gap-1.5">
               <span className="h-3 w-3 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
-              Uploading images...
+              {t("sl_uploading_photos")}
             </span>
           )}
         </p>

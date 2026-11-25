@@ -98,7 +98,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                 </p>
                 <Button onClick={onClose}
                   className="mt-8 w-full h-14 rounded-2xl bg-gradient-to-r from-cta-from to-cta-to text-white font-bold text-base">
-                  Done
+                  {t("rv_done")}
                 </Button>
               </motion.div>
             ) : (
@@ -116,7 +116,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                 {/* Buyer selection */}
                 <div className="mb-5">
                   <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
-                    Who bought this?
+                    {t("pr_who_bought")}
                   </label>
 
                   {loadingBuyers ? (
@@ -143,12 +143,12 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                         </button>
                       ))}
                       <p className="text-xs text-muted-foreground font-medium text-center mt-1">
-                        Or search for another user:
+                        {t("pr_or_search")}
                       </p>
                     </div>
                   ) : (
                     <p className="text-xs text-muted-foreground font-medium mb-2">
-                      No messages found for this listing. Search by username:
+                      {t("pr_no_chat_buyers")}
                     </p>
                   )}
 
@@ -220,7 +220,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                 {/* Comment */}
                 <div className="mb-5">
                   <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
-                    Comment (optional)
+                    {t("rv_comment_optional")}
                   </label>
                   <textarea
                     value={comment}
@@ -234,7 +234,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                 <div className="flex gap-3 mb-5">
                   <Button variant="outline" onClick={onClose}
                     className="flex-1 h-13 rounded-2xl border-2 border-border text-muted-foreground font-bold">
-                    Skip
+                    {t("skip")}
                   </Button>
                   <Button onClick={submit} disabled={loading || rating === 0 || !selectedBuyer}
                     className="flex-[2] h-13 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 text-white font-bold shadow-md hover:opacity-90 disabled:opacity-40">

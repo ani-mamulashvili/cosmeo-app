@@ -126,7 +126,7 @@ export default function Wishlist() {
               onClick={() => setSearch("")}
               className="mt-4 px-5 py-2 rounded-xl bg-primary/10 text-primary text-sm font-bold hover:bg-primary/20 transition-colors"
             >
-              Clear filter
+              {t("clearFilters")}
             </button>
           </motion.div>
         ) : (

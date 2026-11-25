@@ -151,7 +151,7 @@ export function MyListings() {
                 onClick={() => setLocation("/sell")}
                 className="mt-3 px-5 py-2 rounded-2xl bg-primary/10 text-primary text-sm font-bold hover:bg-primary/20 transition-colors"
               >
-                + Create one
+                + {t("createOne")}
               </button>
             </div>
           ) : (
