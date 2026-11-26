@@ -20,6 +20,8 @@
   Not yet checked (needs sign-in on the phone): the list in homework 1.
   Previous version for rollback: `e26922ed` (before that: `491efb5b`). A code rollback keeps the `0006`–`0012`
   database changes, which is fine (they only add columns/tables).
+- **Waiting to be deployed:** items 26–27 below are in `main` but NOT live yet (no database update needed —
+  just the normal deploy steps in homework 1).
 
 ## Done today
 1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
@@ -104,6 +106,12 @@
     tapping the logo goes home; full three-colour gradient only on Sell / Publish / event / waitlist / sign-in
     buttons and the desktop hero, other buttons plain lavender; "night at a convention" dark mode; all screens pass
     contrast in light and dark; 5 text sizes + headline font (Fredoka + Noto Sans Georgian); Georgian texts use "შენ".
+26. Site colours choice (26 Nov, in `main`, not live): Settings → "საიტის ფერები" lets each member pick the new
+    look or **Classic** (the original violet → pink, white button text, old day/night colours, violet → pink logo,
+    Nunito headlines). Same layout and features; saved on that device only, like light/dark. Waitlist / sign-in
+    pages and app icons stay in the new look.
+27. Fix (26 Nov, in `main`, not live): on computer screens the round button at the top right always showed the first
+    letter; it now shows the profile photo and changes right after Settings → Save (phones already did).
 
 ## Homework (owner, on the PC / in browsers)
 1. ~~Deploy the new `main`~~ — **done 26 Nov** (version `c1f4f76e`, database updates 0006–0012 applied).
