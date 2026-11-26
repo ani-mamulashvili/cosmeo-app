@@ -43,6 +43,10 @@
             ? stored === "dark"
             : window.matchMedia("(prefers-color-scheme: dark)").matches;
           document.documentElement.classList.toggle("dark", isDark);
+          // Settings → Look: "classic" = the original violet → pink colours.
+          if (localStorage.getItem("kosmeo_look") === "classic") {
+            document.documentElement.classList.add("theme-classic");
+          }
         } catch (e) {
           document.documentElement.classList.add("dark");
         }

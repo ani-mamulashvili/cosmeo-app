@@ -17,6 +17,7 @@ import DeleteAccountModal from "@/components/DeleteAccountModal";
 import { BlockedMembers } from "@/pages/account/settings/BlockedMembers";
 import { MessageEmails } from "@/pages/account/settings/MessageEmails";
 import { CoverPhoto } from "@/pages/account/settings/CoverPhoto";
+import { LookPicker } from "@/pages/account/settings/LookPicker";
 import { USERNAME_PATTERN, USERNAME_MAX, usernameProblem } from "../../../shared/usernameRules.js";
 
 const GEO_CITIES = [
@@ -296,6 +297,9 @@ export default function Settings() {
 
         {/* ── Cover photo (your own picture at the top of your profile) ── */}
         <CoverPhoto />
+
+        {/* ── Site colours: new or classic look (this device only) ───── */}
+        <LookPicker />
 
         {/* ── Email me about new messages ────────────────────────────── */}
         <MessageEmails />
