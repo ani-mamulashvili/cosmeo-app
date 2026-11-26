@@ -87,6 +87,32 @@ function Hub({ city, place }) {
   );
 }
 
+// Recommended public meetup places (shown once: under the guides on wide
+// screens, after the quick tips on phones).
+const HUBS = [
+  ["თბილისი / Tbilisi", "tos_hub_tbilisi"],
+  ["ბათუმი / Batumi", "tos_hub_batumi"],
+  ["ქუთაისი / Kutaisi", "tos_hub_kutaisi"],
+  ["რუსთავი / Rustavi", "tos_hub_rustavi"],
+  ["ზუგდიდი / Zugdidi", "tos_hub_zugdidi"],
+  ["პოტი / Poti", "tos_hub_poti"],
+  ["გორი / Gori", "tos_hub_gori"],
+];
+
+function MeetupHubs({ className = "" }) {
+  const { t } = useTranslation();
+  return (
+    <div className={className}>
+      <p className="font-extrabold text-[13px] text-muted-foreground uppercase tracking-wider mb-2 px-1">
+        {t("tos_safety_hubs_title")}
+      </p>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+        {HUBS.map(([city, key]) => <Hub key={key} city={city} place={t(key)} />)}
+      </div>
+    </div>
+  );
+}
+
 export default function TermsAndSafety() {
   const { t } = useTranslation();
   const [, setLocation] = useLocation();
@@ -106,7 +132,8 @@ export default function TermsAndSafety() {
     <div className="min-h-screen bg-background">
       {/* ── Sticky header ─────────────────────────────────────────────────── */}
       {/* md:top-16 pushes the sticky header below the fixed DesktopNav on desktop */}
-      <div className="sticky top-0 md:top-16 z-40 bg-background/95 backdrop-blur-sm border-b border-border/40 px-4 py-3 flex items-center gap-3">
+      <div className="sticky top-0 md:top-16 z-40 bg-background/95 backdrop-blur-sm border-b border-border/40">
+       <div className="mx-auto max-w-6xl px-4 md:px-8 py-3 flex items-center gap-3">
         <button
           onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/")}
           className="h-11 w-11 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
@@ -125,11 +152,15 @@ export default function TermsAndSafety() {
         <div className="md:hidden">
           <LanguageSwitcher />
         </div>
+       </div>
       </div>
 
+      {/* Wide screens: one centred column instead of edge-to-edge boxes. */}
+      <div className="mx-auto max-w-6xl md:px-4">
+
       {/* ── Tab switcher ──────────────────────────────────────────────────── */}
-      <div className="px-4 pt-4 pb-2">
-        <div className="flex bg-muted rounded-2xl p-1 gap-1">
+      <div className="px-4 pt-4 pb-2 md:pt-6 md:pb-4">
+        <div className="flex bg-muted rounded-2xl p-1 gap-1 md:max-w-xl">
           {[
             { key: "safety", icon: ShieldCheck, labelKey: "tos_tab_safety" },
             { key: "terms",  icon: ScrollText,  labelKey: "tos_tab_terms"  },
@@ -159,7 +190,10 @@ export default function TermsAndSafety() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2 }}
+              className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:items-start"
             >
+              {/* Left (main) column on wide screens: intro + the guides */}
+              <div className="min-w-0">
               {/* Hero card */}
               <div className="rounded-2xl bg-gradient-to-br from-primary/20 to-secondary/20 border border-primary/20 px-4 py-4 mb-4">
                 <div className="flex items-center gap-2 mb-1.5">
@@ -242,7 +276,13 @@ export default function TermsAndSafety() {
                 </div>
               </Section>
 
-              <div className="mb-3">
+              {/* Wide screens: meetup places under the guides, three across */}
+              <MeetupHubs className="hidden lg:block mt-5" />
+              </div>
+
+              {/* Side panel on wide screens; on phones it simply follows the guides. */}
+              <aside className="mt-4 lg:mt-0 space-y-4">
+              <div>
                 <p className="font-extrabold text-[13px] text-muted-foreground uppercase tracking-wider mb-2 px-1">
                   {t("tos_safety_tips_title")}
                 </p>
@@ -254,20 +294,8 @@ export default function TermsAndSafety() {
                 </div>
               </div>
 
-              <div className="mb-3">
-                <p className="font-extrabold text-[13px] text-muted-foreground uppercase tracking-wider mb-2 px-1">
-                  {t("tos_safety_hubs_title")}
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Hub city="თბილისი / Tbilisi"  place={t("tos_hub_tbilisi")} />
-                  <Hub city="ბათუმი / Batumi"    place={t("tos_hub_batumi")} />
-                  <Hub city="ქუთაისი / Kutaisi"  place={t("tos_hub_kutaisi")} />
-                  <Hub city="რუსთავი / Rustavi"  place={t("tos_hub_rustavi")} />
-                  <Hub city="ზუგდიდი / Zugdidi"  place={t("tos_hub_zugdidi")} />
-                  <Hub city="პოტი / Poti"        place={t("tos_hub_poti")} />
-                  <Hub city="გორი / Gori"        place={t("tos_hub_gori")} />
-                </div>
-              </div>
+              {/* Phones and tablets: meetup places here, after the tips */}
+              <MeetupHubs className="lg:hidden" />
 
               <div className="rounded-2xl border border-gold bg-gold-soft px-4 py-3">
                 <div className="flex items-center gap-2 mb-1">
@@ -280,6 +308,7 @@ export default function TermsAndSafety() {
                   {t("tos_safety_trust_desc")}
                 </p>
               </div>
+              </aside>
             </motion.div>
           )}
 
@@ -290,6 +319,7 @@ export default function TermsAndSafety() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2 }}
+              className="md:max-w-3xl"
             >
               <div className="rounded-2xl bg-muted border border-border/40 px-4 py-3 mb-4 text-[12px] text-muted-foreground">
                 <span className="font-bold text-foreground/70">{t("tos_effectiveLabel")}: </span>
@@ -408,6 +438,7 @@ export default function TermsAndSafety() {
             </motion.div>
           )}
         </AnimatePresence>
+      </div>
       </div>
     </div>
   );
