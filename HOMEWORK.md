@@ -20,7 +20,7 @@
   Not yet checked (needs sign-in on the phone): the list in homework 1.
   Previous version for rollback: `e26922ed` (before that: `491efb5b`). A code rollback keeps the `0006`–`0012`
   database changes, which is fine (they only add columns/tables).
-- **Waiting to be deployed:** items 26–27 below are in `main` but NOT live yet (no database update needed —
+- **Waiting to be deployed:** items 26–29 below are in `main` but NOT live yet (no database update needed —
   just the normal deploy steps in homework 1).
 
 ## Done today
@@ -112,6 +112,13 @@
     pages and app icons stay in the new look.
 27. Fix (26 Nov, in `main`, not live): on computer screens the round button at the top right always showed the first
     letter; it now shows the profile photo and changes right after Settings → Save (phones already did).
+28. Safety & Terms page on computer screens (26 Nov, in `main`, not live): no longer stretched edge to edge —
+    centred column; Safety tab in two columns (guides + meetup places left, quick tips + trust box right); Terms
+    tab one readable column. Phones unchanged. Note: the "Trust Tiers" box still describes Bronze / Silver / Gold
+    medals that the site doesn't have yet (planned ranks: Newbie, Hero, Champion, Legend) — reword or hide.
+29. Georgian terminology (26 Nov, in `main`, not live): **ქოსფლეი / ქოსფლეიერი** everywhere (old კოსპლეი /
+    კოსპლეერი forms gone) and **მარკეტფლეისი** for "marketplace" everywhere (owner's choice) — site texts,
+    browser tab title, link previews, message emails.
 
 ## Homework (owner, on the PC / in browsers)
 1. ~~Deploy the new `main`~~ — **done 26 Nov** (version `c1f4f76e`, database updates 0006–0012 applied).
