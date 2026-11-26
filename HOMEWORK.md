@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 26 Nov 2026: step 1, cleanup, reorganization, blocking, list batches 1–3, payments (off), cover photos and picture check, follow, events + sorting, new look merged)
+# Cosmeo — homework & handover (updated 26 Nov 2026, deployed as `c1f4f76e`: step 1, cleanup, reorganization, blocking, list batches 1–3, payments (off), cover photos and picture check, follow, events + sorting, new look merged)
 
 
 ## Where things are
@@ -11,14 +11,15 @@
 - **Website:** https://www.cosmeo.shop (cosmeo.shop redirects to www with a 301 rule).
   Admin sign-in: https://www.cosmeo.shop/secret-admin-gate
 - **Cloudflare:** Worker `cosmeo`, D1 `cosmeo`, R2 `cosmeo-media-prod`. Version URLs (preview URLs) are OFF.
-- **Live version right now:** `e26922ed` (deployed 24 Nov ~02:53 UTC from `main` @ `32e8994`, from the home PC).
-  Everything under "Done" below is live, including sign-up protection (item 13). Database update `0005` applied to the
-  live database just before (restore point taken 02:52 UTC). Checked after deploy: pages and API respond, custom domains
-  + daily clean-up schedule (03:17 UTC, log-only) in place, human check correctly off (no Turnstile keys yet).
-  Previous version for rollback: `491efb5b` (before that: `1bd80339`). A code rollback keeps the `0005` database change, which is fine.
-- **Waiting to be deployed:** items 14–25 below are in `main` but NOT live yet. They need database updates `0006`
-  (account type), `0007` (blocking), `0008` (message emails), `0009` (payments), `0010` (cover photo), `0011` (follows)
-  and `0012` (events) BEFORE the deploy — one command applies all seven, see homework 1.
+- **Live version right now:** `c1f4f76e` (deployed 26 Nov ~01:23 UTC from `main` @ `c51ed4e`, from the home PC).
+  Everything under "Done" below is live, items 1–25 (payments stay switched off, waitlist still on). Database updates
+  `0006`–`0012` applied to the live database just before (restore point taken 01:21:53 UTC; bookmark
+  `0000001e-00000000-0000512f-2d58b7ef2265a98b146d2593da5431cf`). Lint 0 problems, 13 of 13 test suites passed.
+  Checked after deploy: `/api/health` ok, home page loads, cosmeo.shop → www 301, member link previews work,
+  `cosmeo.kosmeo.workers.dev` now 404, custom domains + daily schedule (03:17 UTC) in place.
+  Not yet checked (needs sign-in on the phone): the list in homework 1.
+  Previous version for rollback: `e26922ed` (before that: `491efb5b`). A code rollback keeps the `0006`–`0012`
+  database changes, which is fine (they only add columns/tables).
 
 ## Done today
 1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
@@ -50,23 +51,23 @@
     directly; Cosmeo earns only from its own services later (3 free listings; extra listing 2 ლ / 30 days, boost
     2 ლ / 3 days, spotlight 5 ლ / 3 days, shop plan for makers ~15 ლ / month — all hidden until card payments
     exist). Ranks give free boosts. Full analysis: the "Cosmeo — Full Analysis & Roadmap" doc on claude.ai.
-    Step 1 of the rebuild (in `main`, not live): every listing says pickup / shipping / both (+ "Shipping" filter),
+    Step 1 of the rebuild (live in `c1f4f76e`): every listing says pickup / shipping / both (+ "Shipping" filter),
     shipping tips and updated Terms, the old "Earnings" card removed from Profile, "costume maker / studio" badge,
     chat scam warnings (links; warnings also for the person receiving a risky message).
-15. Cleanup (in `main`, not live): Neon leftovers, 54 unused packages, the wallet, unused routes, helpers, texts
+15. Cleanup (live in `c1f4f76e`): Neon leftovers, 54 unused packages, the wallet, unused routes, helpers, texts
     and icons removed; the "Hidden defect" guide now shows in the safety page; AGENTS.md without Neon wording.
-16. Reorganization (in `main`, not live): code checker (`npm run lint`, 0 problems; it caught a "Mark as sold" bug
+16. Reorganization (live in `c1f4f76e`): code checker (`npm run lint`, 0 problems; it caught a "Mark as sold" bug
     before release); pages grouped into folders; admin dashboard, item page, profile and Sell form split into
     small files (see the folder map in README.md). No visible change. Tests: 11 of 11 suites pass.
-17. Blocking (in `main`, not live): block button in the chat (with confirmation); blocked members can't message
+17. Blocking (live in `c1f4f76e`): block button in the chat (with confirmation); blocked members can't message
     each other either way and the blocker no longer sees their listings; the blocked person is not told;
     Settings → "Blocked members" with Unblock. Database update `0007`.
-18. List batch 1 (in `main`, not live; no database update needed): "Member since" + number of sales next to sellers
+18. List batch 1 (live in `c1f4f76e`; no database update needed): "Member since" + number of sales next to sellers
     (item page, chat header; accounts younger than 30 days show "New member · joined N days ago"); choose the cover
     photo and the photo order in Sell; **Edit a listing** (Edit button on the item page and in My listings; owner
     only; removed photos are deleted from storage); the old address `cosmeo.kosmeo.workers.dev` switched off
-    (takes effect at the deploy). Also translated: "Rate this seller", the My listings "Active / Sold" tabs.
-19. List batch 2 (in `main`, not live; database update `0008`):
+    (done). Also translated: "Rate this seller", the My listings "Active / Sold" tabs.
+19. List batch 2 (live in `c1f4f76e`; database update `0008`):
     - **Seller page** `/u/name`: photo, badge, "member since", rating, sales, live listings, reviews; Report / Block in a ⋯ menu.
     - **Link previews:** item and seller links show photo, title and price in Messenger, Instagram, WhatsApp…
       (anyone with the link sees the preview, even while the site is closed; the page itself still needs a login).
@@ -76,28 +77,28 @@
       under "More details"), chat header; "New member" instead of "joined N days ago"; everything in Georgian.
     - **Badges** "კრაფტერი" (crafter) and "მაღაზია" (shop). **Usernames:** 2–15 English letters, numbers, _ and .;
       "Ani" = "ani" (older longer names stay until changed).
-20. List batch 3 (in `main`, not live; no database update needed): each page has its own browser-tab title; the
+20. List batch 3 (live in `c1f4f76e`; no database update needed): each page has its own browser-tab title; the
     Sell form remembers an unfinished new listing on that device for 24 hours ("Start over" to clear it); Home
     header without the tagline; the "Commission" tab hidden (`SHOW_COMMISSION` in Home.jsx); **size (XS–2XL or
     other) on every listing** and **catalog filters by size and brand**. Drafts were tried and dropped (owner).
-21. Payments (in `main`, **switched off**; database update `0009`): Bank of Georgia online payments for
+21. Payments (live in `c1f4f76e` but **switched off**; database update `0009`): Bank of Georgia online payments for
     **boost** (2 ლ / 3 days, listing first in the catalog with a "ტოპ" label) and **extra listing** (2 ლ / 30 days
     over the free 3; hidden until paid; expires and can be renewed). Members pay on the bank's page; only the
     bank's signed "completed" message switches an extra on. Turned on by homework 9.
-22. Cover photos + picture check (in `main`, not live; database update `0010`): members upload their own cover
+22. Cover photos + picture check (live in `c1f4f76e`; database update `0010`): members upload their own cover
     photo (Settings → "ფონის ფოტო"), shown on Profile and their public page, fading into the card. Profile
     pictures, covers and listing photos are checked by Cloudflare Workers AI (free up to 10,000 units/day, ~30 per
     check); clearly explicit or violent pictures are refused, costumes/props/fake blood are fine; if the AI is down
     uploads still go through. Meta's Llama licence is accepted automatically on first use (owner agreed). Also:
     Terms section 11 "Paid services & refunds", contact hello@cosmeo.shop, cleaner catalog filter pills.
 
-23. Follow a member (in `main`, not live; database update `0011`): Follow button + follower count on member pages;
+23. Follow a member (live in `c1f4f76e`; database update `0011`): Follow button + follower count on member pages;
     followers get a notification (tap opens the listing) when a new listing goes live.
-24. Events + sorting (in `main`, not live; database update `0012`): admin dashboard → Events tab (name, dates, place,
+24. Events + sorting (live in `c1f4f76e`; database update `0012`): admin dashboard → Events tab (name, dates, place,
     short description, cover photo); members see `/events` and an "upcoming events" strip on Home, can tag a listing
     "for event X" in the Sell form; each event page lists the tagged rentals ("available for {date}") and items.
     Catalog: sort by newest / cheapest first / most expensive first.
-25. New look (in `main`, not live; no database update): lavender (main) + light blue (rentals, links, info) + light pink
+25. New look (live in `c1f4f76e`; no database update): lavender (main) + light blue (rentals, links, info) + light pink
     (likes, badges), gold only for "top"/boosts; warm logo gradient (mostly lavender, a touch of periwinkle, pink);
     bold moon + star for small sizes (new favicon, app icons, share picture); lowercase "cosmeo" wordmark everywhere,
     tapping the logo goes home; full three-colour gradient only on Sell / Publish / event / waitlist / sign-in
@@ -105,18 +106,18 @@
     contrast in light and dark; 5 text sizes + headline font (Fredoka + Noto Sans Georgian); Georgian texts use "შენ".
 
 ## Homework (owner, on the PC / in browsers)
-1. **Deploy the new `main`** (items 14–25). FIRST take a restore point (`npx.cmd wrangler d1 time-travel info cosmeo`,
-   note the bookmark), then apply database updates 0006–0012 (one command):
-   `npx.cmd wrangler d1 migrations apply cosmeo --remote` — then deploy as below. Afterwards check: Sell asks
+1. ~~Deploy the new `main`~~ — **done 26 Nov** (version `c1f4f76e`, database updates 0006–0012 applied).
+   **Still to check on your phone (signed in):** Sell asks
    "how does the buyer get it?", catalog has a "Shipping" filter, Settings has "I am a…", your own listing has an
    "Edit" button, tapping a seller opens their page, Settings has "Email me about new messages" and a cover photo,
-   uploading a normal cosplay photo works (Cloudflare → AI → Workers AI shows a little usage), and
-   https://cosmeo.kosmeo.workers.dev no longer opens the site. Also: the new colours and moon logo show, the admin
-   dashboard has an "Events" tab, and the catalog has a sort button.
-   Deploy steps (PowerShell, one command at a time):
+   uploading a normal cosplay photo works (Cloudflare → AI → Workers AI shows a little usage). Also: the new
+   colours and moon logo show, the admin dashboard has an "Events" tab, and the catalog has a sort button.
+   (Already checked: https://cosmeo.kosmeo.workers.dev no longer opens the site.)
+   For future deploys (PowerShell, one command at a time):
    `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run lint` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
-   Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → pick the previous version (now `491efb5b`) → Rollback.
-   If a new file appears in `migrations/`, first run `npx.cmd wrangler d1 migrations apply cosmeo --remote` (live database — ask first).
+   Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → pick the previous version (now `e26922ed`) → Rollback.
+   If a new file appears in `migrations/`, FIRST take a restore point (`npx.cmd wrangler d1 time-travel info cosmeo`,
+   note the bookmark), then run `npx.cmd wrangler d1 migrations apply cosmeo --remote` (live database — ask first).
    (Deploying from the cloud workspace is not possible: its proxy breaks Cloudflare's asset upload.)
 2. **RESEND_API_KEY** as a Worker secret — without it, verification/reset emails are not sent, so new members can't verify or sell.
 3. **Old public repo** `hopeworld777/cosmeo` → Settings → Change visibility → Private (it exposes old Replit secrets).
@@ -141,7 +142,7 @@
    CSAM Scanning Tool → Configure → enter your email.
 ## Running the site (added 23 Nov, evening)
 - Emergency guide: **OPERATIONS.md** (logs, rollback, database restore, secrets).
-- After the next deploy: turn on **Workers Issues** notifications (Workers & Pages → cosmeo → Observability) so Cloudflare emails you on errors.
+- Now that the logging is live: turn on **Workers Issues** notifications (Workers & Pages → cosmeo → Observability) so Cloudflare emails you on errors.
 - Add a free uptime monitor (e.g. UptimeRobot) for https://www.cosmeo.shop/api/health.
 - Workers Paid: real data shows ~1% of requests above the free plan's 10 ms CPU limit (slowest ~41 ms) — no failures yet, upgrade before inviting users.
 
@@ -157,7 +158,7 @@
 - Done in batch 2: share previews, public seller page, message emails (full list: "Change list" tab in the roadmap doc).
 - Terms now have section 11 "Paid services & refunds"; contact email is hello@cosmeo.shop (src/lib/contact.js).
 - **Invite codes in the admin dashboard:** parked by the owner (the waitlist tab can already email VIP invites).
-- ~~Switch off `cosmeo.kosmeo.workers.dev`~~ — done in code (`workers_dev: false`); takes effect at the next deploy.
+- ~~Switch off `cosmeo.kosmeo.workers.dev`~~ — done (`workers_dev: false`), live since `c1f4f76e`.
 - Later, when it's quiet: split Home.jsx (667 lines) and Chat.jsx (647 lines) like the other big pages.
 
 ## Rules (from the owner)
