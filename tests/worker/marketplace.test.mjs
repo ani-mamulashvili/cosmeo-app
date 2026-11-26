@@ -521,7 +521,7 @@ await test("L1", "item preview: anyone with the link (no login) gets the item's 
   assert.equal(r.status, 200); assert.match(r.headers.get("content-type"), /text\/html/);
   assert.equal(r.headers.get("etag"), null); assert.equal(r.headers.get("cache-control"), "no-cache");
   assert.equal(og(r.text, "og:title"), "Red &quot;Cape&quot; &lt;b&gt;&amp;");
-  assert.equal(og(r.text, "og:description"), "100 ლ · ქირა 15 ლ / დღე · Tbilisi — ქოსფლეის მარკეტპლეისი Cosmeo");
+  assert.equal(og(r.text, "og:description"), "100 ლ · ქირა 15 ლ / დღე · Tbilisi — ქოსფლეის მარკეტფლეისი Cosmeo");
   assert.equal(og(r.text, "og:image"), "https://www.cosmeo.shop/api/media/listings/first.webp", "cover photo, full address");
   assert.equal(og(r.text, "og:url"), `https://www.cosmeo.shop/item/${ids.cape}`);
   assert.ok(!r.text.includes("Cosmeo default") && r.text.includes('<div id="root">'), "only the marked block changes");

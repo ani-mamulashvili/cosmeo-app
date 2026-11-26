@@ -45,7 +45,7 @@ export function messageEmailContent(env, { sender, listingTitle, conversationId 
   const html = `
       <div style="font-family:sans-serif;max-width:480px;margin:0 auto;background:#F7F6FB;border-radius:24px;padding:32px;">
         <h1 style="color:#5D4DBA;font-size:28px;margin:0 0 4px;">cosmeo</h1>
-        <p style="color:#6b7280;margin-top:0;">ქოსფლეის მარკეტპლეისი · Georgia's cosplay marketplace</p>
+        <p style="color:#6b7280;margin-top:0;">ქოსფლეის მარკეტფლეისი · Georgia's cosplay marketplace</p>
         <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
         <h2 style="color:#111827;font-size:20px;margin:0 0 8px;">ახალი შეტყობინება</h2>
         <p style="color:#374151;line-height:1.6;margin:0;">${esc(ka)}</p>

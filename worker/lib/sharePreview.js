@@ -93,7 +93,7 @@ export async function listingPreview(env, rawId) {
   if (city) parts.push(city);
   return {
     title: clip(row.title, 90),
-    description: [parts.join(" · "), "ქოსფლეის მარკეტპლეისი Cosmeo"].filter(Boolean).join(" — "),
+    description: [parts.join(" · "), "ქოსფლეის მარკეტფლეისი Cosmeo"].filter(Boolean).join(" — "),
     image: row.image,
     path: `/item/${row.id}`,
   };

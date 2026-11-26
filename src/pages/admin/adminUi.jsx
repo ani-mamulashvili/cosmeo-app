@@ -36,7 +36,7 @@ export function useConfirm() {
 
 export const confirmDeleteListing = (title) => ({
   title: "განცხადების წაშლა?",
-  description: `"${title}" წაიშლება მარკეტპლეისიდან და გამყიდველი მიიღებს შეტყობინებას.`,
+  description: `"${title}" წაიშლება მარკეტფლეისიდან და გამყიდველი მიიღებს შეტყობინებას.`,
   confirmLabel: "წაშლა",
 });
 

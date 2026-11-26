@@ -6,7 +6,7 @@ import { useEffect } from "react";
 export const SITE_TITLE = "Cosmeo";
 
 export function setPageTitle(title) {
-  document.title = title ? `${title} — ${SITE_TITLE}` : `${SITE_TITLE} — ქოსფლეის მარკეტპლეისი`;
+  document.title = title ? `${title} — ${SITE_TITLE}` : `${SITE_TITLE} — ქოსფლეის მარკეტფლეისი`;
 }
 
 export function usePageTitle(title) {
