@@ -1,4 +1,18 @@
 # Cloudflare static-asset headers (https://developers.cloudflare.com/workers/static-assets/headers/).
+
+# Security headers on every page and file. They must stay the same as
+# worker/lib/securityHeaders.js (used for pages the Worker builds itself);
+# tests/worker/audit-fixes.test.mjs checks this. The Content-Security-Policy
+# only REPORTS problems for now (browser console); see that file before
+# switching it to enforcing.
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-Im0B5Dj7H/V2SGxsmfNCk58ISarjI/tQMpGb9EHa9XQ=' 'sha256-Hzor7czVgrcI0ibdm9eqIYB7lfXg0sMK4pk5TEvoclQ=' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+
 # Files in /assets/ have a content hash in their name (e.g. index-DfjRhlLB.js):
 # a new deploy produces new names, so browsers may keep these for a year.
 # index.html and everything else keep Cloudflare's default (re-checked every

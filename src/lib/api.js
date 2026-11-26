@@ -9,7 +9,7 @@ const say = (message) => translateServerMessage(message, i18n.language);
 const BASE = import.meta.env.VITE_API_URL || "/api";
 
 function getToken() {
-  return localStorage.getItem("kosmeo_token");
+  try { return localStorage.getItem("kosmeo_token"); } catch { return null; }
 }
 
 function authHeaders(extra = {}) {
@@ -42,6 +42,9 @@ async function request(path, options = {}) {
     // admin_confirmation_required); show the readable one, keep the code.
     const text = data.message && /^[a-z_]+$/.test(data.error || "") ? data.message : data.error;
     const err = new Error(say(text) || `Request failed: ${res.status}`);
+    // HTTP status: lets callers tell "signed out" (401) from a passing
+    // network or server problem (which must not sign anyone out).
+    err.status = res.status;
     if (data.error) err.code = data.error;
     // Attach any extra diagnostic fields the backend includes so callers
     // can log them without exposing them to users.
@@ -165,7 +168,11 @@ export const api = {
 
   messages: {
     conversations: () => request("/messages/conversations"),
-    getMessages: (convId) => request(`/messages/conversations/${convId}`),
+    // after: only messages newer than this message id (the open chat polls with it).
+    getMessages: (convId, after) =>
+      request(`/messages/conversations/${convId}${after ? `?after=${encodeURIComponent(after)}` : ""}`),
+    // { unread } — the number on the Messages tab.
+    unreadCount: () => request("/messages/unread-count"),
     startConversation: (listing_id, body, image) =>
       request("/messages/conversations", {
         method: "POST",
@@ -236,7 +243,11 @@ export const api = {
     },
     featureListing: (id) => request(`/admin/listings/${id}/feature`, { method: "POST" }),
     approveListing: (id) => request(`/admin/listings/${id}/approve`, { method: "POST" }),
-    deleteListing:  (id) => request(`/admin/listings/${id}`, { method: "DELETE" }),
+    // reason: scam | prohibited | photos | duplicate | other (told to the seller).
+    hideListing:    (id, reason) => request(`/admin/listings/${id}/hide`, { method: "POST", body: JSON.stringify({ reason }) }),
+    deleteListing:  (id, reason) => request(`/admin/listings/${id}`, { method: "DELETE", body: JSON.stringify({ reason }) }),
+    // The chat a report points at (each opening is written to the admin log).
+    reportConversation: (reportId) => request(`/admin/reports/${reportId}/conversation`),
     events: {
       list: () => request("/admin/events"),
       create: (body) => request("/admin/events", { method: "POST", body: JSON.stringify(body) }),

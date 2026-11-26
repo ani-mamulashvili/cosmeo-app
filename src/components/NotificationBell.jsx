@@ -11,15 +11,18 @@ function localizedMessage(n, lang) {
   return n.message_en || n.message_ka;
 }
 
-function timeAgo(dateStr) {
-  const diffMs = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "now";
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
-  return `${Math.floor(hrs / 24)}d`;
+// "5 min ago" / "5 წუთის წინ" in the language chosen on Cosmeo.
+function timeAgo(dateStr, lang) {
+  const locale = lang?.startsWith("ka") ? "ka" : "en";
+  let fmt;
+  try { fmt = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" }); } catch { fmt = null; }
+  const mins = Math.floor((Date.now() - new Date(dateStr).getTime()) / 60000);
+  const [value, unit] = mins < 60 ? [mins, "minute"] : mins < 1440 ? [Math.floor(mins / 60), "hour"] : [Math.floor(mins / 1440), "day"];
+  return fmt ? fmt.format(-value, unit) : `${value}${unit[0]}`;
 }
+
+// Notifications refresh twice a minute, only while this tab is visible.
+const POLL_MS = 30_000;
 
 export default function NotificationBell() {
   const { user } = useAuth();
@@ -32,7 +35,7 @@ export default function NotificationBell() {
   const containerRef = useRef(null);
 
   const fetchNotifications = useCallback(async () => {
-    if (!user) return;
+    if (!user || document.visibilityState !== "visible") return;
     try {
       const rows = await api.notifications.list();
       setNotifications(rows);
@@ -44,8 +47,10 @@ export default function NotificationBell() {
   useEffect(() => {
     fetchNotifications();
     if (!user) return;
-    const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
+    const interval = setInterval(fetchNotifications, POLL_MS);
+    const onVisible = () => { if (document.visibilityState === "visible") fetchNotifications(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); };
   }, [fetchNotifications, user]);
 
   useEffect(() => {
@@ -168,7 +173,7 @@ export default function NotificationBell() {
                               {t(`notif_${n.type}`, { defaultValue: n.type })}
                             </span>
                             <span className="text-[10px] text-muted-foreground shrink-0">
-                              {timeAgo(n.created_at)}
+                              {timeAgo(n.created_at, i18n.language)}
                             </span>
                           </div>
                           <p className="text-[13px] text-foreground leading-snug mt-0.5 pr-4">
@@ -184,14 +189,14 @@ export default function NotificationBell() {
                       aria-label={t("dismiss_notification")}
                       onClick={(e) => handleDismiss(e, n.id)}
                       className={[
-                        "absolute top-2 right-2 z-10",
-                        "h-5 w-5 rounded-full flex items-center justify-center",
+                        "absolute top-1 right-1 z-10",
+                        "h-8 w-8 rounded-full flex items-center justify-center",
                         "bg-muted hover:bg-destructive/80",
                         "text-muted-foreground hover:text-destructive-foreground",
                         "transition-all duration-150",
-                        // Hidden until the row is hovered
-                        "opacity-0 group-hover:opacity-100",
-                        "scale-75 group-hover:scale-100",
+                        // Always visible on phones (no hover there); on computers
+                        // it appears when the row is hovered or the button is focused.
+                        "opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100",
                       ].join(" ")}
                     >
                       <X className="h-3 w-3" strokeWidth={2.5} />

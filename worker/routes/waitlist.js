@@ -6,10 +6,15 @@ import { Hono } from "hono";
 import { isUniqueError } from "../lib/db.js";
 import { isDisposableEmail, DISPOSABLE_EMAIL_ERROR } from "../lib/disposableEmail.js";
 import { sendWaitlistConfirmation } from "../lib/email.js";
-import { rateLimit } from "../lib/rateLimit.js";
+import { rateLimit, hitLimit } from "../lib/rateLimit.js";
 
 const HOUR = 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The confirmation email goes to whatever address was typed, so cap how many
+// go out per day site-wide: the email plan's daily allowance is shared with
+// verification and password emails, which matter more. Over the cap the
+// sign-up still works; only the confirmation email is skipped.
+export const WAITLIST_EMAILS_PER_DAY = 25;
 const waitlistLimiter = rateLimit({ name: "waitlist", windowMs: HOUR, max: 10, message: { error: "Too many sign-ups from this network. Please try again later." } });
 
 const waitlist = new Hono();
@@ -29,6 +34,11 @@ waitlist.post("/", waitlistLimiter, async (c) => {
     throw err;
   }
   // The confirmation email never blocks or fails the sign-up.
+  const cap = await hitLimit(c, "waitlist-emails:day", 24 * HOUR, WAITLIST_EMAILS_PER_DAY);
+  if (cap.limited) {
+    console.warn("[waitlist] daily confirmation-email cap reached; email skipped");
+    return c.json({ success: true });
+  }
   const mail = sendWaitlistConfirmation(c.env, email).catch((err) => {
     console.error("[waitlist] confirmation email failed (non-fatal):", err?.message || String(err));
   });

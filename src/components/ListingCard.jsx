@@ -75,6 +75,8 @@ export default function ListingCard({ listing, index = 0, note = null }) {
               <img
                 src={imageSrc}
                 alt={listing.title}
+                loading="lazy"
+                decoding="async"
                 className={`h-full w-full object-cover transition-all duration-300 group-hover:scale-105 ${imgLoaded ? "opacity-100" : "opacity-0"}`}
                 onLoad={() => setImgLoaded(true)}
                 onError={(e) => {
@@ -104,6 +106,15 @@ export default function ListingCard({ listing, index = 0, note = null }) {
             >
               <Heart className={cn("h-4 w-4 transition-colors", isLiked ? "fill-blush text-blush-ink" : "")} />
             </button>
+
+            {/* Sold (e.g. a saved item in the wishlist): greyed with a label */}
+            {listing.status === "sold" && (
+              <div className="absolute inset-0 flex items-center justify-center bg-background/55 pointer-events-none" data-testid="chip-sold">
+                <span className="text-[12px] font-black bg-foreground text-background px-3 py-1 rounded-full shadow">
+                  {t("soldLabel")}
+                </span>
+              </div>
+            )}
 
             {/* Boosted (paid) listing — labelled, top left */}
             {listing.is_boosted && (

@@ -13,6 +13,8 @@ import NotificationBell from "@/components/NotificationBell";
 import ThemeToggle from "@/components/ThemeToggle";
 import RestrictedScreen from "@/components/RestrictedScreen";
 import Logo from "@/components/Logo";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { notePageView } from "@/lib/navHistory";
 import { hasFullAccess } from "@/lib/access";
 
 // Pages load on demand: visitors only download the page they open. The landing
@@ -248,7 +250,7 @@ function NotFound() {
 // Visible on md+ screens for every non-auth route (including /terms).
 function DesktopNav() {
   const [location] = useLocation();
-  const { user } = useAuth();
+  const { user, isAdminSession } = useAuth();
   const { t } = useTranslation();
 
   const links = [
@@ -257,7 +259,8 @@ function DesktopNav() {
     { href: "/events",   labelKey: "events_title", testId: "nav-events" },
     { href: "/sell",     labelKey: "sell"     },
     { href: "/messages", labelKey: "messages" },
-    ...(user?.is_admin ? [{ href: "/admin", labelKey: "adminPanel", testId: "nav-admin" }] : []),
+    // Only during an admin session (signed in through the admin gate).
+    ...(user?.is_admin && isAdminSession ? [{ href: "/admin", labelKey: "adminPanel", testId: "nav-admin" }] : []),
   ];
 
   return (
@@ -344,6 +347,7 @@ function AppShell() {
   const scrollRef = useRef(null);
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    notePageView(); // for "back" buttons (src/lib/navHistory.js)
   }, [location]);
 
   // Banned/suspended accounts are locked out of the entire app, on every
@@ -390,6 +394,8 @@ function AppShell() {
             isStandaloneRoute && "overflow-visible pb-0",
           ].filter(Boolean).join(" ")}
         >
+          {/* A page error shows "Something went wrong" instead of a blank screen. */}
+          <ErrorBoundary resetKey={location}>
           <Suspense fallback={<PageLoader />}>
           <Switch>
             <Route path="/" component={RootRoute} />
@@ -421,6 +427,7 @@ function AppShell() {
             <Route><NotFound /></Route>
           </Switch>
           </Suspense>
+          </ErrorBoundary>
         </div>
 
         {!hideBottomNav && <BottomNav />}

@@ -767,5 +767,19 @@
   "welcomeBackBadge": "Welcome back",
   "brand_tagline": "cosmeo — Georgia's Cosplay Marketplace",
   "al_attempts_logged": "Unauthorized access attempts are logged.",
-  "pr_new_listing": "+ New"
+  "pr_new_listing": "+ New",
+  "notif_listing_hidden": "Listing hidden",
+  "err_page_title": "Something went wrong",
+  "err_page_body": "This page couldn't be shown. Reload it, or go back to the home page.",
+  "err_page_reload": "Reload",
+  "chat_photo_alt": "Photo from {{name}}",
+  "browse_show_more": "Show more",
+  "browse_loading": "Loading…",
+  "browse_clear_filters": "Clear filters",
+  "home_search_all": "Search the whole catalog",
+  "item_load_failed": "Couldn't load this item",
+  "item_load_failed_body": "Check your internet connection and try again.",
+  "item_not_found_body": "It may have been sold, removed or hidden by its seller.",
+  "item_retry": "Try again",
+  "item_back_to_catalog": "Back to the catalog"
 }

@@ -264,6 +264,19 @@ export default function Home() {
     setQuery("");
   };
 
+  // The full catalog (server search over every listing) with this search
+  // and category. Home itself only holds the newest listings.
+  const openCatalog = () => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("search", query.trim().slice(0, 100));
+    if (activeCategory !== "all") params.set("category", activeCategory);
+    const qs = params.toString();
+    setLocation(`/browse${qs ? `?${qs}` : ""}`);
+  };
+  const searchOnEnter = (e) => {
+    if (e.key === "Enter" && query.trim()) { e.preventDefault(); openCatalog(); }
+  };
+
   const activeType = MARKETPLACE_TYPES.find(t => t.id === marketplaceType);
   const activeCat  = CATEGORIES.find(c => c.id === activeCategory);
 
@@ -296,6 +309,8 @@ export default function Home() {
               placeholder={t("searchBrowsePlaceholder")}
               value={query}
               onChange={e => setQuery(e.target.value)}
+              onKeyDown={searchOnEnter}
+              enterKeyHint="search"
               className="w-full h-13 pl-12 pr-10 py-3.5 rounded-2xl bg-muted text-base font-medium placeholder:text-muted-foreground border-none outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
               data-testid="input-home-search"
             />
@@ -359,6 +374,8 @@ export default function Home() {
                 placeholder={t("searchBrowsePlaceholder")}
                 value={query}
                 onChange={e => setQuery(e.target.value)}
+                onKeyDown={searchOnEnter}
+                enterKeyHint="search"
                 className="w-full h-14 pl-12 pr-10 py-3.5 rounded-2xl text-base font-medium outline-none transition-shadow bg-card border border-border shadow-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
                 data-testid="input-home-search-desktop"
               />
@@ -659,6 +676,19 @@ export default function Home() {
                         <ListingCard listing={item} index={i} />
                       </motion.div>
                     ))}
+                  </div>
+                )}
+                {/* Home only holds the newest listings; the catalog searches all of them. */}
+                {!loading && (
+                  <div className="flex justify-center pt-6">
+                    <button
+                      type="button"
+                      onClick={openCatalog}
+                      data-testid="home-search-catalog"
+                      className="h-11 px-6 rounded-2xl bg-primary/10 text-primary text-sm font-black hover:bg-primary/20 transition-colors"
+                    >
+                      {t("home_search_all")}
+                    </button>
                   </div>
                 )}
               </motion.div>

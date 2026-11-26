@@ -77,6 +77,14 @@ async function limited(c) {
   return c.json({ error: "Too many uploads. Please try again later." }, 429);
 }
 
+// Automatic picture check (worker/lib/imageCheck.js) on BOTH files of a pair:
+// the browser makes the thumbnail itself, so checking only one of them would
+// let a modified app upload a harmless thumbnail next to an explicit photo.
+async function pairAllowed(env, pair, what) {
+  const [full, thumb] = await Promise.all([checkImage(env, pair.full, what), checkImage(env, pair.thumb, `${what} (small)`)]);
+  return full.allowed && thumb.allowed;
+}
+
 // Single image (+ thumb): POST /api/upload/chat-image.
 function single(purpose) {
   return async (c) => {
@@ -86,6 +94,7 @@ function single(purpose) {
     if (!form) return c.json({ error: "No file uploaded" }, 400);
     const pair = await checkPair(form.get("image"), form.get("thumb"));
     if (pair.error) return c.json({ error: pair.error }, 400);
+    if (!(await pairAllowed(c.env, pair, `${purpose} photo`))) return c.json({ error: IMAGE_REFUSED }, 400);
     try {
       return c.json(await storePair(c, pair, purpose));
     } catch (err) {
@@ -114,9 +123,11 @@ upload.post("/multiple", async (c) => {
     if (pair.error) return c.json({ error: pair.error }, 400);
     pairs.push(pair);
   }
-  // Automatic picture check on each photo's small version (worker/lib/imageCheck.js).
-  for (const pair of pairs) {
-    if (!(await checkImage(c.env, pair.thumb, "listing photo")).allowed) return c.json({ error: IMAGE_REFUSED }, 400);
+  // Automatic picture check on every photo, full size and small (pairAllowed),
+  // two photos at a time to keep the wait short.
+  for (let i = 0; i < pairs.length; i += 2) {
+    const ok = await Promise.all(pairs.slice(i, i + 2).map((pair) => pairAllowed(c.env, pair, "listing photo")));
+    if (ok.includes(false)) return c.json({ error: IMAGE_REFUSED }, 400);
   }
   const stored = [];
   try {

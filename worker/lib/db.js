@@ -31,6 +31,18 @@ export function isUniqueError(err, column) {
   return /UNIQUE constraint failed/i.test(msg) && (!column || msg.includes(column));
 }
 
+// A member's number of sales, counted from their listings (a listing marked
+// "sold" keeps its sold_at even if it is deleted later; "back on sale"
+// clears it). `alias` is the users table alias in the query, e.g. "u".
+// users.sales_count (migration 0001) is never updated and is not used.
+export const salesCountSql = (alias) =>
+  `(SELECT count(*) FROM listings sl WHERE sl.seller_id = ${alias}.id AND sl.sold_at IS NOT NULL)`;
+
+// Simple email shape check (same rule as the waitlist).
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MAX_EMAIL_LENGTH = 255;
+export const MAX_BIO_LENGTH = 200;
+
 export const first = (db, sql, ...params) => db.prepare(sql).bind(...params).first();
 export const all = async (db, sql, ...params) => (await db.prepare(sql).bind(...params).all()).results;
 export const run = (db, sql, ...params) => db.prepare(sql).bind(...params).run();

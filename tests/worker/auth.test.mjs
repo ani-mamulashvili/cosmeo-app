@@ -428,6 +428,8 @@ await test("P1b", "usernames: 2–15 English letters, numbers, _ and . on sign-u
 await test("P2c", "cover photo: bytes checked, size limits, old file deleted on change, remove, shown on /me and the public page, gone with the account", async () => {
   await resetDb();
   const r = await call("POST", "/api/auth/register", { username: "cov", email: "cov@example.com", password: "pw123456" });
+  // Photo uploads need full access (VIP), not just an account.
+  await DB.prepare("UPDATE users SET access_status = 'VIP' WHERE id = ?1").bind(r.body.user.id).run();
   const pic = (w, h, fmt = "webp") => {
     const s = sharp({ create: { width: w, height: h, channels: 3, background: { r: 30, g: 60, b: 200 } } });
     return (fmt === "jpeg" ? s.jpeg() : s.webp()).toBuffer();
@@ -456,6 +458,8 @@ await test("P2d", "automatic picture check: UNSAFE refused (nothing stored); SAF
   await resetDb();
   const { _resetForTests, IMAGE_CHECK_MODEL } = await imp("worker/lib/imageCheck.js"); _resetForTests();
   const r = await call("POST", "/api/auth/register", { username: "pics", email: "pics@example.com", password: "pw123456" });
+  // Photo uploads need full access (VIP), not just an account.
+  await DB.prepare("UPDATE users SET access_status = 'VIP' WHERE id = ?1").bind(r.body.user.id).run();
   const pic = await sharp({ create: { width: 400, height: 300, channels: 3, background: { r: 90, g: 90, b: 90 } } }).webp().toBuffer();
   const calls = [];
   let mode = "agree-first";
@@ -488,6 +492,8 @@ await test("P2d", "automatic picture check: UNSAFE refused (nothing stored); SAF
 await test("P2", "avatar upload: bytes checked, stored with real type, old file deleted, media served", async () => {
   await resetDb();
   const r = await call("POST", "/api/auth/register", { username: "ava", email: "ava@example.com", password: "pw123456" });
+  // Photo uploads need full access (VIP), not just an account.
+  await DB.prepare("UPDATE users SET access_status = 'VIP' WHERE id = ?1").bind(r.body.user.id).run();
   const pic = (w, h, fmt = "webp") => {
     const s = sharp({ create: { width: w, height: h, channels: 3, background: { r: 200, g: 80, b: 160 } } });
     return (fmt === "jpeg" ? s.jpeg() : s.webp()).toBuffer();

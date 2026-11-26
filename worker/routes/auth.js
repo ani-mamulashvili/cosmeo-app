@@ -18,7 +18,7 @@
 // Passwords use PBKDF2 (Web Crypto); rate limits live in D1; multi-step writes
 // use D1 batches (all-or-nothing).
 import { Hono } from "hono";
-import { first, all, run, nowIso, bool, shapeUser, isUniqueError } from "../lib/db.js";
+import { first, all, run, nowIso, bool, shapeUser, isUniqueError, salesCountSql, EMAIL_RE, MAX_EMAIL_LENGTH, MAX_BIO_LENGTH } from "../lib/db.js";
 import { usernameProblem } from "../../shared/usernameRules.js";
 import { checkImage, IMAGE_REFUSED } from "../lib/imageCheck.js";
 import { hashPassword, verifyPassword, burnPasswordCheck, MAX_PASSWORD_LENGTH } from "../lib/passwords.js";
@@ -29,7 +29,7 @@ import { rateLimit, hitLimit, clientIp } from "../lib/rateLimit.js";
 import { deleteMediaUrl, mediaUrlForKey, mediaKeyFromUrl } from "../lib/media.js";
 import { imageInfo } from "../lib/imageInfo.js";
 import { canonicalEmail, recordSignals, checkHuman } from "../lib/accountSignals.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireFullAccess } from "../middleware/auth.js";
 import { adminRefusalReason, logAdminAuth } from "../lib/adminAuth.js";
 
 const MINUTE = 60 * 1000;
@@ -43,6 +43,13 @@ const ACCOUNT_LOGIN_WINDOW_MS = 15 * MINUTE;
 const ACCOUNT_LOGIN_MAX = 10;
 const forgotPasswordLimiter = rateLimit({ name: "forgot-password", windowMs: HOUR, max: 5, message: { error: "Too many password reset requests. Please try again later." } });
 const deleteAccountLimiter = rateLimit({ name: "delete-account", windowMs: HOUR, max: 5, message: { error: "Too many account deletion attempts. Please try again later." } });
+// Invite links are checked publicly: limit guessing.
+const inviteCheckLimiter = rateLimit({ name: "invite-check", windowMs: HOUR, max: 20, message: { error: "Too many attempts. Please try again later." } });
+// "Send the verification email again": every email counts against the
+// shared daily email allowance, so a few per account and per network only.
+const RESEND_PER_ACCOUNT_HOUR = 3;
+const RESEND_PER_IP_HOUR = 20;
+const TOO_MANY_EMAILS = "Too many emails requested. Please wait a while and try again.";
 
 const ADMIN_MIN_PASSWORD_LENGTH = 12;
 // Same message for every login failure (no account enumeration).
@@ -51,7 +58,14 @@ const LOGIN_FAILED = "Invalid email or password";
 const ADMIN_LOGIN_WINDOW_MS = 15 * MINUTE;
 const ADMIN_LOGIN_IP_MAX = 10;
 const ADMIN_LOGIN_ACCOUNT_MAX = 5;
-const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, sales_count, balance, email_verified, created_at, location, is_admin, is_verified, is_banned, warning_count, access_status, account_type, message_emails, cover_url";
+// The signed-in member's own row (always read FROM users u). The sales count
+// is counted from listings (users.sales_count is never updated).
+const ME_COLUMNS = `u.id, u.username, u.email, u.bio, u.avatar_url, u.rating, u.review_count, ${salesCountSql("u")} AS sales_count,
+  u.email_verified, u.created_at, u.location, u.is_admin, u.is_verified, u.is_banned, u.warning_count, u.access_status,
+  u.account_type, u.message_emails, u.cover_url`;
+const readMe = (db, userId) => first(db, `SELECT ${ME_COLUMNS}, u.session_version FROM users u WHERE u.id = ?1`, userId);
+const INVALID_EMAIL = "Please enter a valid email address.";
+const BIO_TOO_LONG = `Bio must be ${MAX_BIO_LENGTH} characters or fewer`;
 const ACCOUNT_TYPES = ["cosplayer", "maker", "studio"];
 
 // Messages for shared/usernameRules.js (Georgian versions in src/lib/serverMessages.js).
@@ -158,6 +172,8 @@ export function createAuthRoutes() {
     if (nameProblem) return c.json({ error: USERNAME_ERRORS[nameProblem] }, 400);
     const cleanUsername = username.trim();
     const normalisedEmail = email.trim().toLowerCase();
+    if (normalisedEmail.length > MAX_EMAIL_LENGTH || !EMAIL_RE.test(normalisedEmail)) return c.json({ error: INVALID_EMAIL }, 400);
+    if (bio !== undefined && bio !== null && (typeof bio !== "string" || bio.length > MAX_BIO_LENGTH)) return c.json({ error: BIO_TOO_LONG }, 400);
     if (isDisposableEmail(normalisedEmail)) return c.json({ error: DISPOSABLE_EMAIL_ERROR }, 400);
     // "I'm human" check (Cloudflare Turnstile), when it is set up.
     const notHuman = await checkHuman(c, turnstileToken);
@@ -197,7 +213,7 @@ export function createAuthRoutes() {
   });
 
   // GET /api/auth/invite/:code — public check used by the /invite/:code page.
-  auth.get("/invite/:code", async (c) => {
+  auth.get("/invite/:code", inviteCheckLimiter, async (c) => {
     const code = (c.req.param("code") || "").trim().toUpperCase();
     if (!code) return c.json({ valid: false });
     try {
@@ -283,17 +299,18 @@ export function createAuthRoutes() {
 
   // GET /api/auth/me
   auth.get("/me", requireAuth, async (c) => {
-    const row = await first(c.env.DB, `SELECT ${ME_COLUMNS}, deleted_at FROM users WHERE id = ?1`, c.get("userId"));
+    const row = await first(c.env.DB, `SELECT ${ME_COLUMNS}, u.deleted_at FROM users u WHERE u.id = ?1`, c.get("userId"));
     if (!row) return c.json({ error: "User not found" }, 404);
     // A still-valid token for a self-deleted account must not resolve.
     if (row.deleted_at) return c.json({ error: "account_deleted" }, 401);
-    return c.json(shapeUser(row));
+    const { deleted_at: _omit, ...me } = row;
+    return c.json(shapeUser(me));
   });
 
   // POST /api/auth/avatar — multipart field "avatar", stored in R2.
   // The bytes are checked (real WebP/JPEG within the size limits), and the
   // previous avatar file is deleted once the new one is saved.
-  auth.post("/avatar", requireAuth, async (c) => {
+  auth.post("/avatar", requireFullAccess, async (c) => {
     const userId = c.get("userId");
     const limited = await hitLimit(c, `avatar:${userId}`, HOUR, AVATARS_PER_HOUR);
     if (limited.limited) {
@@ -368,6 +385,9 @@ export function createAuthRoutes() {
     const fields = [];
     const values = [];
     if (username !== undefined) { values.push(username.trim()); fields.push(`username = ?${values.length}`); }
+    if (bio !== undefined && bio !== null && (typeof bio !== "string" || bio.length > MAX_BIO_LENGTH)) {
+      return c.json({ error: BIO_TOO_LONG }, 400);
+    }
     if (bio !== undefined) { values.push(typeof bio === "string" ? bio : ""); fields.push(`bio = ?${values.length}`); }
     // Location must be text (or empty / null to clear it). Anything else used
     // to reach the database and crash with a 500.
@@ -388,8 +408,8 @@ export function createAuthRoutes() {
     if (fields.length === 0) return c.json({ error: "No fields to update" }, 400);
     values.push(userId);
     try {
-      const row = await first(db, `UPDATE users SET ${fields.join(", ")} WHERE id = ?${values.length} RETURNING ${ME_COLUMNS}`, ...values);
-      return c.json(shapeUser(row));
+      await run(db, `UPDATE users SET ${fields.join(", ")} WHERE id = ?${values.length}`, ...values);
+      return c.json(shapeUser(await readMe(db, userId)));
     } catch (err) {
       if (isUniqueError(err, "users.username")) return c.json({ error: "That username is already taken" }, 409);
       if (/CHECK constraint failed/i.test(err.message)) return c.json({ error: "Invalid profile value" }, 400);
@@ -400,7 +420,7 @@ export function createAuthRoutes() {
   // POST /api/auth/cover — the member's own cover photo (multipart "cover").
   // Same checks as the avatar: the bytes must be a real JPEG/WebP within the
   // size limits; the previous cover file is deleted afterwards.
-  auth.post("/cover", requireAuth, async (c) => {
+  auth.post("/cover", requireFullAccess, async (c) => {
     const userId = c.get("userId");
     const limited = await hitLimit(c, `cover:${userId}`, HOUR, COVERS_PER_HOUR);
     if (limited.limited) {
@@ -533,6 +553,12 @@ export function createAuthRoutes() {
     const user = await first(db, "SELECT email, email_verified FROM users WHERE id = ?1", userId);
     if (!user) return c.json({ error: "User not found" }, 404);
     if (bool(user.email_verified)) return c.json({ error: "Email already verified" }, 400);
+    const perAccount = await hitLimit(c, `resend-verify:${userId}`, HOUR, RESEND_PER_ACCOUNT_HOUR);
+    const perIp = await hitLimit(c, `resend-verify-ip:${clientIp(c)}`, HOUR, RESEND_PER_IP_HOUR);
+    if (perAccount.limited || perIp.limited) {
+      c.header("Retry-After", String(Math.max(perAccount.limited ? perAccount.retryAfter : 0, perIp.limited ? perIp.retryAfter : 0)));
+      return c.json({ error: TOO_MANY_EMAILS }, 429);
+    }
     await run(db, "UPDATE auth_tokens SET used_at = ?2 WHERE user_id = ?1 AND type = 'email_verification' AND used_at IS NULL", userId, nowIso());
     const token = await createAuthToken(db, userId, "email_verification", 24);
     try {
@@ -568,9 +594,8 @@ export function createAuthRoutes() {
       db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?1 AND EXISTS (SELECT 1 FROM auth_tokens WHERE id = ?2 AND used_at = ?3)").bind(row.user_id, row.id, marker),
     ]);
     if (results[0].meta.changes !== 1) return c.json({ error: "Invalid or expired verification link" }, 400);
-    const user = await first(db,
-      "SELECT id, username, email, bio, avatar_url, email_verified, rating, review_count, sales_count, is_admin, is_verified, is_banned, warning_count, access_status, session_version FROM users WHERE id = ?1",
-      row.user_id);
+    // The same fields as GET /me, so the website has the whole profile at once.
+    const user = await readMe(db, row.user_id);
     return c.json({ success: true, user: shapeUser(user), token: await generateToken(c.env, user) });
   });
 
@@ -621,9 +646,8 @@ export function createAuthRoutes() {
       db.prepare("UPDATE users SET password_hash = ?2 WHERE id = ?1 AND EXISTS (SELECT 1 FROM auth_tokens WHERE id = ?3 AND used_at = ?4)").bind(row.user_id, hashedPassword, row.id, marker),
     ]);
     if (results[0].meta.changes !== 1) return c.json({ error: "Invalid or expired reset link" }, 400);
-    const user = await first(db,
-      "SELECT id, username, email, bio, avatar_url, email_verified, rating, review_count, sales_count, is_admin, is_verified, is_banned, warning_count, access_status, session_version FROM users WHERE id = ?1",
-      row.user_id);
+    // The same fields as GET /me, so the website has the whole profile at once.
+    const user = await readMe(db, row.user_id);
     return c.json({ success: true, user: shapeUser(user), token: await generateToken(c.env, user) });
   });
 
@@ -640,7 +664,7 @@ export function createAuthRoutes() {
   });
 
   // GET /api/auth/search-user?q= — username prefix search (wildcards escaped).
-  auth.get("/search-user", requireAuth, async (c) => {
+  auth.get("/search-user", requireFullAccess, async (c) => {
     const q = (c.req.query("q") || "").trim();
     if (q.length < 2) return c.json([]);
     const pattern = q.replace(/[\\%_]/g, (ch) => "\\" + ch) + "%";

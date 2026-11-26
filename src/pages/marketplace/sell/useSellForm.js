@@ -550,7 +550,8 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
       setSuccess(true);
       toast({ title: t("listingPublished"), description: t("itemIsLive") });
       window.dispatchEvent(new Event("kosmeo:listingChanged"));
-      setTimeout(() => setLocation("/"), 2200);
+      // Straight to the new listing, so the seller sees it live and can share it.
+      setTimeout(() => setLocation(created?.id ? `/item/${created.id}` : "/home"), 1600);
     } catch (err) {
       if (err.message === "listing_limit_reached") {
         toast({ title: t("listingLimitTitle"), description: t("listingLimitBody"), variant: "destructive" });

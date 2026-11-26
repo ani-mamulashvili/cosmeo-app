@@ -86,13 +86,16 @@ function SafetyBanner({ warnKey, onDismiss }) {
   );
 }
 
+// How often an open chat checks for new messages.
+const CHAT_POLL_MS = 5000;
+
 // ─── Main Chat page ───────────────────────────────────────────────────────────
 export default function Chat() {
   const { id } = useParams();
   const { user } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -124,6 +127,39 @@ export default function Chat() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
   useEffect(() => { loadMessages(); }, [id]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+
+  // New messages arrive while the chat is open: every few seconds (only while
+  // this tab is visible) ask for messages newer than the last one shown, and
+  // right away when the tab becomes visible again.
+  const messagesRef = useRef(messages);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
+  useEffect(() => {
+    if (loading) return undefined;
+    let busy = false;
+    async function poll() {
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
+      try {
+        const lastId = messagesRef.current.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0);
+        const fresh = await api.messages.getMessages(id, lastId || undefined);
+        if (fresh?.length) {
+          setMessages((prev) => {
+            const seen = new Set(prev.map((m) => m.id));
+            const added = fresh.filter((m) => !seen.has(m.id));
+            return added.length ? [...prev, ...added] : prev;
+          });
+        }
+      } catch {
+        // A missed refresh is fine; the next one catches up.
+      } finally {
+        busy = false;
+      }
+    }
+    const timer = setInterval(poll, CHAT_POLL_MS);
+    const onVisible = () => { if (document.visibilityState === "visible") poll(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [id, loading]);
 
   async function loadMessages() {
     try {
@@ -253,9 +289,11 @@ export default function Chat() {
     }
   }
 
+  // Dates and times in the language chosen on Cosmeo (not the browser's).
+  const dateLocale = i18n.language === "en" ? "en-GB" : "ka-GE";
   const formatTime = (ts) => {
     if (!ts) return "";
-    return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return new Date(ts).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" });
   };
 
   return (
@@ -328,7 +366,7 @@ export default function Chat() {
                 {showDate && (
                   <div className="flex justify-center my-3">
                     <span className="text-[10px] font-bold text-muted-foreground bg-muted px-3 py-1 rounded-full">
-                      {new Date(msg.created_at).toLocaleDateString([], {
+                      {new Date(msg.created_at).toLocaleDateString(dateLocale, {
                         weekday: "short", month: "short", day: "numeric",
                       })}
                     </span>
@@ -360,9 +398,10 @@ export default function Chat() {
                         rel="noreferrer"
                         className="block max-w-[220px] rounded-2xl overflow-hidden border border-border/30"
                       >
+                        {/* The small version in the bubble; tapping opens the full photo. */}
                         <img
-                          src={att.url}
-                          alt=""
+                          src={att.thumbUrl || att.url}
+                          alt={t("chat_photo_alt", { name: msg.username || "" })}
                           loading="lazy"
                           className="w-full h-auto max-h-[260px] object-cover bg-muted"
                         />

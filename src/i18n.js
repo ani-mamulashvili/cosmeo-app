@@ -4,7 +4,10 @@ import { initReactI18next } from "react-i18next";
 import en from "./locales/en/translation.json";
 import ka from "./locales/ka/translation.json";
 
-const savedLang = localStorage.getItem("kosmeo_lang") || "ka";
+// Storage can be blocked (some in-app browsers, strict privacy modes): then
+// simply start in Georgian instead of crashing before the first screen.
+let savedLang = "ka";
+try { savedLang = localStorage.getItem("kosmeo_lang") || "ka"; } catch { /* keep Georgian */ }
 
 i18n
   .use(initReactI18next)

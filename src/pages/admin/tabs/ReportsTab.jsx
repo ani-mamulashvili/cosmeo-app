@@ -9,12 +9,14 @@ import {
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
 import { useConfirm, confirmBanUser, STATUS_CONFIG, REASON_LABELS, formatDate, Avatar, ActionBtn } from "@/pages/admin/adminUi";
+import { ReportConversation } from "@/pages/admin/ReportConversation";
 
 function ReportCard({ report, onUpdate }) {
   const { toast } = useToast();
   const [confirmEl, ask] = useConfirm();
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(null);
+  const [chatOpen, setChatOpen] = useState(false);
 
   async function act(action) {
     if (action === "ban" && !(await ask(confirmBanUser(report.reported_username)))) return;
@@ -85,11 +87,18 @@ function ReportCard({ report, onUpdate }) {
                     </Link>
                   )}
                   {report.conversation_id && (
-                    <Link href={`/chat/${report.conversation_id}`}>
-                      <span className="flex items-center gap-1.5 text-[12px] font-bold bg-primary/10 border border-primary/20 text-primary px-3 py-1.5 rounded-xl hover:bg-primary/20 transition-colors cursor-pointer">
-                        <MessageSquare size={13} />საუბრის ნახვა<ExternalLink size={11} />
-                      </span>
-                    </Link>
+                    // The member chat page is only for the two members; admins read it here.
+                    <button
+                      type="button"
+                      onClick={() => setChatOpen(true)}
+                      data-testid={`button-report-conversation-${report.id}`}
+                      className="flex items-center gap-1.5 text-[12px] font-bold bg-primary/10 border border-primary/20 text-primary px-3 py-1.5 rounded-xl hover:bg-primary/20 transition-colors"
+                    >
+                      <MessageSquare size={13} />საუბრის ნახვა
+                    </button>
+                  )}
+                  {report.conversation_id && (
+                    <ReportConversation reportId={report.id} reportedUserId={report.reported_id} open={chatOpen} onOpenChange={setChatOpen} />
                   )}
                 </div>
               )}

@@ -156,7 +156,7 @@ await test("U3", "multiple: 2 pairs → 2 urls in order; 6 → 400; images/thumb
   assert.equal((await call("POST", "/api/upload/multiple", mixed, a.token)).status, 400);
   assert.equal((await MEDIA.list()).objects.length, before, "first (valid) pair was not stored either");
 });
-await test("U5", "listing photos go through the automatic picture check (small version); one refused photo stops the whole upload, nothing stored", async () => {
+await test("U5", "listing photos go through the automatic picture check (full size AND small version); one refused photo stops the whole upload, nothing stored", async () => {
   await resetDb();
   const u = await userWithToken("checker");
   const sizes = [];
@@ -165,7 +165,8 @@ await test("U5", "listing photos go through the automatic picture check (small v
   for (let i = 0; i < 3; i++) { f.append("images", fileOf(await img(800, 600)), "p"); f.append("thumbs", fileOf(await img(300, 225)), "t"); }
   const r = await call("POST", "/api/upload/multiple", f, u.token, { env: { ...baseEnv(), AI } });
   assert.equal(r.status, 400); assert.match(r.body.error, /can't be used on Cosmeo/);
-  assert.equal(sizes.length, 2, "stops at the refused photo");
+  assert.ok(sizes.length <= 4, "stops after the two photos checked together with the refused one");
+  assert.equal(new Set(sizes).size, 2, "both the full photo and its small version are checked");
   assert.equal((await MEDIA.list()).objects.length, 0, "nothing stored");
   const g = new FormData(); g.append("images", fileOf(await img(800, 600)), "p"); g.append("thumbs", fileOf(await img(300, 225)), "t");
   const ok = await call("POST", "/api/upload/multiple", g, u.token, { env: { ...baseEnv(), AI: { run: async () => ({ response: "SAFE" }) } } });
@@ -378,7 +379,7 @@ await test("B3", "detail: seller fields, is_favorited, views counted; sold visib
   assert.equal(d.status, 200); assert.equal(d.body.is_favorited, true); assert.equal(d.body.seller_username, "bob"); assert.equal(d.body.seller_is_banned, false);
   assert.equal(d.body.seller_deleted_at, undefined);
   assert.equal((await call("GET", `/api/listings/${ids.wig}`, undefined, b.token)).body.is_favorited, false);
-  assert.equal((await one("SELECT views FROM listings WHERE id = ?1", ids.wig)).views, 2);
+  assert.equal((await one("SELECT views FROM listings WHERE id = ?1", ids.wig)).views, 1, "the seller's own visit is not counted");
   assert.equal((await call("GET", `/api/listings/${ids.sold}`, undefined, b.token)).status, 200);
   for (const id of [ids.deleted, ids.bannedOne, 999999, "abc", "0"]) assert.equal((await call("GET", `/api/listings/${id}`, undefined, a.token)).status, 404, String(id));
 });
@@ -565,7 +566,9 @@ await test("F1", "favorites: add (idempotent) / list (booleans, counts, newest f
   assert.deepEqual((await call("GET", "/api/favorites", undefined, a.token)).body.map((l) => l.id), [ids.cape]);
   assert.equal((await call("DELETE", "/api/favorites/abc", undefined, a.token)).status, 400);
   await exec("UPDATE listings SET is_active = 0, status = 'sold' WHERE id = ?1", ids.cape);
-  assert.deepEqual((await call("GET", "/api/favorites", undefined, a.token)).body, [], "inactive listings drop out of the list");
+  assert.deepEqual((await call("GET", "/api/favorites", undefined, a.token)).body.map((l) => [l.id, l.status]), [[ids.cape, "sold"]], "sold listings stay, marked sold");
+  await exec("UPDATE listings SET is_active = 0, status = 'active' WHERE id = ?1", ids.cape);
+  assert.deepEqual((await call("GET", "/api/favorites", undefined, a.token)).body, [], "switched-off listings drop out of the list");
 });
 
 await proxy.dispose();

@@ -22,6 +22,7 @@ const SUITES = [
   "media-cleanup.test.mjs",
   "translations.test.mjs",
   "bug-review.test.mjs",
+  "audit-fixes.test.mjs",
   "bootstrap-admin.test.mjs",
   "runtime-smoke.test.mjs",
 ];

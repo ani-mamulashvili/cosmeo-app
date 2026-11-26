@@ -22,7 +22,7 @@
 // dashboard — to be re-added deliberately later, if needed).
 import { Hono } from "hono";
 import { requireAdmin } from "../middleware/auth.js";
-import { bool, shapeUser } from "../lib/db.js";
+import { bool, shapeUser, salesCountSql } from "../lib/db.js";
 import { isDev } from "../lib/env.js";
 import { deleteMediaUrl } from "../lib/media.js";
 import { shapeListing, likePattern, IMAGES_SQL } from "../lib/listings.js";
@@ -232,18 +232,84 @@ admin.post("/listings/:id/feature", async (c) => {
   return c.json({ success: true, listing: shapeListing(listing) });
 });
 
-// POST /api/admin/listings/:id/approve — makes a listing active and clears
-// any flag raised against it.
+// Why a moderator hid or removed a listing — told to the seller in their
+// language. Body { reason } of the hide and delete routes; default "other".
+export const MODERATION_REASONS = {
+  scam: ["it looks like a scam or a misleading offer", "ის თაღლითობას ან შეცდომაში შემყვან შეთავაზებას ჰგავს"],
+  prohibited: ["it offers an item that isn't allowed on Cosmeo", "მასში Cosmeo-ზე აკრძალული ნივთია"],
+  photos: ["its photos are not real photos of the item (stock or someone else's photos)", "მისი ფოტოები ნივთის რეალური ფოტოები არ არის (ინტერნეტიდან ან სხვისი ფოტოებია)"],
+  duplicate: ["it repeats another listing", "ის სხვა განცხადებას იმეორებს"],
+  other: ["it breaks the marketplace rules", "ის მარკეტფლეისის წესებს არღვევს"],
+};
+async function readReason(c) {
+  const { reason } = await readJson(c);
+  return Object.hasOwn(MODERATION_REASONS, reason) ? reason : "other";
+}
+
+// GET /api/admin/listings/:id — one listing in ANY state (hidden, waiting for
+// payment, banned seller, deleted), with its seller and open reports, so a
+// moderator can check a report. Reading is not logged; changes are.
+admin.get("/listings/:id", async (c) => {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const row = await c.env.DB.prepare(
+    `SELECT l.*, s.username AS seller_username, s.avatar_url AS seller_avatar, s.is_banned AS seller_is_banned,
+            ${IMAGES_SQL},
+            (SELECT count(*) FROM reports r WHERE r.listing_id = l.id AND r.status = 'open') AS open_reports
+     FROM listings l LEFT JOIN users s ON s.id = l.seller_id WHERE l.id = ?1`
+  ).bind(id).first();
+  if (!row) return c.json({ error: "Listing not found" }, 404);
+  return c.json(shapeListing(row));
+});
+
+// POST /api/admin/listings/:id/hide — body { reason }: hides a listing from
+// everyone but its seller while it is checked (is_flagged). The seller is told why.
+admin.post("/listings/:id/hide", async (c) => {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const reason = await readReason(c);
+  const db = c.env.DB;
+  const listing = await db.prepare("SELECT id, title, seller_id FROM listings WHERE id = ?1 AND status <> 'deleted'").bind(id).first();
+  if (!listing) return c.json({ error: "Listing not found" }, 404);
+  const visible = "EXISTS (SELECT 1 FROM listings WHERE id = ?6 AND status <> 'deleted' AND is_flagged = 0)";
+  const [en, ka] = MODERATION_REASONS[reason];
+  const results = await db.batch([
+    logStmt(c, { action: "listing_hide", targetType: "listing", targetId: id, detail: reason, onlyIf: { sql: visible, params: [id] } }),
+    db.prepare(
+      `INSERT INTO notifications (user_id, type, message_en, message_ka, link)
+       SELECT ?1, 'listing_hidden', ?2, ?3, ?4
+       WHERE EXISTS (SELECT 1 FROM users WHERE id = ?1 AND deleted_at IS NULL)
+         AND EXISTS (SELECT 1 FROM listings WHERE id = ?5 AND status <> 'deleted' AND is_flagged = 0)`
+    ).bind(
+      listing.seller_id,
+      `Your listing "${listing.title}" is hidden while our moderators check it, because ${en}. Other members can't see it for now.`,
+      `შენი განცხადება „${listing.title}“ დროებით დამალულია, სანამ მოდერატორები შეამოწმებენ, რადგან ${ka}. ჯერჯერობით სხვები მას ვერ ხედავენ.`,
+      `/item/${id}`, id
+    ),
+    db.prepare("UPDATE listings SET is_flagged = 1 WHERE id = ?1 AND status <> 'deleted' RETURNING id, title, is_flagged").bind(id),
+  ]);
+  const updated = results.at(-1).results[0];
+  if (!updated) return c.json({ error: "Listing not found" }, 404);
+  return c.json({ success: true, listing: shapeListing(updated) });
+});
+
+// POST /api/admin/listings/:id/approve — "this listing is fine": shows it
+// again (clears the moderation flag) and closes the open reports about it as
+// dismissed, so they can't hide it again straight away. Its own status
+// (live / sold / waiting for payment) is left as it is.
 admin.post("/listings/:id/approve", async (c) => {
   const id = parseId(c);
   if (!id) return invalidId(c);
   const db = c.env.DB;
+  const live = "EXISTS (SELECT 1 FROM listings WHERE id = ?6 AND status <> 'deleted')";
   const results = await db.batch([
-    logStmt(c, {
-      action: "listing_approve", targetType: "listing", targetId: id,
-      onlyIf: { sql: "EXISTS (SELECT 1 FROM listings WHERE id = ?6 AND status <> 'deleted')", params: [id] },
-    }),
-    db.prepare("UPDATE listings SET status = 'active', is_active = 1, is_flagged = 0 WHERE id = ?1 AND status <> 'deleted' RETURNING *").bind(id),
+    logStmt(c, { action: "listing_approve", targetType: "listing", targetId: id, onlyIf: { sql: live, params: [id] } }),
+    db.prepare(
+      `UPDATE reports SET status = 'dismissed', resolution_note = 'Listing checked and approved by a moderator.',
+              reviewed_at = ?2, reviewed_by = ?3
+       WHERE listing_id = ?1 AND status = 'open' AND EXISTS (SELECT 1 FROM listings WHERE id = ?1 AND status <> 'deleted')`
+    ).bind(id, new Date().toISOString(), c.get("userId")),
+    db.prepare("UPDATE listings SET is_flagged = 0 WHERE id = ?1 AND status <> 'deleted' RETURNING *").bind(id),
   ]);
   const listing = results.at(-1).results[0];
   if (!listing) return c.json({ error: "Listing not found" }, 404);
@@ -257,15 +323,17 @@ admin.delete("/listings/:id", async (c) => {
   const id = parseId(c);
   if (!id) return invalidId(c);
   const db = c.env.DB;
+  const reason = await readReason(c);
   const listing = await db.prepare("SELECT id, title, seller_id FROM listings WHERE id = ?1 AND status <> 'deleted'").bind(id).first();
   if (!listing) return c.json({ error: "Listing not found" }, 404);
   const imageUrls = (await db.prepare("SELECT image_url FROM listing_images WHERE listing_id = ?1").bind(id).all()).results.map((r) => r.image_url);
+  const [reasonEn, reasonKa] = MODERATION_REASONS[reason];
 
   // One transaction: every guarded statement runs only while the listing is
   // still undeleted, then the delete itself goes last (see logStmt).
   const live = "EXISTS (SELECT 1 FROM listings WHERE id = ?6 AND status <> 'deleted')";
   const statements = [
-    logStmt(c, { action: "listing_delete", targetType: "listing", targetId: id, detail: listing.title, onlyIf: { sql: live, params: [id] } }),
+    logStmt(c, { action: "listing_delete", targetType: "listing", targetId: id, detail: `${reason}: ${listing.title}`, onlyIf: { sql: live, params: [id] } }),
     db.prepare("DELETE FROM listing_images WHERE listing_id = ?1 AND EXISTS (SELECT 1 FROM listings WHERE id = ?1 AND status <> 'deleted')").bind(id),
   ];
   if (listing.seller_id) {
@@ -276,8 +344,8 @@ admin.delete("/listings/:id", async (c) => {
          AND EXISTS (SELECT 1 FROM listings WHERE id = ?4 AND status <> 'deleted')`
     ).bind(
       listing.seller_id,
-      `Your listing "${listing.title}" was removed by our moderation team for violating our marketplace guidelines. Reminder: all listing photos must be real photos of the actual item — no stock or stolen images ("Real Photos Only" policy).`,
-      `შენი განცხადება "${listing.title}" წაიშალა, რადგან წესებს არღვევდა. შეგახსენებ: ყველა ფოტო უნდა იყოს ნივთის რეალური ფოტო — სხვისი ან ინტერნეტიდან აღებული ფოტოები არ შეიძლება ("მხოლოდ რეალური ფოტოები").`,
+      `Your listing "${listing.title}" was removed by our moderators, because ${reasonEn}. If you think this is a mistake, write to hello@cosmeo.shop.`,
+      `შენი განცხადება „${listing.title}“ მოდერატორებმა წაშალეს, რადგან ${reasonKa}. თუ ფიქრობ, რომ შეცდომაა, მოგვწერე: hello@cosmeo.shop.`,
       id
     ));
   }
@@ -305,7 +373,7 @@ admin.get("/users", async (c) => {
   params.push(limit, offset);
   const { results } = await c.env.DB.prepare(
     `SELECT u.id, u.username, u.email, u.avatar_url, u.is_admin, u.is_verified, u.is_banned,
-            u.warning_count, u.sales_count, u.rating, u.review_count, u.created_at, u.access_status, u.account_type,
+            u.warning_count, ${salesCountSql("u")} AS sales_count, u.rating, u.review_count, u.created_at, u.access_status, u.account_type,
             (SELECT count(*) FROM listings WHERE seller_id = u.id AND status <> 'deleted') AS listings_count
      FROM users u
      WHERE ${where.join(" AND ")}
@@ -418,6 +486,47 @@ admin.get("/reports", async (c) => {
 admin.get("/reports/reasons", async (c) => {
   const { results } = await c.env.DB.prepare("SELECT DISTINCT reason FROM reports ORDER BY reason").all();
   return c.json(results.map((r) => r.reason));
+});
+
+// GET /api/admin/reports/:id/conversation — the chat a report points at, so
+// a moderator can check it. Only conversations attached to a report can be
+// opened this way (a member attaches it when reporting), and every opening is
+// written to the admin action log ("report_view_conversation").
+admin.get("/reports/:id/conversation", async (c) => {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const db = c.env.DB;
+  const report = await db.prepare("SELECT id, conversation_id FROM reports WHERE id = ?1").bind(id).first();
+  if (!report) return c.json({ error: "Report not found" }, 404);
+  if (!report.conversation_id) return c.json({ error: "This report has no conversation attached." }, 404);
+  const conv = await db.prepare(
+    `SELECT cv.id, cv.listing_id, l.title AS listing_title,
+            cv.buyer_id, b.username AS buyer_username, cv.seller_id, s.username AS seller_username
+     FROM conversations cv
+     LEFT JOIN listings l ON l.id = cv.listing_id
+     LEFT JOIN users b ON b.id = cv.buyer_id
+     LEFT JOIN users s ON s.id = cv.seller_id
+     WHERE cv.id = ?1`
+  ).bind(report.conversation_id).first();
+  if (!conv) return c.json({ error: "Conversation not found" }, 404);
+  await logStmt(c, {
+    action: "report_view_conversation", targetType: "report", targetId: id, detail: `conversation ${conv.id}`,
+  }).run();
+  const { results } = await db.prepare(
+    `SELECT m.id, m.sender_id, m.body, m.created_at, u.username AS sender_username,
+            (SELECT json_group_array(json_object('url', ma.image_url, 'thumbUrl', ma.thumb_url))
+               FROM message_attachments ma WHERE ma.message_id = m.id) AS attachments
+     FROM messages m LEFT JOIN users u ON u.id = m.sender_id
+     WHERE m.conversation_id = ?1
+     ORDER BY m.created_at, m.id
+     LIMIT 1000`
+  ).bind(conv.id).all();
+  const messages = results.map((m) => {
+    let attachments = [];
+    try { attachments = JSON.parse(m.attachments || "[]"); } catch { /* none */ }
+    return { ...m, attachments };
+  });
+  return c.json({ conversation: conv, messages });
 });
 
 // PATCH /api/admin/reports/:id — body { status: "resolved"|"ignored", resolution_note? }

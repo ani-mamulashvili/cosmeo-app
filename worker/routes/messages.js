@@ -21,7 +21,7 @@
 //   - No messages either way between two members when one blocked the other
 //     (worker/routes/blocks.js); the inbox marks people you blocked.
 import { Hono } from "hono";
-import { bool, first, all } from "../lib/db.js";
+import { bool, first, all, salesCountSql } from "../lib/db.js";
 import { hitLimit } from "../lib/rateLimit.js";
 import { mediaKeyFromUrl, mediaUrlForKey } from "../lib/media.js";
 import { UPLOAD_KEY_RE } from "../lib/listings.js";
@@ -123,7 +123,7 @@ messages.get("/conversations", async (c) => {
             CASE WHEN c.buyer_id = ?1 THEN c.seller_id ELSE c.buyer_id END AS other_user_id,
             CASE WHEN ou.deleted_at IS NOT NULL THEN 'Deleted User' ELSE ou.username END AS other_username,
             CASE WHEN ou.deleted_at IS NOT NULL THEN NULL ELSE ou.avatar_url END AS other_avatar,
-            ou.created_at AS other_created_at, ou.sales_count AS other_sales,
+            ou.created_at AS other_created_at, ${salesCountSql("ou")} AS other_sales,
             lm.body AS last_body,
             lm.created_at AS last_message_at,
             EXISTS (SELECT 1 FROM message_attachments ma WHERE ma.message_id = lm.id) AS last_has_photo,
@@ -150,15 +150,28 @@ messages.get("/conversations", async (c) => {
   );
 });
 
+// ── GET /api/messages/unread-count — for the badge on the Messages tab ───────
+// { unread }: messages addressed to me that I haven't read, in all chats.
+// Much cheaper than loading the whole inbox every time the badge refreshes.
+messages.get("/unread-count", async (c) => {
+  const row = await first(c.env.DB,
+    "SELECT count(*) AS n FROM messages WHERE recipient_id = ?1 AND is_read = 0", c.get("userId"));
+  return c.json({ unread: Number(row?.n) || 0 });
+});
+
 // ── GET /api/messages/conversations/:id — messages of one conversation ───────
 // Marks the messages addressed to the caller as read (after reading them, as
 // before: the response still shows them as unread once).
+// ?after=<message id>: only messages newer than that one (the open chat page
+// asks for these every few seconds to show new messages as they arrive).
 messages.get("/conversations/:id", async (c) => {
   const id = parseId(c.req.param("id"));
   if (!id) return c.json({ error: "Not found" }, 404);
   const userId = c.get("userId");
   const conv = await first(c.env.DB, "SELECT id FROM conversations WHERE id = ?1 AND (buyer_id = ?2 OR seller_id = ?2)", id, userId);
   if (!conv) return c.json({ error: "Not found" }, 404);
+  const after = c.req.query("after") != null ? parseId(c.req.query("after")) : null;
+  if (c.req.query("after") != null && !after) return c.json({ error: "Invalid message id" }, 400);
 
   const rows = await all(
     c.env.DB,
@@ -171,14 +184,17 @@ messages.get("/conversations/:id", async (c) => {
                         WHERE message_id = m.id ORDER BY id) ma) AS attachments
        FROM messages m
        JOIN users u ON u.id = m.sender_id
-       WHERE m.conversation_id = ?1
+       WHERE m.conversation_id = ?1 AND m.id > ?2
        ORDER BY m.created_at DESC, m.id DESC
        LIMIT ${MAX_MESSAGES_RETURNED})
      ORDER BY created_at ASC, id ASC`,
-    id
+    id, after ?? 0
   );
-  await c.env.DB.prepare("UPDATE messages SET is_read = 1 WHERE conversation_id = ?1 AND recipient_id = ?2 AND is_read = 0")
-    .bind(id, userId).run();
+  // Nothing new while polling: nothing to mark as read either.
+  if (!after || rows.length) {
+    await c.env.DB.prepare("UPDATE messages SET is_read = 1 WHERE conversation_id = ?1 AND recipient_id = ?2 AND is_read = 0")
+      .bind(id, userId).run();
+  }
   return c.json(rows.map((r) => shapeMessage(r)));
 });
 

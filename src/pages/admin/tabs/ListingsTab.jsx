@@ -1,14 +1,26 @@
-// Admin dashboard → Listings: search, feature, approve and delete listings.
+// Admin dashboard → Listings: feature, hide (while checking), show again and
+// delete listings. Hide and delete tell the seller the chosen reason.
 
 import { useState, useEffect } from "react";
-import { Package, Star, Trash2, CheckCircle2, RefreshCw } from "lucide-react";
+import { Package, Star, Trash2, CheckCircle2, RefreshCw, EyeOff, ExternalLink } from "lucide-react";
+import { Link } from "wouter";
 import { api } from "@/lib/api";
 import { getThumbUrl } from "@/lib/imageUtils";
 import { useConfirm, confirmDeleteListing, formatDate, ActionBtn } from "@/pages/admin/adminUi";
 
+// The reason the seller is told (worker/routes/admin.js → MODERATION_REASONS).
+const REASONS = [
+  { id: "scam", label: "თაღლითობა / შეცდომაში შემყვანი" },
+  { id: "prohibited", label: "აკრძალული ნივთი" },
+  { id: "photos", label: "არარეალური / სხვისი ფოტოები" },
+  { id: "duplicate", label: "დუბლიკატი" },
+  { id: "other", label: "სხვა წესის დარღვევა" },
+];
+
 export function ListingsTab({ toast }) {
   const [confirmEl, ask] = useConfirm();
   const [filter, setFilter] = useState("all");
+  const [reason, setReason] = useState("other");
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
@@ -45,8 +57,21 @@ export function ListingsTab({ toast }) {
     setBusyId(listing.id + "-approve");
     try {
       await api.admin.approveListing(listing.id);
-      setListings(prev => prev.map(l => l.id === listing.id ? { ...l, status: "active", is_active: true, is_flagged: false } : l));
-      toast({ title: "დამტკიცებულია" });
+      setListings(prev => prev.map(l => l.id === listing.id ? { ...l, is_flagged: false } : l));
+      toast({ title: "განცხადება ისევ ჩანს; მისი ღია საჩივრები დაიხურა" });
+    } catch (err) {
+      toast({ title: "შეცდომა", description: err.message, variant: "destructive" });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function hide(listing) {
+    setBusyId(listing.id + "-hide");
+    try {
+      await api.admin.hideListing(listing.id, reason);
+      setListings(prev => prev.map(l => l.id === listing.id ? { ...l, is_flagged: true } : l));
+      toast({ title: "განცხადება დამალულია; გამყიდველს მიზეზი ეცნობა" });
     } catch (err) {
       toast({ title: "შეცდომა", description: err.message, variant: "destructive" });
     } finally {
@@ -58,7 +83,7 @@ export function ListingsTab({ toast }) {
     if (!(await ask(confirmDeleteListing(listing.title)))) return;
     setBusyId(listing.id + "-delete");
     try {
-      await api.admin.deleteListing(listing.id);
+      await api.admin.deleteListing(listing.id, reason);
       setListings(prev => prev.filter(l => l.id !== listing.id));
       toast({ title: "განცხადება წაშლილია" });
     } catch (err) {
@@ -74,8 +99,7 @@ export function ListingsTab({ toast }) {
       <div className="flex items-center gap-2 flex-wrap">
         {[
           { id: "all", label: "ყველა" },
-          { id: "pending", label: "მოლოდინში" },
-          { id: "reported", label: "საეჭვო" },
+          { id: "reported", label: "დამალული / საეჭვო" },
         ].map(f => (
           <button
             key={f.id}
@@ -87,7 +111,18 @@ export function ListingsTab({ toast }) {
             {f.label}
           </button>
         ))}
-        <button onClick={load} className="ml-auto h-8 w-8 rounded-xl bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors">
+        <label className="ml-auto flex items-center gap-2 text-[12px] font-bold text-muted-foreground">
+          გამყიდველს ეცნობება მიზეზი:
+          <select
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            data-testid="admin-moderation-reason"
+            className="h-8 rounded-xl border border-border bg-card px-2 text-[12px] font-bold text-foreground"
+          >
+            {REASONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </select>
+        </label>
+        <button onClick={load} aria-label="განახლება" className="h-8 w-8 rounded-xl bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors">
           <RefreshCw size={14} className={loading ? "animate-spin text-primary" : "text-muted-foreground"} />
         </button>
       </div>
@@ -110,14 +145,16 @@ export function ListingsTab({ toast }) {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-extrabold text-[14px] text-foreground truncate">{l.title}</p>
+                  <Link href={`/item/${l.id}`} className="font-extrabold text-[14px] text-foreground truncate hover:text-primary inline-flex items-center gap-1">
+                    {l.title}<ExternalLink size={11} className="shrink-0" />
+                  </Link>
                   {l.is_featured && (
                     <span className="flex items-center gap-1 text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800 px-2 py-0.5 rounded-full">
                       <Star size={10} className="fill-amber-500 text-amber-500" /> გამორჩეული
                     </span>
                   )}
                   {l.is_flagged && (
-                    <span className="text-[10px] font-bold bg-red-100 text-red-600 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800 px-2 py-0.5 rounded-full">დაფლაგირებული</span>
+                    <span className="text-[10px] font-bold bg-red-100 text-red-600 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800 px-2 py-0.5 rounded-full">დამალული</span>
                   )}
                 </div>
                 <p className="text-[12px] text-muted-foreground font-medium mt-0.5 flex items-center gap-1">
@@ -135,10 +172,20 @@ export function ListingsTab({ toast }) {
                   onClick={() => toggleFeature(l)}
                   testId={`button-feature-${l.id}`}
                 />
-                {(l.status === "pending" || l.is_flagged) && (
+                {!l.is_flagged && (
+                  <ActionBtn
+                    icon={<EyeOff size={14} />}
+                    label="დამალვა"
+                    color="bg-muted hover:bg-muted/70 text-foreground border border-border"
+                    busy={busyId === l.id + "-hide"}
+                    onClick={() => hide(l)}
+                    testId={`button-hide-listing-${l.id}`}
+                  />
+                )}
+                {l.is_flagged && (
                   <ActionBtn
                     icon={<CheckCircle2 size={14} />}
-                    label="დამტკიცება"
+                    label="ისევ ჩვენება"
                     color="bg-emerald-500 hover:bg-emerald-600 text-white"
                     busy={busyId === l.id + "-approve"}
                     onClick={() => approve(l)}

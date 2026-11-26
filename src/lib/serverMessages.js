@@ -148,6 +148,9 @@ const EXACT = {
   "Invalid status": "სტატუსი არასწორია",
   "Status must be resolved or ignored": "სტატუსი უნდა იყოს „მოგვარებულია“ ან „იგნორირებულია“",
   "Resolution note must be text of at most 1000 characters": "შენიშვნა უნდა იყოს მაქსიმუმ 1000 სიმბოლო",
+  "Too many emails requested. Please wait a while and try again.": "ძალიან ბევრი წერილი მოითხოვე. ცოტა ხანს მოიცადე და სცადე თავიდან.",
+  "This report has no conversation attached.": "ამ საჩივარს საუბარი არ ახლავს.",
+  "Invalid message id": "არასწორი მოთხოვნა",
   // Generic
   "Not found": "ვერ მოიძებნა",
   "Invalid id": "არასწორი მოთხოვნა",
@@ -172,6 +175,7 @@ const PATTERNS = [
   [/^Comment is too long \(maximum (\d+) characters\)\.$/, (n) => `კომენტარი ძალიან გრძელია (მაქსიმუმ ${n} სიმბოლო).`],
   [/^Message is too long \(maximum (\d+) characters\)\.$/, (n) => `შეტყობინება ძალიან გრძელია (მაქსიმუმ ${n} სიმბოლო).`],
   [/^Too many images\. Maximum (\d+) per listing\.$/, (n) => `ძალიან ბევრი ფოტო. მაქსიმუმ ${n} ერთ განცხადებაზე.`],
+  [/^Bio must be (\d+) characters or fewer$/, (n) => `ბიო უნდა იყოს მაქსიმუმ ${n} სიმბოლო`],
 ];
 
 // Returns the Georgian version of a server message, or the message unchanged.

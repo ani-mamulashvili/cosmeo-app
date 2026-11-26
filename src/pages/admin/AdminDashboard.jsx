@@ -91,7 +91,7 @@ export default function AdminDashboard() {
           />
           <KpiCard
             icon={<Flag size={20} className="text-white" />}
-            label="საეჭვო განცხადებები"
+            label="ღია საჩივრები"
             value={stats ? stats.openReports : "—"}
             gradient="bg-gradient-to-br from-blush to-blush"
             delay={0.1}

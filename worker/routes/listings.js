@@ -14,7 +14,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { validateListingTitle } from "../../shared/titleValidation.js";
-import { bool } from "../lib/db.js";
+import { bool, salesCountSql } from "../lib/db.js";
+import { viewerIsAdmin } from "../middleware/auth.js";
 import { IMAGES_SQL, FAVORITED_COUNT_SQL, shapeListing, likePattern, UPLOAD_KEY_RE } from "../lib/listings.js";
 import { mediaKeyFromUrl, deleteMediaUrl } from "../lib/media.js";
 import { MAX_IMAGES_PER_LISTING } from "./upload.js";
@@ -122,7 +123,8 @@ listings.get("/", async (c) => {
   const category = c.req.query("category") || "";
   const filter = c.req.query("filter") || "";
   const { limit, offset } = paging(c);
-  const where = ["l.is_active = 1", "l.status = 'active'", SELLER_VISIBLE];
+  // Listings hidden by moderation (is_flagged) never show in the catalog.
+  const where = ["l.is_active = 1", "l.status = 'active'", "l.is_flagged = 0", SELLER_VISIBLE];
   const params = [];
   if (search) {
     params.push(likePattern(search));
@@ -141,7 +143,15 @@ listings.get("/", async (c) => {
   if (/^[a-z_]+$/.test(brand)) { params.push(brand); where.push(`l.brand = ?${params.length}`); }
   // Listings tagged for one event (the event page).
   const eventId = parseId(c.req.query("event"));
-  if (eventId) { params.push(eventId); where.push(`l.event_id = ?${params.length}`, "l.is_flagged = 0"); }
+  if (eventId) { params.push(eventId); where.push(`l.event_id = ?${params.length}`); }
+  // City: the listing's own city, or the seller's when the listing has none.
+  const city = (c.req.query("city") || "").trim().slice(0, 100);
+  if (city) { params.push(city); where.push(`lower(coalesce(nullif(l.location, ''), u.location, '')) = lower(?${params.length})`); }
+  // Highest price: the sale price, or the per-day rental price for rent-only listings.
+  const maxPrice = Number(c.req.query("max_price"));
+  if (c.req.query("max_price") && Number.isFinite(maxPrice) && maxPrice >= 0) {
+    params.push(maxPrice); where.push(`coalesce(l.price, l.rent_price) <= ?${params.length}`);
+  }
   // Browse sends "rentals" / "sale" / "under50"; old display values still accepted.
   if (filter === "rentals" || filter === "Rentals") where.push("l.is_for_rent = 1");
   else if (filter === "sale" || filter === "For Sale") where.push("l.is_for_sale = 1");
@@ -217,7 +227,7 @@ listings.get("/:id", async (c) => {
   const row = await first(db,
     `SELECT l.*,
             u.username AS seller_username, u.avatar_url AS seller_avatar, u.rating AS seller_rating,
-            u.review_count AS seller_review_count, u.bio AS seller_bio, u.sales_count AS seller_sales, u.created_at AS seller_created_at,
+            u.review_count AS seller_review_count, u.bio AS seller_bio, ${salesCountSql("u")} AS seller_sales, u.created_at AS seller_created_at,
             u.location AS seller_location, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
             u.is_banned AS seller_is_banned, u.deleted_at AS seller_deleted_at,
             ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted,
@@ -227,17 +237,33 @@ listings.get("/:id", async (c) => {
      LEFT JOIN events ev ON ev.id = l.event_id
      WHERE l.id = ?1 AND l.status <> 'deleted'`, id, userId ?? 0);
   if (!row) return c.json({ error: "Listing not found" }, 404);
-  // A listing waiting to be paid for is only visible to its seller.
-  if (bool(row.awaiting_payment) && row.seller_id !== userId) return c.json({ error: "Listing not found" }, 404);
-  // A suspended (or deleted) seller's listing is only visible to that seller.
-  if ((bool(row.seller_is_banned) || row.seller_deleted_at) && row.seller_id !== userId) {
-    return c.json({ error: "Listing not found" }, 404);
+  const isOwner = row.seller_id === userId;
+  // Admins may look at everything below (to check reports); members may not.
+  const isAdmin = !isOwner && viewerIsAdmin(c);
+  const hidden =
+    bool(row.awaiting_payment) ||                       // waiting to be paid for
+    bool(row.is_flagged) ||                             // hidden by moderation
+    bool(row.seller_is_banned) || Boolean(row.seller_deleted_at); // suspended / deleted seller
+  if (hidden && !isOwner && !isAdmin) return c.json({ error: "Listing not found" }, 404);
+  // Views count real visitors only (not the seller, not admins).
+  if (!isOwner && !isAdmin) {
+    const views = db.prepare("UPDATE listings SET views = views + 1 WHERE id = ?1").bind(id).run()
+      .catch((err) => console.error("[listings] view count failed:", err?.message));
+    try { c.executionCtx.waitUntil(views); } catch { await views; }
   }
-  const views = db.prepare("UPDATE listings SET views = views + 1 WHERE id = ?1").bind(id).run()
-    .catch((err) => console.error("[listings] view count failed:", err?.message));
-  try { c.executionCtx.waitUntil(views); } catch { await views; }
+  // May this viewer rate the seller? Same rule as POST /api/reviews: a
+  // conversation about this listing in which both of them wrote.
+  let canReview = false;
+  if (userId && !isOwner) {
+    canReview = Boolean(await first(db,
+      `SELECT 1 AS ok FROM conversations cv
+       WHERE cv.listing_id = ?1 AND cv.buyer_id = ?2 AND cv.seller_id = ?3
+         AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = cv.id AND m.sender_id = cv.buyer_id)
+         AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = cv.id AND m.sender_id = cv.seller_id)
+       LIMIT 1`, id, userId, row.seller_id));
+  }
   const { seller_deleted_at: _omit, ...listing } = row;
-  return c.json(shapeListing(listing));
+  return c.json({ ...shapeListing(listing), can_review_seller: canReview });
 });
 
 // ── create ───────────────────────────────────────────────────────────────────

@@ -7,34 +7,50 @@ import { api } from "@/lib/api";
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
-const POLL_INTERVAL = 30_000;
+// The unread-messages badge refreshes once a minute, only while this tab is
+// visible, and only on phones (on computers this bar is hidden). Every check
+// is a request to the server, so idle open tabs must not keep asking.
+const POLL_INTERVAL = 60_000;
+const DESKTOP_QUERY = "(min-width: 768px)";
+
+function useIsPhone() {
+  const [isPhone, setIsPhone] = useState(() => !window.matchMedia?.(DESKTOP_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(DESKTOP_QUERY);
+    if (!mq) return undefined;
+    const onChange = () => setIsPhone(!mq.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
+  return isPhone;
+}
 
 export default function BottomNav() {
   const [location] = useLocation();
   const { t } = useTranslation();
   const { user } = useAuth();
   const [unreadCount, setUnreadCount] = useState(0);
+  const isPhone = useIsPhone();
   const timerRef = useRef(null);
-
-  async function fetchUnread() {
-    if (!user) { setUnreadCount(0); return; }
-    try {
-      const convs = await api.messages.conversations();
-      const total = (convs || []).reduce(
-        (sum, c) => sum + (Number(c.unread_count) || 0), 0
-      );
-      setUnreadCount(total);
-    } catch {
-      // Silently ignore — badge just won't update
-    }
-  }
+  const userId = user?.id;
 
   useEffect(() => {
+    if (!userId || !isPhone) { setUnreadCount(0); return undefined; }
+    async function fetchUnread() {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const { unread } = await api.messages.unreadCount();
+        setUnreadCount(Number(unread) || 0);
+      } catch {
+        // Silently ignore — badge just won't update
+      }
+    }
     fetchUnread();
     timerRef.current = setInterval(fetchUnread, POLL_INTERVAL);
-    return () => clearInterval(timerRef.current);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
-  }, [user]);
+    const onVisible = () => { if (document.visibilityState === "visible") fetchUnread(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(timerRef.current); document.removeEventListener("visibilitychange", onVisible); };
+  }, [userId, isPhone]);
 
   // Clear badge when user navigates to Messages
   useEffect(() => {

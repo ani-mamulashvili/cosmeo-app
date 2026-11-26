@@ -1,0 +1,9 @@
+# Cosmeo is invite-only for now: search engines may show the home page,
+# the terms and shared item / member links, nothing else.
+# At public launch, allow the catalog and add a sitemap.
+User-agent: *
+Allow: /$
+Allow: /terms
+Allow: /item/
+Allow: /u/
+Disallow: /

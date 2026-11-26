@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, SlidersHorizontal, X, ArrowUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -20,13 +20,32 @@ const SORTS = [
   { id: "price_desc", labelKey: "sort_price_desc" },
 ];
 
+// Listings per page; "Show more" loads the next page.
+const PAGE_SIZE = 24;
+
+// The catalog can be opened with ?search=… or ?category=… (e.g. from Home).
+function readUrlParams() {
+  try {
+    const p = new URLSearchParams(window.location.search);
+    return { search: (p.get("search") || "").slice(0, 100), category: p.get("category") || "" };
+  } catch {
+    return { search: "", category: "" };
+  }
+}
+
 export default function Browse() {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [urlParams] = useState(readUrlParams);
+  const [search, setSearch] = useState(urlParams.search);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlParams.search);
   const [activeFilter, setActiveFilter] = useState("all");
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  // Only the newest request may fill the list (an older, slower answer for a
+  // previous search must not overwrite it).
+  const requestRef = useRef(0);
 
   const [filterOpen, setFilterOpen] = useState(false);
   const [cityFilter, setCityFilter] = useState("");
@@ -39,9 +58,6 @@ export default function Browse() {
   const [appliedSize, setAppliedSize] = useState("");
   const [appliedBrand, setAppliedBrand] = useState("");
   const [sort, setSort] = useState("newest");
-
-  const searchParams = new URLSearchParams(window.location.search);
-  const initialCategory = searchParams.get("category");
 
   const FILTERS = [
     { id: "all",      label: t("all")      },
@@ -58,45 +74,66 @@ export default function Browse() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  // Every filter is applied by the server, so the results cover the whole
+  // catalog, not just the listings loaded so far.
+  const queryParams = useMemo(() => {
+    const params = { search: debouncedSearch };
+    if (urlParams.category) params.category = urlParams.category;
+    if (activeFilter === "rentals")  params.filter = "rentals";
+    if (activeFilter === "sale")     params.filter = "sale";
+    if (activeFilter === "under50")  params.filter = "under50";
+    if (activeFilter === "ships")    params.ships = "1";
+    // Listings store costumes under the "outfit" category (see Sell.jsx).
+    if (activeFilter === "costumes") params.category = "outfit";
+    if (activeFilter === "props")    params.category = "prop";
+    if (appliedSize)  params.size = appliedSize;
+    if (appliedBrand) params.brand = appliedBrand;
+    if (appliedCity)  params.city = appliedCity;
+    if (appliedMaxPrice) params.max_price = appliedMaxPrice;
+    if (sort !== "newest") params.sort = sort;
+    return params;
+  }, [debouncedSearch, urlParams.category, activeFilter, appliedSize, appliedBrand, appliedCity, appliedMaxPrice, sort]);
+
   useEffect(() => {
-    async function fetchListings() {
+    async function fetchFirstPage() {
+      const req = ++requestRef.current;
       setLoading(true);
       try {
-        const params = { search: debouncedSearch };
-        if (activeFilter === "rentals")  params.filter = "rentals";
-        if (activeFilter === "sale")     params.filter = "sale";
-        if (activeFilter === "under50")  params.filter = "under50";
-        if (activeFilter === "ships")    params.ships = "1";
-        // Listings store costumes under the "outfit" category (see Sell.jsx).
-        if (activeFilter === "costumes") params.category = "outfit";
-        if (activeFilter === "props")    params.category = "prop";
-        if (appliedSize)  params.size = appliedSize;
-        if (appliedBrand) params.brand = appliedBrand;
-        if (sort !== "newest") params.sort = sort;
-        const data = await api.listings.list(params);
+        const data = await api.listings.list({ ...queryParams, limit: PAGE_SIZE, offset: 0 });
+        if (req !== requestRef.current) return;
         setListings(data || []);
+        setHasMore((data || []).length === PAGE_SIZE);
       } catch (err) {
-        console.error("Failed to fetch listings", err);
+        if (req === requestRef.current) console.error("Failed to fetch listings", err);
       } finally {
-        setLoading(false);
+        if (req === requestRef.current) setLoading(false);
       }
     }
-    fetchListings();
-    window.addEventListener("kosmeo:listingChanged", fetchListings);
-    return () => window.removeEventListener("kosmeo:listingChanged", fetchListings);
-  }, [debouncedSearch, activeFilter, initialCategory, appliedSize, appliedBrand, sort]);
+    fetchFirstPage();
+    window.addEventListener("kosmeo:listingChanged", fetchFirstPage);
+    return () => window.removeEventListener("kosmeo:listingChanged", fetchFirstPage);
+  }, [queryParams]);
 
-  const displayed = useMemo(() => {
-    return listings.filter(l => {
-      const loc = (l.seller_location || l.location || "").toLowerCase();
-      if (appliedCity && loc !== appliedCity.toLowerCase()) return false;
-      if (appliedMaxPrice) {
-        const price = Number(l.price ?? l.rent_price ?? 0);
-        if (price > Number(appliedMaxPrice)) return false;
-      }
-      return true;
-    });
-  }, [listings, appliedCity, appliedMaxPrice]);
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    const req = requestRef.current;
+    setLoadingMore(true);
+    try {
+      const data = await api.listings.list({ ...queryParams, limit: PAGE_SIZE, offset: listings.length });
+      if (req !== requestRef.current) return;
+      setListings((prev) => {
+        const seen = new Set(prev.map((l) => l.id));
+        return [...prev, ...(data || []).filter((l) => !seen.has(l.id))];
+      });
+      setHasMore((data || []).length === PAGE_SIZE);
+    } catch (err) {
+      console.error("Failed to load more listings", err);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  const displayed = listings;
 
   const activeAdvCount = [appliedCity, appliedMaxPrice, appliedSize, appliedBrand].filter(Boolean).length;
   const hasActiveAdvFilters = activeAdvCount > 0;
@@ -189,7 +226,7 @@ export default function Browse() {
       <div className="flex-1 p-4 pt-6 md:max-w-6xl md:mx-auto md:w-full">
         <div className="flex items-center justify-between gap-3 mb-4 px-1">
           <p className="text-sm text-muted-foreground font-bold">
-            {displayed.length} {displayed.length === 1 ? t("result") : t("results")}
+            {displayed.length}{hasMore ? "+" : ""} {displayed.length === 1 && !hasMore ? t("result") : t("results")}
           </p>
           {/* Sort: a plain native picker — easy on phones */}
           <label className="relative flex items-center gap-1.5 h-9 pl-3 pr-3 rounded-full bg-card border border-border/70 text-[13px] font-bold text-foreground">
@@ -215,11 +252,29 @@ export default function Browse() {
               <ListingCard key={listing.id} listing={listing} index={i} />
             ))
           ) : (
-            <div className="col-span-2 py-20 text-center text-muted-foreground font-medium">
-              {t("noResults")}
+            <div className="col-span-2 sm:col-span-3 lg:col-span-4 py-20 text-center text-muted-foreground font-medium">
+              <p>{t("noResults")}</p>
+              {hasActiveAdvFilters && (
+                <button type="button" onClick={resetFilters} className="mt-3 text-sm font-bold text-primary hover:opacity-80">
+                  {t("browse_clear_filters")}
+                </button>
+              )}
             </div>
           )}
         </div>
+        {!loading && hasMore && (
+          <div className="flex justify-center pb-16 -mt-6">
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={loadingMore}
+              data-testid="browse-load-more"
+              className="h-12 px-8 rounded-2xl bg-primary/10 text-primary text-sm font-black hover:bg-primary/20 disabled:opacity-60 transition-colors"
+            >
+              {loadingMore ? t("browse_loading") : t("browse_show_more")}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── Filter Sheet ──────────────────────────────────────────── */}

@@ -767,5 +767,19 @@
   "welcomeBackBadge": "გამარჯობა",
   "brand_tagline": "cosmeo — საქართველოს ქოსფლეის მარკეტფლეისი",
   "al_attempts_logged": "უნებართვო შესვლის მცდელობები აღირიცხება.",
-  "pr_new_listing": "+ ახალი"
+  "pr_new_listing": "+ ახალი",
+  "notif_listing_hidden": "განცხადება დამალულია",
+  "err_page_title": "რაღაც შეფერხდა",
+  "err_page_body": "ეს გვერდი ვერ გამოჩნდა. განაახლე ან დაბრუნდი მთავარ გვერდზე.",
+  "err_page_reload": "განახლება",
+  "chat_photo_alt": "{{name}}-ის ფოტო",
+  "browse_show_more": "მეტის ნახვა",
+  "browse_loading": "იტვირთება…",
+  "browse_clear_filters": "ფილტრების გასუფთავება",
+  "home_search_all": "მთელ კატალოგში ძებნა",
+  "item_load_failed": "განცხადება ვერ ჩაიტვირთა",
+  "item_load_failed_body": "შეამოწმე ინტერნეტი და სცადე თავიდან.",
+  "item_not_found_body": "შესაძლოა, უკვე გაიყიდა, წაიშალა ან გამყიდველმა დამალა.",
+  "item_retry": "თავიდან ცდა",
+  "item_back_to_catalog": "კატალოგში დაბრუნება"
 }

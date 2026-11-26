@@ -21,9 +21,13 @@ import followsRoutes from "./routes/follows.js";
 import eventsRoutes from "./routes/events.js";
 import paymentsRoutes, { paymentsConfig } from "./routes/payments.js";
 import { sharePage, listingPreview, memberPreview } from "./lib/sharePreview.js";
+import { securityHeaders } from "./lib/securityHeaders.js";
 
 export function createApp() {
   const app = new Hono();
+
+  // Security headers on everything the Worker answers (lib/securityHeaders.js).
+  app.use("*", securityHeaders);
 
   // Public, no database.
   app.get("/api/health", (c) => c.json({ ok: true, ts: new Date().toISOString() }));

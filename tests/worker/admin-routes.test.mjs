@@ -222,7 +222,7 @@ await test("L3", "delete: soft delete, image rows + R2 files removed, seller not
   const n = await allRows("SELECT user_id, type, message_en FROM notifications");
   assert.equal(n.length, 1); assert.equal(n[0].user_id, seller.id); assert.equal(n[0].type, "listing_removed"); assert.match(n[0].message_en, /Flagged cape/);
   assert.equal((await one("SELECT count(*) AS n FROM messages")).n, 1, "chat history kept");
-  assert.deepEqual((await logs()).map((x) => [x.action, x.target_id, x.detail]), [["listing_delete", L1, "Flagged cape"]]);
+  assert.deepEqual((await logs()).map((x) => [x.action, x.target_id, x.detail]), [["listing_delete", L1, "other: Flagged cape"]]);
   assert.equal((await A("DELETE", `/listings/${L1}`)).status, 404);
   assert.equal((await logs()).length, 1); assert.equal((await one("SELECT count(*) AS n FROM notifications")).n, 1);
 });

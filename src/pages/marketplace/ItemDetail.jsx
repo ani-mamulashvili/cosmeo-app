@@ -19,6 +19,7 @@ import AccountTypeBadge from "@/components/AccountTypeBadge";
 import MemberSince from "@/components/MemberSince";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { payNow } from "@/lib/payNow";
+import { canGoBackInApp } from "@/lib/navHistory";
 import { formatEventDates } from "@/lib/events";
 import { ImageGallery } from "@/pages/marketplace/item/ImageGallery";
 import { CONDITION_KEYS, labelFor } from "@/pages/marketplace/item/detailParts";
@@ -49,21 +50,31 @@ export default function ItemDetail() {
   const likeBusy = useRef(false);
   const [soldPending, setSoldPending] = useState(false);
 
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     async function fetchListing() {
       try {
         setLoading(true);
+        setError(null);
         const data = await api.listings.get(id);
         setListing(data);
         setIsLiked(data.is_favorited || false);
       } catch (err) {
-        setError(err.message);
+        // 404 = gone or hidden; anything else = connection or server trouble.
+        setError(err.status === 404 ? "not_found" : "failed");
       } finally {
         setLoading(false);
       }
     }
     if (id) fetchListing();
-  }, [id]);
+  }, [id, reloadKey]);
+
+  // "Back" leaves the site when the item was opened from a shared link, so
+  // then go to the catalog instead.
+  const goBack = () => {
+    if (canGoBackInApp()) window.history.back();
+    else setLocation("/browse");
+  };
 
   if (loading) {
     return (
@@ -84,7 +95,23 @@ export default function ItemDetail() {
   }
 
   if (error || !listing) {
-    return <div className="p-8 text-center text-foreground font-bold">{t("itemNotFound")}</div>;
+    const failed = error === "failed";
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-8 text-center">
+        <p className="text-lg font-black text-foreground">{failed ? t("item_load_failed") : t("itemNotFound")}</p>
+        <p className="max-w-sm text-sm font-medium text-muted-foreground">{failed ? t("item_load_failed_body") : t("item_not_found_body")}</p>
+        <div className="mt-2 flex flex-wrap justify-center gap-3">
+          {failed && (
+            <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="rounded-2xl btn-lavender px-5 py-2.5 text-sm font-bold">
+              {t("item_retry")}
+            </button>
+          )}
+          <button type="button" onClick={() => setLocation("/browse")} className="rounded-2xl bg-primary/10 px-5 py-2.5 text-sm font-bold text-primary hover:bg-primary/20">
+            {t("item_back_to_catalog")}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const isOwner = !!(user && listing && user.id === listing.seller_id);
@@ -259,7 +286,9 @@ export default function ItemDetail() {
     </div>
     </div>
   ) : isSold ? (
-    user && listing.seller_id !== user.id ? (
+    // Only someone who actually talked with the seller about this item may
+    // rate them (the server checks the same rule: can_review_seller).
+    user && listing.seller_id !== user.id && listing.can_review_seller ? (
       <motion.button
         whileTap={{ scale: 0.97 }}
         onClick={() => setRateSellerOpen(true)}
@@ -316,7 +345,7 @@ export default function ItemDetail() {
           gallery below never has to fight for contrast against controls. */}
       <div className="flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8 lg:py-4">
         <button
-          onClick={() => window.history.back()}
+          onClick={goBack}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-foreground hover:scale-105 transition-transform"
         >
           <ChevronLeft className="h-6 w-6" />
