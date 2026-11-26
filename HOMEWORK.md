@@ -1,6 +1,6 @@
 > **Private repository only.** This file describes accounts and next steps (no passwords or keys). Remove it before ever making this repository public.
 
-# Cosmeo — homework & handover (updated 26 Nov 2026, deployed as `c1f4f76e`: step 1, cleanup, reorganization, blocking, list batches 1–3, payments (off), cover photos and picture check, follow, events + sorting, new look merged)
+# Cosmeo — homework & handover (updated 26 Nov 2026, deployed as `ada2abac`: step 1, cleanup, reorganization, blocking, list batches 1–3, payments (off), cover photos and picture check, follow, events + sorting, new look, site colours choice, header photo, Terms layout, ქოსფლეი spelling)
 
 
 ## Where things are
@@ -11,17 +11,16 @@
 - **Website:** https://www.cosmeo.shop (cosmeo.shop redirects to www with a 301 rule).
   Admin sign-in: https://www.cosmeo.shop/secret-admin-gate
 - **Cloudflare:** Worker `cosmeo`, D1 `cosmeo`, R2 `cosmeo-media-prod`. Version URLs (preview URLs) are OFF.
-- **Live version right now:** `c1f4f76e` (deployed 26 Nov ~01:23 UTC from `main` @ `c51ed4e`, from the home PC).
-  Everything under "Done" below is live, items 1–25 (payments stay switched off, waitlist still on). Database updates
-  `0006`–`0012` applied to the live database just before (restore point taken 01:21:53 UTC; bookmark
-  `0000001e-00000000-0000512f-2d58b7ef2265a98b146d2593da5431cf`). Lint 0 problems, 13 of 13 test suites passed.
-  Checked after deploy: `/api/health` ok, home page loads, cosmeo.shop → www 301, member link previews work,
-  `cosmeo.kosmeo.workers.dev` now 404, custom domains + daily schedule (03:17 UTC) in place.
-  Not yet checked (needs sign-in on the phone): the list in homework 1.
-  Previous version for rollback: `e26922ed` (before that: `491efb5b`). A code rollback keeps the `0006`–`0012`
-  database changes, which is fine (they only add columns/tables).
-- **Waiting to be deployed:** items 26–29 below are in `main` but NOT live yet (no database update needed —
-  just the normal deploy steps in homework 1).
+- **Live version right now:** `ada2abac` (deployed 26 Nov ~02:20 UTC from `main` @ `478f019`, from the home PC).
+  Everything under "Done" below is live, items 1–29 (payments stay switched off, waitlist still on). No database
+  update in this deploy. Lint 0 problems, 13 of 13 test suites passed. Checked after deploy: `/api/health` ok, home
+  page loads with the new tab title "ქოსფლეის მარკეტფლეისი", classic-colours styles present, cosmeo.shop → www 301,
+  member link previews work, `cosmeo.kosmeo.workers.dev` 404, custom domains + daily schedule (03:17 UTC) in place.
+  Not yet checked (needs sign-in): the list in homework 1, Settings → "საიტის ფერები", the photo in the top bar on a
+  computer, the Safety & Terms page on a computer.
+  Previous version for rollback: `c1f4f76e` (before that: `e26922ed`). Database updates `0006`–`0012` went live
+  with `c1f4f76e` (restore point before them: 26 Nov 01:21:53 UTC, bookmark
+  `0000001e-00000000-0000512f-2d58b7ef2265a98b146d2593da5431cf`); a code rollback keeps them, which is fine.
 
 ## Done today
 1. www.cosmeo.shop and cosmeo.shop connected to the Worker; old Vercel DNS records removed; redirect rule created.
@@ -106,17 +105,17 @@
     tapping the logo goes home; full three-colour gradient only on Sell / Publish / event / waitlist / sign-in
     buttons and the desktop hero, other buttons plain lavender; "night at a convention" dark mode; all screens pass
     contrast in light and dark; 5 text sizes + headline font (Fredoka + Noto Sans Georgian); Georgian texts use "შენ".
-26. Site colours choice (26 Nov, in `main`, not live): Settings → "საიტის ფერები" lets each member pick the new
+26. Site colours choice (26 Nov, live in `ada2abac`): Settings → "საიტის ფერები" lets each member pick the new
     look or **Classic** (the original violet → pink, white button text, old day/night colours, violet → pink logo,
     Nunito headlines). Same layout and features; saved on that device only, like light/dark. Waitlist / sign-in
     pages and app icons stay in the new look.
-27. Fix (26 Nov, in `main`, not live): on computer screens the round button at the top right always showed the first
+27. Fix (26 Nov, live in `ada2abac`): on computer screens the round button at the top right always showed the first
     letter; it now shows the profile photo and changes right after Settings → Save (phones already did).
-28. Safety & Terms page on computer screens (26 Nov, in `main`, not live): no longer stretched edge to edge —
+28. Safety & Terms page on computer screens (26 Nov, live in `ada2abac`): no longer stretched edge to edge —
     centred column; Safety tab in two columns (guides + meetup places left, quick tips + trust box right); Terms
     tab one readable column. Phones unchanged. Note: the "Trust Tiers" box still describes Bronze / Silver / Gold
     medals that the site doesn't have yet (planned ranks: Newbie, Hero, Champion, Legend) — reword or hide.
-29. Georgian terminology (26 Nov, in `main`, not live): **ქოსფლეი / ქოსფლეიერი** everywhere (old კოსპლეი /
+29. Georgian terminology (26 Nov, live in `ada2abac`): **ქოსფლეი / ქოსფლეიერი** everywhere (old კოსპლეი /
     კოსპლეერი forms gone) and **მარკეტფლეისი** for "marketplace" everywhere (owner's choice) — site texts,
     browser tab title, link previews, message emails.
 
@@ -130,7 +129,7 @@
    (Already checked: https://cosmeo.kosmeo.workers.dev no longer opens the site.)
    For future deploys (PowerShell, one command at a time):
    `cd C:\Users\Ani\Documents\GitHub\cosmeo-private` → `git pull` → `npm.cmd ci` → `npm.cmd run lint` → `npm.cmd run build` → `npm.cmd run test:worker` → `npx.cmd wrangler deploy`
-   Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → pick the previous version (now `e26922ed`) → Rollback.
+   Roll back if needed: Cloudflare → Workers & Pages → cosmeo → Deployments → pick the previous version (now `c1f4f76e`) → Rollback.
    If a new file appears in `migrations/`, FIRST take a restore point (`npx.cmd wrangler d1 time-travel info cosmeo`,
    note the bookmark), then run `npx.cmd wrangler d1 migrations apply cosmeo --remote` (live database — ask first).
    (Deploying from the cloud workspace is not possible: its proxy breaks Cloudflare's asset upload.)
