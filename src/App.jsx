@@ -289,9 +289,14 @@ function DesktopNav() {
         <ThemeToggle />
         {user && <NotificationBell />}
         {user ? (
-          <Link href="/profile">
-            <div className="h-9 w-9 rounded-full btn-lavender flex items-center justify-center font-black text-sm cursor-pointer hover:opacity-90 transition-opacity">
-              {user.username?.charAt(0).toUpperCase()}
+          <Link href="/profile" aria-label={t("profile")} data-testid="desktop-nav-avatar">
+            <div className="h-9 w-9 rounded-full btn-lavender flex items-center justify-center font-black text-sm cursor-pointer hover:opacity-90 transition-opacity overflow-hidden">
+              {/* Profile picture when there is one (updates right after Settings → Save), else the first letter */}
+              {user.avatar_url ? (
+                <img src={user.avatar_url} alt={user.username} className="h-9 w-9 rounded-full object-cover" />
+              ) : (
+                user.username?.charAt(0).toUpperCase()
+              )}
             </div>
           </Link>
         ) : (
