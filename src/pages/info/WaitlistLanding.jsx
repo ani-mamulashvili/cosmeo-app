@@ -228,6 +228,13 @@ export default function WaitlistLanding() {
         ))}
       </div>
 
+      {/* ── Scrollable content ───────────────────────────────────────────
+          The background above stays still; the content scrolls, so on short
+          screens (small phones, 768px-tall laptops) the waitlist button and the
+          "Sign in" link are never cut off. On tall screens it stays centred. */}
+      <div className="absolute inset-0 z-10 overflow-y-auto overscroll-contain no-scrollbar" data-testid="waitlist-scroll">
+      <div className="flex min-h-full flex-col">
+
       {/* ── Top bar ───────────────────────────────────────────────────── */}
       <div className="relative z-10 flex items-center justify-between px-6 pt-6">
         <div className="logo-night"><Logo size="sm" /></div>
@@ -417,6 +424,8 @@ export default function WaitlistLanding() {
         >
           {t("brand_tagline")}
         </p>
+      </div>
+      </div>
       </div>
 
       {/* ── Keyframes ─────────────────────────────────────────────────── */}

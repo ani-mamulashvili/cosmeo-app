@@ -1,4 +1,5 @@
 import { Link, useLocation } from "wouter";
+import { cityLabel } from "@/components/CityPicker";
 import { Heart, Star, MapPin, Package, Truck, CalendarCheck } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -176,7 +177,7 @@ export default function ListingCard({ listing, index = 0, note = null }) {
               {city && (
                 <div className="flex items-center gap-0.5 min-w-0 shrink-0">
                   <MapPin className="h-2.5 w-2.5 text-muted-foreground shrink-0" />
-                  <span className="text-[10px] text-muted-foreground font-semibold truncate max-w-[64px]">{city}</span>
+                  <span className="text-[10px] text-muted-foreground font-semibold truncate max-w-[64px]">{cityLabel(city, t)}</span>
                 </div>
               )}
             </div>

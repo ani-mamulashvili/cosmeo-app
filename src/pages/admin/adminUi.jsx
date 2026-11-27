@@ -5,6 +5,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Ban, Clock } from "lucide-react";
 import ConfirmModal from "@/components/ConfirmModal";
+import { formatDayAndTime } from "@/lib/dates";
 
 // Promise-based confirmation for destructive moderation actions (delete
 // listing, ban user). Usage:
@@ -62,12 +63,10 @@ export const REASON_LABELS = {
   report_reason_other:        "სხვა",
 };
 
+// The admin dashboard is in Georgian: "27 ნოე 2026, 14:05".
 export function formatDate(ts) {
   if (!ts) return "—";
-  return new Date(ts).toLocaleString("en-GB", {
-    day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
+  return formatDayAndTime(ts, "ka") || "—";
 }
 
 export function Avatar({ username, avatarUrl, size = "h-9 w-9" }) {
@@ -131,8 +130,5 @@ export function ComingSoon() {
 
 export function fmtDate(ts) {
   if (!ts) return null;
-  return new Date(ts).toLocaleString("en-GB", {
-    day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
+  return formatDayAndTime(ts, "ka") || null;
 }

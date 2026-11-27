@@ -192,6 +192,12 @@ await test("L1", "listings: deleted hidden; newest first; images ordered by sort
   for (const k of ["is_for_sale", "is_for_rent", "is_active", "is_flagged", "is_featured", "seller_is_banned"]) assert.equal(typeof f[k], "boolean", k);
   assert.equal(f.seller_username, "seller"); assert.deepEqual(r.body.find((l) => l.id === L2).images, []);
   assert.deepEqual((await A("GET", "/listings?filter=reported")).body.map((l) => l.id), [L1]);
+  // A listing with an OPEN member report counts as reported too; a closed report doesn't.
+  const reporter = (await one("INSERT INTO users (username, email) VALUES ('reporter', 'reporter@example.com') RETURNING id")).id;
+  const rep = (await one("INSERT INTO reports (reporter_id, listing_id, reason) VALUES (?1, ?2, 'report_reason_fake') RETURNING id", reporter, L2)).id;
+  assert.deepEqual((await A("GET", "/listings?filter=reported")).body.map((l) => l.id), [L2, L1], "open report → listed");
+  await exec("UPDATE reports SET status = 'resolved' WHERE id = ?1", rep);
+  assert.deepEqual((await A("GET", "/listings?filter=reported")).body.map((l) => l.id), [L1], "resolved report → no longer listed");
   assert.deepEqual((await A("GET", "/listings?filter=pending")).body, []);
   assert.equal((await A("GET", "/listings?filter=everything")).status, 400);
   assert.equal((await A("GET", "/listings?limit=1")).body.length, 1);

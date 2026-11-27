@@ -434,6 +434,26 @@ await test("B4", "catalog filters: size (XS–2XL) and brand; unknown values are
   assert.deepEqual(await ids("?size=2XL"), [d], "2XL works too");
 });
 
+await test("B5", "catalog filters: city (the listing's own, else the seller's) and max price, done on the server; paging with limit/offset", async () => {
+  await resetDb();
+  const s = await userWithToken("citymaker");
+  await exec("UPDATE users SET access_status = 'ADMIN', location = 'Kutaisi' WHERE id = ?1", s.id); // no 3-listing limit; profile city Kutaisi
+  const mk = async (extra) => (await call("POST", "/api/listings", validListing(await uploadPhotos(s.token, 1), extra), s.token)).body.id;
+  const tbilisi = await mk({ location: "Tbilisi", price: 40 });
+  const noCity = await mk({ location: "", price: 90 });
+  const rent = await mk({ location: "tbilisi", is_for_sale: false, price: null, is_for_rent: true, rent_price: 20, deposit_amount: 50, rental_duration: "1_day" });
+  const ids = async (q) => (await call("GET", `/api/listings${q}`, undefined, s.token)).body.map((l) => l.id).sort((x, y) => x - y);
+  assert.deepEqual(await ids("?city=Tbilisi"), [tbilisi, rent].sort((x, y) => x - y), "the listing's own city wins over the seller's profile city; any letter case");
+  assert.deepEqual(await ids("?city=Kutaisi"), [noCity], "a listing without a city falls back to the seller's");
+  assert.deepEqual(await ids("?max_price=40"), [tbilisi, rent].sort((x, y) => x - y), "sale price, or the daily rent for rentals");
+  assert.deepEqual(await ids("?city=Tbilisi&max_price=30"), [rent]);
+  assert.equal((await ids("?max_price=abc")).length, 3, "odd max price ignored");
+  assert.equal((await ids("?max_price=-5")).length, 3, "negative max price ignored");
+  const page1 = await ids("?limit=2&offset=0"); const page2 = await ids("?limit=2&offset=2");
+  assert.equal(page1.length, 2); assert.equal(page2.length, 1);
+  assert.deepEqual([...page1, ...page2].sort((x, y) => x - y), [tbilisi, noCity, rent].sort((x, y) => x - y), "pages don't overlap or skip");
+});
+
 // ═══ Public member page (/u/:username) ══════════════════════════════════════
 await test("P1", "member page: public fields only (never email, access, warnings, balance); listing count; is_me; any letter case; unknown / deleted / banned → 404", async () => {
   await resetDb(); const { a, b, banned } = await seedMarket();

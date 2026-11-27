@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, SlidersHorizontal, X, ArrowUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,8 @@ import { BRAND_OPTIONS } from "@/pages/marketplace/sell/sellOptions";
 
 // Standard sizes buyers can filter by (the same as in the Sell form).
 const FILTER_SIZES = ["XS", "S", "M", "L", "XL", "2XL"];
+// Listings loaded per page ("Show more" loads the next page; server max 100).
+const PAGE_SIZE = 24;
 // Catalog order (sorted on the server).
 const SORTS = [
   { id: "newest",     labelKey: "sort_newest" },
@@ -27,6 +29,8 @@ export default function Browse() {
   const [activeFilter, setActiveFilter] = useState("all");
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const [filterOpen, setFilterOpen] = useState(false);
   const [cityFilter, setCityFilter] = useState("");
@@ -58,45 +62,71 @@ export default function Browse() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  // Every filter is applied on the server, which sends PAGE_SIZE listings at a
+  // time; "Show more" asks for the next ones.
+  const queryParams = useMemo(() => {
+    const params = { search: debouncedSearch };
+    if (activeFilter === "rentals")  params.filter = "rentals";
+    if (activeFilter === "sale")     params.filter = "sale";
+    if (activeFilter === "under50")  params.filter = "under50";
+    if (activeFilter === "ships")    params.ships = "1";
+    // Listings store costumes under the "outfit" category (see Sell.jsx).
+    if (activeFilter === "costumes") params.category = "outfit";
+    if (activeFilter === "props")    params.category = "prop";
+    if (appliedSize)  params.size = appliedSize;
+    if (appliedBrand) params.brand = appliedBrand;
+    if (appliedCity)  params.city = appliedCity;
+    if (appliedMaxPrice) params.max_price = appliedMaxPrice;
+    if (sort !== "newest") params.sort = sort;
+    return params;
+  }, [debouncedSearch, activeFilter, appliedSize, appliedBrand, appliedCity, appliedMaxPrice, sort]);
+
+  // Only the answer to the latest request is shown (filters can change while
+  // an older request is still on its way).
+  const requestRef = useRef(0);
+
   useEffect(() => {
-    async function fetchListings() {
+    async function fetchFirstPage() {
+      const requestId = ++requestRef.current;
       setLoading(true);
       try {
-        const params = { search: debouncedSearch };
-        if (activeFilter === "rentals")  params.filter = "rentals";
-        if (activeFilter === "sale")     params.filter = "sale";
-        if (activeFilter === "under50")  params.filter = "under50";
-        if (activeFilter === "ships")    params.ships = "1";
-        // Listings store costumes under the "outfit" category (see Sell.jsx).
-        if (activeFilter === "costumes") params.category = "outfit";
-        if (activeFilter === "props")    params.category = "prop";
-        if (appliedSize)  params.size = appliedSize;
-        if (appliedBrand) params.brand = appliedBrand;
-        if (sort !== "newest") params.sort = sort;
-        const data = await api.listings.list(params);
-        setListings(data || []);
+        const data = (await api.listings.list({ ...queryParams, limit: PAGE_SIZE, offset: 0 })) || [];
+        if (requestId !== requestRef.current) return;
+        setListings(data);
+        setHasMore(data.length === PAGE_SIZE);
       } catch (err) {
         console.error("Failed to fetch listings", err);
       } finally {
-        setLoading(false);
+        if (requestId === requestRef.current) setLoading(false);
       }
     }
-    fetchListings();
-    window.addEventListener("kosmeo:listingChanged", fetchListings);
-    return () => window.removeEventListener("kosmeo:listingChanged", fetchListings);
-  }, [debouncedSearch, activeFilter, initialCategory, appliedSize, appliedBrand, sort]);
+    fetchFirstPage();
+    window.addEventListener("kosmeo:listingChanged", fetchFirstPage);
+    return () => window.removeEventListener("kosmeo:listingChanged", fetchFirstPage);
+  }, [queryParams, initialCategory]);
 
-  const displayed = useMemo(() => {
-    return listings.filter(l => {
-      const loc = (l.seller_location || l.location || "").toLowerCase();
-      if (appliedCity && loc !== appliedCity.toLowerCase()) return false;
-      if (appliedMaxPrice) {
-        const price = Number(l.price ?? l.rent_price ?? 0);
-        if (price > Number(appliedMaxPrice)) return false;
-      }
-      return true;
-    });
-  }, [listings, appliedCity, appliedMaxPrice]);
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    const requestId = requestRef.current;
+    setLoadingMore(true);
+    try {
+      const data = (await api.listings.list({ ...queryParams, limit: PAGE_SIZE, offset: listings.length })) || [];
+      if (requestId !== requestRef.current) return;
+      // A listing can move between pages while browsing (e.g. a new one is
+      // added); never show the same one twice.
+      setListings((prev) => {
+        const seen = new Set(prev.map((l) => l.id));
+        return [...prev, ...data.filter((l) => !seen.has(l.id))];
+      });
+      setHasMore(data.length === PAGE_SIZE);
+    } catch (err) {
+      console.error("Failed to fetch more listings", err);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  const displayed = listings;
 
   const activeAdvCount = [appliedCity, appliedMaxPrice, appliedSize, appliedBrand].filter(Boolean).length;
   const hasActiveAdvFilters = activeAdvCount > 0;
@@ -189,7 +219,8 @@ export default function Browse() {
       <div className="flex-1 p-4 pt-6 md:max-w-6xl md:mx-auto md:w-full">
         <div className="flex items-center justify-between gap-3 mb-4 px-1">
           <p className="text-sm text-muted-foreground font-bold">
-            {displayed.length} {displayed.length === 1 ? t("result") : t("results")}
+            {/* "24+" while more can be loaded: the full total isn't known yet */}
+            {displayed.length}{hasMore ? "+" : ""} {displayed.length === 1 && !hasMore ? t("result") : t("results")}
           </p>
           {/* Sort: a plain native picker — easy on phones */}
           <label className="relative flex items-center gap-1.5 h-9 pl-3 pr-3 rounded-full bg-card border border-border/70 text-[13px] font-bold text-foreground">
@@ -220,6 +251,23 @@ export default function Browse() {
             </div>
           )}
         </div>
+        {!loading && hasMore && (
+          <div className="flex justify-center -mt-6 pb-12">
+            <Button
+              type="button"
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="h-12 px-6 rounded-2xl btn-lavender font-bold"
+              data-testid="browse-load-more"
+            >
+              {loadingMore ? (
+                <span className="h-5 w-5 rounded-full border-2 border-current/30 border-t-current animate-spin" aria-hidden="true" />
+              ) : (
+                t("browse_load_more")
+              )}
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* ── Filter Sheet ──────────────────────────────────────────── */}
@@ -308,6 +356,7 @@ export default function Browse() {
                     value={cityFilter}
                     onChange={setCityFilter}
                     showAny
+                    allowOther={false}
                   />
                 </div>
 

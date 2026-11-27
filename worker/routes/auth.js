@@ -55,11 +55,15 @@ const ME_COLUMNS = "id, username, email, bio, avatar_url, rating, review_count, 
 const ACCOUNT_TYPES = ["cosplayer", "maker", "studio"];
 
 // Messages for shared/usernameRules.js (Georgian versions in src/lib/serverMessages.js).
+// Same limit as the Settings form; without it one request could store megabytes.
+const BIO_MAX = 200;
+const BIO_TOO_LONG = "Bio must be 200 characters or fewer";
+
 const USERNAME_ERRORS = {
   required: "Username, email and password are required",
   short: "Username must be at least 2 characters",
   long: "Username must be 15 characters or fewer",
-  chars: "Username may only contain letters, numbers, underscores, and dots",
+  chars: "Username may only contain English letters, numbers, underscores, and dots",
 };
 // Avatars arrive already shrunk to max 512 px by the browser (encodeAvatar in
 // src/lib/imageUtils.js); the limits below leave room for that.
@@ -156,6 +160,7 @@ export function createAuthRoutes() {
     if (password.length > MAX_PASSWORD_LENGTH) return c.json({ error: "Password is too long" }, 400);
     const nameProblem = usernameProblem(username);
     if (nameProblem) return c.json({ error: USERNAME_ERRORS[nameProblem] }, 400);
+    if (typeof bio === "string" && bio.length > BIO_MAX) return c.json({ error: BIO_TOO_LONG }, 400);
     const cleanUsername = username.trim();
     const normalisedEmail = email.trim().toLowerCase();
     if (isDisposableEmail(normalisedEmail)) return c.json({ error: DISPOSABLE_EMAIL_ERROR }, 400);
@@ -368,6 +373,7 @@ export function createAuthRoutes() {
     const fields = [];
     const values = [];
     if (username !== undefined) { values.push(username.trim()); fields.push(`username = ?${values.length}`); }
+    if (typeof bio === "string" && bio.length > BIO_MAX) return c.json({ error: BIO_TOO_LONG }, 400);
     if (bio !== undefined) { values.push(typeof bio === "string" ? bio : ""); fields.push(`bio = ?${values.length}`); }
     // Location must be text (or empty / null to clear it). Anything else used
     // to reach the database and crash with a 500.

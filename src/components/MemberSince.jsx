@@ -4,6 +4,7 @@
 // reviews already shows "New" instead of a star rating.
 import { useTranslation } from "react-i18next";
 import { Clock } from "lucide-react";
+import { formatMonthYear } from "@/lib/dates";
 
 const NEW_MEMBER_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -14,7 +15,7 @@ export default function MemberSince({ createdAt, sales = 0, className = "" }) {
   const joined = new Date(createdAt);
   if (Number.isNaN(joined.getTime())) return null;
   const isNew = Date.now() - joined.getTime() < NEW_MEMBER_DAYS * DAY_MS;
-  const monthYear = joined.toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { month: "long", year: "numeric" });
+  const monthYear = formatMonthYear(joined, i18n.language);
   const since = isNew ? t("trust_new_member_short") : t("trust_member_since", { date: monthYear });
   const count = Number(sales) || 0;
   return (

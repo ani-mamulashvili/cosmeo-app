@@ -202,9 +202,12 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
   // step entirely.
   const navigatingRef = useRef(false);
 
+  // "onTouched": checked when leaving a field, then again on every change, so
+  // an error (e.g. a too-vague title) disappears as soon as it's fixed instead
+  // of staying until the next blur.
   const { register, trigger, getValues, reset, watch, formState: { errors } } = useForm({
     resolver: zodResolver(detailsSchema),
-    mode: "onBlur",
+    mode: "onTouched",
   });
 
   const STEP_LABELS = [t("stepCategory"), t("stepDetails"), t("stepPricing")];

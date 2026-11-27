@@ -116,7 +116,7 @@ async function isAdminUser(db, userId) {
 
 // ── browsing ─────────────────────────────────────────────────────────────────
 
-// GET /api/listings?search&category&filter&size&brand&ships&event&sort&limit&offset
+// GET /api/listings?search&category&filter&size&brand&city&max_price&ships&event&sort&limit&offset
 listings.get("/", async (c) => {
   const search = (c.req.query("search") || "").trim().slice(0, 100);
   const category = c.req.query("category") || "";
@@ -139,6 +139,19 @@ listings.get("/", async (c) => {
   if (FILTER_SIZES.includes(size)) { params.push(size); where.push(`l.size = ?${params.length}`); }
   const brand = (c.req.query("brand") || "").slice(0, 50);
   if (/^[a-z_]+$/.test(brand)) { params.push(brand); where.push(`l.brand = ?${params.length}`); }
+  // City and maximum price (the catalog's filter sheet). Done here, not in the
+  // browser, so they apply to every listing and not just the loaded page. The
+  // city is the listing's own; the seller's profile city only when it has none.
+  const city = (c.req.query("city") || "").trim().slice(0, 100);
+  if (city) {
+    params.push(city);
+    where.push(`lower(coalesce(nullif(trim(l.location), ''), u.location, '')) = lower(?${params.length})`);
+  }
+  const maxPrice = Number(c.req.query("max_price"));
+  if (c.req.query("max_price") && Number.isFinite(maxPrice) && maxPrice >= 0) {
+    params.push(Math.min(maxPrice, MONEY_MAX));
+    where.push(`coalesce(l.price, l.rent_price, 0) <= ?${params.length}`);
+  }
   // Listings tagged for one event (the event page).
   const eventId = parseId(c.req.query("event"));
   if (eventId) { params.push(eventId); where.push(`l.event_id = ?${params.length}`, "l.is_flagged = 0"); }

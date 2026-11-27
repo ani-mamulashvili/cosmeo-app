@@ -2,6 +2,7 @@
 // here, their sales and ratings, their live listings and the reviews they got
 // as a seller. Members can report or block from here.
 import { useEffect, useState } from "react";
+import { cityLabel } from "@/components/CityPicker";
 import { useLocation, useParams, Link } from "wouter";
 import { motion } from "framer-motion";
 import { ChevronLeft, MapPin, Star, Ban, Package, Pencil, UserPlus, Check } from "lucide-react";
@@ -16,6 +17,7 @@ import ConfirmModal from "@/components/ConfirmModal";
 import ReportSheet from "@/components/ReportSheet";
 import MemberMenu from "@/components/MemberMenu";
 import { api } from "@/lib/api";
+import { formatDay } from "@/lib/dates";
 import { useToast } from "@/hooks/useToast";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import ProfileCover from "@/components/ProfileCover";
@@ -34,7 +36,7 @@ function ReviewRow({ review }) {
   const { t, i18n } = useTranslation();
   const name = review.reviewer_username || t("seller");
   const date = review.created_at
-    ? new Date(review.created_at).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short", year: "numeric" })
+    ? formatDay(review.created_at, i18n.language)
     : "";
   return (
     <li className="flex gap-3 py-3 border-b border-border/30 last:border-none" data-testid="seller-review">
@@ -209,7 +211,7 @@ export default function SellerPage() {
             </h2>
             {profile.location && (
               <p className="text-sm text-muted-foreground font-medium mt-0.5 flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />{profile.location}
+                <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />{cityLabel(profile.location, t)}
               </p>
             )}
             <MemberSince createdAt={profile.created_at} sales={profile.sales_count} className="mt-1.5 justify-center" />

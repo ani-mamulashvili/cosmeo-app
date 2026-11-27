@@ -199,7 +199,12 @@ admin.get("/listings", async (c) => {
   const { limit, offset } = paging(c);
   const conditions = ["l.status <> 'deleted'"];
   if (filter === "pending") conditions.push("l.status = 'pending'");
-  if (filter === "reported") conditions.push("l.is_flagged = 1");
+  // "Reported": a member reported it (an open report about this listing), or
+  // it was flagged. Nothing on the site sets is_flagged any more, so on its own
+  // this filter was always empty.
+  if (filter === "reported") {
+    conditions.push("(l.is_flagged = 1 OR EXISTS (SELECT 1 FROM reports r WHERE r.listing_id = l.id AND r.status = 'open'))");
+  }
   const { results } = await c.env.DB.prepare(
     `SELECT l.*,
             s.username   AS seller_username,

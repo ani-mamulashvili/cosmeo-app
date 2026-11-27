@@ -47,20 +47,28 @@ export async function sendEmail(env, { to, subject, html, text }) {
 
 // ─── Templates ────────────────────────────────────────────────────────────────
 
+// Account emails are Georgian first (the site's default language), then
+// English — like the new-message emails (lib/messageEmail.js).
+const EN_DIVIDER = `<hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;"><p style="color:#9ca3af;font-size:12px;font-weight:700;letter-spacing:.08em;margin:0 0 4px;">ENGLISH</p>`;
+
 export async function sendVerificationEmail(env, to, token) {
   const link = `${appUrl(env)}/verify-email?token=${token}`;
   return sendEmail(env, {
     to,
-    subject: "Verify your Cosmeo account",
-    text: `Welcome to Cosmeo!\n\nPlease verify your email address by clicking the link below:\n\n${link}\n\nThis link expires in 24 hours.\n\nIf you didn't create an account, you can ignore this email.`,
+    subject: "დაადასტურე შენი Cosmeo ანგარიში · Verify your Cosmeo account",
+    text: `მოგესალმები Cosmeo-ზე!\n\nდაადასტურე შენი ელ-ფოსტა ამ ბმულზე დაჭერით:\n\n${link}\n\nბმული მოქმედებს 24 საათის განმავლობაში. თუ ანგარიში შენ არ შეგიქმნია, უბრალოდ უგულებელყავი ეს წერილი.\n\n———\n\nWelcome to Cosmeo!\n\nPlease verify your email address by clicking the link below:\n\n${link}\n\nThis link expires in 24 hours.\n\nIf you didn't create an account, you can ignore this email.`,
     html: `
       <div style="font-family:sans-serif;max-width:480px;margin:0 auto;background:#F7F6FB;border-radius:24px;padding:32px;">
         <h1 style="color:#5D4DBA;font-size:28px;margin-bottom:4px;">cosmeo</h1>
-        <p style="color:#6b7280;margin-top:0;">The cosplay marketplace</p>
+        <p style="color:#6b7280;margin-top:0;">ქოსფლეის მარკეტფლეისი · The cosplay marketplace</p>
         <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-        <h2 style="color:#111827;font-size:20px;">Verify your email</h2>
-        <p style="color:#374151;line-height:1.6;">Thanks for signing up! Click the button below to verify your email address and unlock full access to Cosmeo.</p>
-        <a href="${link}" style="display:inline-block;margin:20px 0;padding:14px 32px;background:#5D4DBA;color:#fff;font-weight:700;font-size:16px;border-radius:16px;text-decoration:none;">Verify Email</a>
+        <h2 style="color:#111827;font-size:20px;">დაადასტურე ელ-ფოსტა</h2>
+        <p style="color:#374151;line-height:1.6;">მადლობა რეგისტრაციისთვის! დააჭირე ღილაკს, დაადასტურე ელ-ფოსტა და გახსენი Cosmeo-ს ყველა შესაძლებლობა.</p>
+        <a href="${link}" style="display:inline-block;margin:20px 0;padding:14px 32px;background:#5D4DBA;color:#fff;font-weight:700;font-size:16px;border-radius:16px;text-decoration:none;">დადასტურება · Verify Email</a>
+        <p style="color:#6b7280;font-size:13px;">ბმული მოქმედებს 24 საათის განმავლობაში. თუ ანგარიში შენ არ შეგიქმნია, უბრალოდ უგულებელყავი ეს წერილი.</p>
+        ${EN_DIVIDER}
+        <h2 style="color:#111827;font-size:18px;margin-top:4px;">Verify your email</h2>
+        <p style="color:#374151;line-height:1.6;">Thanks for signing up! Click the button above to verify your email address and unlock full access to Cosmeo.</p>
         <p style="color:#6b7280;font-size:13px;">This link expires in 24 hours. If you didn't create an account, you can safely ignore this email.</p>
         <p style="color:#d1d5db;font-size:12px;margin-top:24px;">© Cosmeo • Where cosplay culture shops</p>
       </div>`,
@@ -139,16 +147,20 @@ export async function sendPasswordResetEmail(env, to, token) {
   const link = `${appUrl(env)}/reset-password?token=${token}`;
   return sendEmail(env, {
     to,
-    subject: "Reset your Cosmeo password",
-    text: `Reset your password\n\nClick the link below to set a new password:\n\n${link}\n\nThis link expires in 1 hour.\n\nIf you didn't request a password reset, you can ignore this email.`,
+    subject: "Cosmeo-ს პაროლის აღდგენა · Reset your Cosmeo password",
+    text: `პაროლის აღდგენა\n\nახალი პაროლის დასაყენებლად დააჭირე ამ ბმულს:\n\n${link}\n\nბმული მოქმედებს 1 საათის განმავლობაში. თუ პაროლის აღდგენა შენ არ მოგითხოვია, უბრალოდ უგულებელყავი ეს წერილი.\n\n———\n\nReset your password\n\nClick the link below to set a new password:\n\n${link}\n\nThis link expires in 1 hour.\n\nIf you didn't request a password reset, you can ignore this email.`,
     html: `
       <div style="font-family:sans-serif;max-width:480px;margin:0 auto;background:#F7F6FB;border-radius:24px;padding:32px;">
         <h1 style="color:#5D4DBA;font-size:28px;margin-bottom:4px;">cosmeo</h1>
-        <p style="color:#6b7280;margin-top:0;">The cosplay marketplace</p>
+        <p style="color:#6b7280;margin-top:0;">ქოსფლეის მარკეტფლეისი · The cosplay marketplace</p>
         <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-        <h2 style="color:#111827;font-size:20px;">Reset your password</h2>
-        <p style="color:#374151;line-height:1.6;">We received a request to reset your password. Click below to choose a new one.</p>
-        <a href="${link}" style="display:inline-block;margin:20px 0;padding:14px 32px;background:#5D4DBA;color:#fff;font-weight:700;font-size:16px;border-radius:16px;text-decoration:none;">Reset Password</a>
+        <h2 style="color:#111827;font-size:20px;">პაროლის აღდგენა</h2>
+        <p style="color:#374151;line-height:1.6;">მივიღეთ მოთხოვნა შენი პაროლის აღდგენაზე. ახალი პაროლის ასარჩევად დააჭირე ღილაკს.</p>
+        <a href="${link}" style="display:inline-block;margin:20px 0;padding:14px 32px;background:#5D4DBA;color:#fff;font-weight:700;font-size:16px;border-radius:16px;text-decoration:none;">ახალი პაროლი · Reset Password</a>
+        <p style="color:#6b7280;font-size:13px;">ბმული მოქმედებს 1 საათის განმავლობაში. თუ ეს შენ არ მოგითხოვია, უბრალოდ უგულებელყავი ეს წერილი.</p>
+        ${EN_DIVIDER}
+        <h2 style="color:#111827;font-size:18px;margin-top:4px;">Reset your password</h2>
+        <p style="color:#374151;line-height:1.6;">We received a request to reset your password. Click the button above to choose a new one.</p>
         <p style="color:#6b7280;font-size:13px;">This link expires in 1 hour. If you didn't request this, you can safely ignore this email.</p>
         <p style="color:#d1d5db;font-size:12px;margin-top:24px;">© Cosmeo • Where cosplay culture shops</p>
       </div>`,

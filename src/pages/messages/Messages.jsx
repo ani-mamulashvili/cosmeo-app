@@ -7,9 +7,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
+import { formatInboxTime } from "@/lib/dates";
 
 export default function Messages() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -38,14 +39,7 @@ export default function Messages() {
     );
   });
 
-  const formatTime = (ts) => {
-    if (!ts) return "";
-    const d = new Date(ts);
-    const now = new Date();
-    const isToday = d.toDateString() === now.toDateString();
-    if (isToday) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    return d.toLocaleDateString([], { month: "short", day: "numeric" });
-  };
+  const formatTime = (ts) => formatInboxTime(ts, i18n.language);
 
   return (
     <div className="flex flex-col h-full bg-background">

@@ -19,11 +19,8 @@ import { MessageEmails } from "@/pages/account/settings/MessageEmails";
 import { CoverPhoto } from "@/pages/account/settings/CoverPhoto";
 import { LookPicker } from "@/pages/account/settings/LookPicker";
 import { USERNAME_PATTERN, USERNAME_MAX, usernameProblem } from "../../../shared/usernameRules.js";
+import CityPicker from "@/components/CityPicker";
 
-const GEO_CITIES = [
-  "Tbilisi", "Kutaisi", "Batumi", "Rustavi",
-  "Gori", "Zugdidi", "Poti", "Akhaltsikhe",
-];
 
 export default function Settings() {
   const { user, setUser } = useAuth();
@@ -41,7 +38,7 @@ export default function Settings() {
       // 15 at most — a longer name from before the limit may stay as it is.
       .refine((v) => usernameProblem(v, { current: user?.username }) !== "long", t("usernameMax")),
     bio: z.string().max(200, t("bioMax")),
-    location: z.string(),
+    location: z.string().max(100),
     account_type: z.enum(["cosplayer", "maker", "studio"]),
   });
 
@@ -50,6 +47,7 @@ export default function Settings() {
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
@@ -250,25 +248,11 @@ export default function Settings() {
               <MapPin className="h-3.5 w-3.5 text-primary" />
               {t("cityLabel")}
             </label>
-            <div className="relative">
-              <select
-                {...register("location")}
-                aria-invalid={!!errors.location}
-                className="w-full h-12 rounded-xl bg-muted border-none px-4 text-sm font-medium outline-none focus:ring-2 focus:ring-primary/25 transition-shadow appearance-none cursor-pointer text-foreground"
-              >
-                <option value="">{t("selectYourCity")}</option>
-                {GEO_CITIES.map((city) => (
-                  <option key={city} value={city}>
-                    {city}
-                  </option>
-                ))}
-              </select>
-              <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2">
-                <svg width="12" height="7" viewBox="0 0 12 7" fill="none">
-                  <path d="M1 1L6 6L11 1" stroke="#605D76" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
-            </div>
+            {/* Same small choice as the Sell form: Tbilisi, Batumi, or type your own */}
+            <CityPicker
+              value={watch("location") || ""}
+              onChange={(v) => setValue("location", v, { shouldDirty: true, shouldValidate: true })}
+            />
             {errors.location && (
               <p className="text-xs text-error font-medium">{errors.location.message}</p>
             )}

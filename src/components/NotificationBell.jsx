@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
+import { formatAgo } from "@/lib/dates";
 
 // Localized message field for the current language, falling back to English.
 function localizedMessage(n, lang) {
@@ -11,15 +12,6 @@ function localizedMessage(n, lang) {
   return n.message_en || n.message_ka;
 }
 
-function timeAgo(dateStr) {
-  const diffMs = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "now";
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
-  return `${Math.floor(hrs / 24)}d`;
-}
 
 export default function NotificationBell() {
   const { user } = useAuth();
@@ -168,7 +160,7 @@ export default function NotificationBell() {
                               {t(`notif_${n.type}`, { defaultValue: n.type })}
                             </span>
                             <span className="text-[10px] text-muted-foreground shrink-0">
-                              {timeAgo(n.created_at)}
+                              {formatAgo(n.created_at, t)}
                             </span>
                           </div>
                           <p className="text-[13px] text-foreground leading-snug mt-0.5 pr-4">

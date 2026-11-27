@@ -398,11 +398,12 @@ await test("P1", "/me shape and PATCH /me validation", async () => {
   const me = await call("GET", "/api/auth/me", undefined, r.body.token);
   assert.equal(me.status, 200); assert.equal(me.body.password_hash, undefined); assert.equal(me.body.session_version, undefined);
   for (const k of ["email_verified", "is_admin", "is_verified", "is_banned"]) assert.equal(typeof me.body[k], "boolean", k);
-  for (const [b, msg] of [[{ username: "a" }, /at least 2/], [{ username: "bad name!" }, /letters, numbers/], [{}, /No fields/]]) {
+  for (const [b, msg] of [[{ username: "a" }, /at least 2/], [{ username: "bad name!" }, /letters, numbers/], [{}, /No fields/], [{ bio: "x".repeat(201) }, /200 characters/]]) {
     const p = await call("PATCH", "/api/auth/me", b, r.body.token); assert.equal(p.status, 400); assert.match(p.body.error, msg);
   }
   const ok = await call("PATCH", "/api/auth/me", { username: "new.name", bio: "hi", location: "Tbilisi" }, r.body.token);
   assert.equal(ok.status, 200); assert.equal(ok.body.username, "new.name");
+  assert.equal((await call("PATCH", "/api/auth/me", { bio: "x".repeat(200) }, r.body.token)).status, 200, "200 characters is fine");
 });
 await test("P1b", "usernames: 2–15 English letters, numbers, _ and . on sign-up and in Settings; 'Ani' = 'ani'; spaces trimmed; a longer name from before the limit may be kept", async () => {
   await resetDb();

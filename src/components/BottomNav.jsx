@@ -45,7 +45,8 @@ export default function BottomNav() {
     { href: "/home",     icon: Home,          labelKey: "home",     testId: "nav-home"     },
     { href: "/browse",   icon: Compass,       labelKey: "browse",   testId: "nav-browse"   },
     { href: "/sell",     icon: PlusCircle,    labelKey: "sell",     testId: "nav-sell",    highlight: true },
-    { href: "/messages", icon: MessageCircle, labelKey: "messages", testId: "nav-messages", badge: unreadCount },
+    // Short label: "შეტყობინებები" is too wide for a phone tab (and also means "notifications").
+    { href: "/messages", icon: MessageCircle, labelKey: "nav_messages_short", testId: "nav-messages", badge: unreadCount },
     { href: "/profile",  icon: User,          labelKey: "profile",  testId: "nav-profile"  },
   ];
 
@@ -78,7 +79,7 @@ export default function BottomNav() {
             key={item.href}
             href={item.href}
             className={cn(
-              "flex cursor-pointer flex-col items-center justify-center gap-1 w-14 transition-colors relative",
+              "flex cursor-pointer flex-col items-center justify-center gap-1 flex-1 min-w-0 max-w-[72px] transition-colors relative",
               isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
             )}
             data-testid={item.testId}
@@ -107,7 +108,7 @@ export default function BottomNav() {
               </AnimatePresence>
             </div>
 
-            <span className={cn("text-[10px] font-bold transition-opacity", isActive ? "opacity-100" : "opacity-70")}>
+            <span className={cn("max-w-full truncate text-[10px] font-bold transition-opacity", isActive ? "opacity-100" : "opacity-70")}>
               {t(item.labelKey)}
             </span>
           </Link>

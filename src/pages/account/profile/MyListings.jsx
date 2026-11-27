@@ -6,6 +6,7 @@ import { useLocation } from "wouter";
 import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
+import { formatDay } from "@/lib/dates";
 import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
@@ -268,7 +269,7 @@ export function MyListings() {
             <AnimatePresence mode="popLayout">
               {soldListings.map((l, i) => {
                 const img = getThumbUrl(l.images?.[0] ?? null);
-                const soldDate = l.sold_at ? new Date(l.sold_at).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short", year: "numeric" }) : null;
+                const soldDate = l.sold_at ? formatDay(l.sold_at, i18n.language) : null;
                 return (
                   <motion.div
                     key={l.id}

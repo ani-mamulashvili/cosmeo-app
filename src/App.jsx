@@ -256,17 +256,19 @@ function DesktopNav() {
     { href: "/browse",   labelKey: "browse"   },
     { href: "/events",   labelKey: "events_title", testId: "nav-events" },
     { href: "/sell",     labelKey: "sell"     },
-    { href: "/messages", labelKey: "messages" },
+    { href: "/messages", labelKey: "nav_messages_short" },
     ...(user?.is_admin ? [{ href: "/admin", labelKey: "adminPanel", testId: "nav-admin" }] : []),
   ];
 
   return (
-    <header className="hidden md:flex fixed top-0 left-0 right-0 z-[80] h-16 items-center gap-8 px-8 bg-card/95 backdrop-blur-xl border-b border-border/20"
+    // Georgian labels are long: on mid-size screens (e.g. 1024px, admin with one
+    // extra link) the spacing tightens and nothing wraps or pushes the avatar off.
+    <header className="hidden md:flex fixed top-0 left-0 right-0 z-[80] h-16 items-center gap-4 xl:gap-8 px-4 xl:px-8 bg-card/95 backdrop-blur-xl border-b border-border/20"
       style={{ boxShadow: "0 2px 16px rgba(93,77,186,0.07)" }}
     >
       <Logo size="md" />
 
-      <nav className="flex items-center gap-6 flex-1">
+      <nav className="flex items-center gap-3 xl:gap-6 flex-1 min-w-0 overflow-x-auto no-scrollbar">
         {links.map(l => {
           const isActive = location === l.href || (l.href !== "/" && location.startsWith(l.href));
           return (
@@ -274,7 +276,7 @@ function DesktopNav() {
               key={l.href}
               href={l.href}
               data-testid={l.testId}
-              className={`text-sm font-bold transition-colors ${
+              className={`shrink-0 whitespace-nowrap text-[13px] xl:text-sm font-bold transition-colors ${
                 isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -284,7 +286,7 @@ function DesktopNav() {
         })}
       </nav>
 
-      <div className="flex items-center gap-4 shrink-0">
+      <div className="flex items-center gap-2 xl:gap-4 shrink-0">
         <LanguageSwitcher />
         <ThemeToggle />
         {user && <NotificationBell />}
@@ -323,8 +325,9 @@ function AppShell() {
   // "/" is the waitlist landing — full-bleed standalone page, suppress all chrome.
   const isWaitlist = location === "/";
 
-  // Some non-auth routes also hide the bottom nav (chat, terms).
-  const hideBottomNav = isAuthRoute || isOnboardingRoute || HIDE_BOTTOM_NAV_EXTRA.some(r => location.startsWith(r));
+  // Some non-auth routes also hide the bottom nav (chat, terms). "/" must match
+  // exactly: every address starts with "/", so a prefix match hid the bar everywhere.
+  const hideBottomNav = isAuthRoute || isOnboardingRoute || HIDE_BOTTOM_NAV_EXTRA.some(r => (r === "/" ? location === "/" : location.startsWith(r)));
 
   // Browser-tab title for each page. Item and member pages set their own
   // (the item's title / @name) once their data has loaded.

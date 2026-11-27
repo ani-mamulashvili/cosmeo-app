@@ -83,7 +83,8 @@ export function SellerReviewModal({ listing, onClose, onSubmitted }) {
                 <div className="flex flex-col items-center mb-6">
                   <div className="flex gap-3 mb-2">
                     {[1, 2, 3, 4, 5].map((s) => (
-                      <motion.button key={s} whileTap={{ scale: 0.85 }}
+                      <motion.button key={s} type="button" whileTap={{ scale: 0.85 }}
+                        aria-label={t("a11y_rate_stars", { count: s })} aria-pressed={s <= rating}
                         onClick={() => setRating(s)}
                         onMouseEnter={() => setHovered(s)}
                         onMouseLeave={() => setHovered(0)}>

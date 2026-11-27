@@ -260,6 +260,7 @@ export default function AdminLogin() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? t("a11y_hide_password") : t("a11y_show_password")}
                     className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70"
                     style={{ color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
                   >
