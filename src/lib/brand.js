@@ -32,10 +32,11 @@ export const WORDMARK = {
 
 // The bold moon + star (64×64 grid) for small sizes: favicon, app icons,
 // headers. A circle with a second circle cut out (mask) makes the crescent.
+// (The small dot that used to sit beside the moon was removed: at small sizes
+// it looked like a stray speck.)
 export const MARK = {
   viewBox: "0 0 64 64",
   moon: { cx: 27, cy: 34, r: 19 },
   cut: { cx: 36.5, cy: 25.5, r: 15.5 },
   star: "M47 9.5c1.1 6.4 3.6 8.9 10 10-6.4 1.1-8.9 3.6-10 10-1.1-6.4-3.6-8.9-10-10 6.4-1.1 8.9-3.6 10-10z",
-  spark: { cx: 52.5, cy: 38, r: 2.6 },
 };
