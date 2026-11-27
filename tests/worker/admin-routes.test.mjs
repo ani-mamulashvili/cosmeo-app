@@ -214,6 +214,19 @@ await test("L2", "feature toggles (with log); approve clears the flag (with log)
   assert.equal((await A("POST", `/listings/${L3}/approve`)).status, 404);
   assert.deepEqual((await logs()).map((l) => l.action), ["listing_feature_toggle", "listing_feature_toggle", "listing_approve"]);
 });
+await test("L2b", "approve closes open reports (listing leaves the queue) and keeps a sold listing sold; delete resolves reports", async () => {
+  await setup(); const { L2 } = await seedListings();
+  const reporter = (await one("INSERT INTO users (username, email) VALUES ('reporter', 'reporter@example.com') RETURNING id")).id;
+  await exec("UPDATE listings SET status = 'sold', is_active = 0 WHERE id = ?1", L2);
+  const rep = (await one("INSERT INTO reports (reporter_id, listing_id, reason) VALUES (?1, ?2, 'report_reason_fake') RETURNING id", reporter, L2)).id;
+  const ap = await A("POST", `/listings/${L2}/approve`);
+  assert.equal(ap.status, 200); assert.equal(ap.body.listing.status, "sold"); assert.equal(ap.body.listing.is_active, false);
+  assert.equal((await one("SELECT status FROM reports WHERE id = ?1", rep)).status, "ignored");
+  assert.ok(!(await A("GET", "/listings?filter=reported")).body.some((l) => l.id === L2), "approved → out of the queue");
+  const rep2 = (await one("INSERT INTO reports (reporter_id, listing_id, reason) VALUES (?1, ?2, 'report_reason_fake') RETURNING id", reporter, L2)).id;
+  assert.equal((await A("DELETE", `/listings/${L2}`)).status, 200);
+  assert.equal((await one("SELECT status FROM reports WHERE id = ?1", rep2)).status, "resolved");
+});
 await test("L3", "delete: soft delete, image rows + R2 files removed, seller notified, logged; conversations kept; second delete → 404 with no extra log/notification", async () => {
   await setup(); const { seller, L1 } = await seedListings();
   await MEDIA.put("a.webp", "x"); await MEDIA.put("thumb-a.webp", "x"); await MEDIA.put("b.webp", "x");

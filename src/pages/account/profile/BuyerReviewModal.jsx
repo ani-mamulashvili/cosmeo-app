@@ -8,10 +8,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 
 // ── Buyer Review Modal — seller rates the buyer after a sale ──────────────────
 export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
   const { t } = useTranslation();
+  useEscapeKey(true, onClose);
   const [buyers, setBuyers] = useState([]);
   const [loadingBuyers, setLoadingBuyers] = useState(true);
   const [selectedBuyer, setSelectedBuyer] = useState(null);
@@ -70,7 +72,7 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
     }
   }
 
-  const labels = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
+  const labels = ["", t("review_word_1"), t("review_word_2"), t("review_word_3"), t("review_word_4"), t("review_word_5")];
 
   return (
     <>

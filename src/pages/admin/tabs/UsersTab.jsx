@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
 import { useConfirm, confirmBanUser, Avatar, ActionBtn } from "@/pages/admin/adminUi";
+import { A } from "@/pages/admin/adminText";
 
 export function UsersTab({ toast }) {
   const [confirmEl, ask] = useConfirm();
@@ -21,7 +22,7 @@ export function UsersTab({ toast }) {
       const rows = await api.admin.users(search ? { search } : {});
       setUsers(rows);
     } catch (err) {
-      toast({ title: "ჩატვირთვა ვერ მოხერხდა", description: err.message, variant: "destructive" });
+      toast({ title: A("ჩატვირთვა ვერ მოხერხდა"), description: err.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -38,9 +39,9 @@ export function UsersTab({ toast }) {
     try {
       const res = await api.admin.verifyUser(u.id);
       setUsers(prev => prev.map(x => x.id === u.id ? { ...x, is_verified: res.user.is_verified } : x));
-      toast({ title: res.user.is_verified ? `@${u.username} ვერიფიცირებულია 💗` : `@${u.username} ვერიფიკაცია მოხსნილია` });
+      toast({ title: res.user.is_verified ? A("@{username} ვერიფიცირებულია 💗", { username: u.username }) : A("@{username} ვერიფიკაცია მოხსნილია", { username: u.username }) });
     } catch (err) {
-      toast({ title: "შეცდომა", description: err.message, variant: "destructive" });
+      toast({ title: A("შეცდომა"), description: err.message, variant: "destructive" });
     } finally {
       setBusyId(null);
     }
@@ -56,9 +57,9 @@ export function UsersTab({ toast }) {
       else if (action === "ban") res = await api.admin.banUser(u.id);
       else if (action === "unban") res = await api.admin.unbanUser(u.id);
       setUsers(prev => prev.map(x => x.id === u.id ? { ...x, ...res.user } : x));
-      toast({ title: `@${u.username} — მოქმედება შესრულებულია` });
+      toast({ title: A("@{username} — მოქმედება შესრულებულია", { username: u.username }) });
     } catch (err) {
-      toast({ title: "შეცდომა", description: err.message, variant: "destructive" });
+      toast({ title: A("შეცდომა"), description: err.message, variant: "destructive" });
     } finally {
       setBusyId(null);
     }
@@ -72,7 +73,7 @@ export function UsersTab({ toast }) {
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="მოძებნე მომხმარებელი სახელით ან ემეილით…"
+          placeholder={A("მოძებნე მომხმარებელი სახელით ან ემეილით…")}
           className="w-full h-11 pl-10 pr-4 rounded-2xl bg-card border border-border text-[13.5px] font-medium outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
         />
       </div>
@@ -84,7 +85,7 @@ export function UsersTab({ toast }) {
       ) : users.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <Users size={36} className="text-muted-foreground/30 mb-3" />
-          <p className="text-[14px] font-bold text-muted-foreground">მომხმარებელი არ მოიძებნა</p>
+          <p className="text-[14px] font-bold text-muted-foreground">{A("მომხმარებელი არ მოიძებნა")}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -97,17 +98,17 @@ export function UsersTab({ toast }) {
                   {u.is_verified && <VerifiedBadge size={15} />}
                   <AccountTypeBadge type={u.account_type} />
                   {u.is_admin && <span className="text-[10px] font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">ADMIN</span>}
-                  {u.is_banned && <span className="text-[10px] font-bold bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 px-1.5 py-0.5 rounded-full">დაბლოკილი</span>}
+                  {u.is_banned && <span className="text-[10px] font-bold bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 px-1.5 py-0.5 rounded-full">{A("დაბლოკილი")}</span>}
                 </p>
                 <p className="text-[11.5px] text-muted-foreground font-medium mt-0.5">
-                  {u.email} · {u.listings_count} განცხადება · {u.warning_count} გაფრთხილება
+                  {u.email} · {A("{n} განცხადება", { n: u.listings_count })} · {A("{n} გაფრთხილება", { n: u.warning_count })}
                 </p>
                 <LinkedAccounts links={u.linked_accounts} />
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <ActionBtn
                   icon={<BadgeCheck size={14} />}
-                  label={u.is_verified ? "მოხსნა" : "ვერიფიკაცია"}
+                  label={u.is_verified ? A("მოხსნა") : A("ვერიფიკაცია")}
                   color={u.is_verified ? "bg-blush hover:bg-blush text-on-pastel" : "bg-blush-soft hover:bg-blush text-blush-ink border border-blush dark:bg-blush/30 dark:hover:bg-blush/50 dark:text-blush-ink dark:border-blush"}
                   busy={busyId === u.id + "-verify"}
                   onClick={() => toggleVerify(u)}
@@ -115,7 +116,7 @@ export function UsersTab({ toast }) {
                 />
                 <ActionBtn
                   icon={<AlertTriangle size={14} />}
-                  label="გაფრთხილება"
+                  label={A("გაფრთხილება")}
                   color="bg-amber-100 hover:bg-amber-200 text-amber-700 border border-amber-300 dark:bg-amber-900/30 dark:hover:bg-amber-900/50 dark:text-amber-400 dark:border-amber-800"
                   busy={busyId === u.id + "-warn"}
                   onClick={() => act(u, "warn")}
@@ -124,7 +125,7 @@ export function UsersTab({ toast }) {
                 {!u.is_banned ? (
                   <ActionBtn
                     icon={<Ban size={14} />}
-                    label="დაბლოკვა"
+                    label={A("დაბლოკვა")}
                     color="bg-red-100 hover:bg-red-200 text-red-700 border border-red-300 dark:bg-red-900/30 dark:hover:bg-red-900/50 dark:text-red-400 dark:border-red-800"
                     busy={busyId === u.id + "-ban"}
                     onClick={() => act(u, "ban")}
@@ -133,7 +134,7 @@ export function UsersTab({ toast }) {
                 ) : (
                   <ActionBtn
                     icon={<CheckCircle2 size={14} />}
-                    label="განბლოკვა"
+                    label={A("განბლოკვა")}
                     color="bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border border-emerald-300 dark:bg-emerald-900/30 dark:hover:bg-emerald-900/50 dark:text-emerald-400 dark:border-emerald-800"
                     busy={busyId === u.id + "-unban"}
                     onClick={() => act(u, "unban")}
@@ -159,8 +160,8 @@ function LinkedAccounts({ links }) {
   const network = names("network");
   return (
     <div className="mt-1 space-y-0.5" data-testid="linked-accounts">
-      {device && <p className="text-[11.5px] font-bold text-amber-700 dark:text-amber-400">⚠ იგივე მოწყობილობა: {device}</p>}
-      {network && <p className="text-[11px] font-medium text-muted-foreground">იგივე ინტერნეტი: {network} (შეიძლება დამთხვევა იყოს)</p>}
+      {device && <p className="text-[11.5px] font-bold text-amber-700 dark:text-amber-400">⚠ {A("იგივე მოწყობილობა")}: {device}</p>}
+      {network && <p className="text-[11px] font-medium text-muted-foreground">{A("იგივე ინტერნეტი")}: {network} ({A("შეიძლება დამთხვევა იყოს")})</p>}
     </div>
   );
 }

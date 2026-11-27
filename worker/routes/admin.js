@@ -237,8 +237,9 @@ admin.post("/listings/:id/feature", async (c) => {
   return c.json({ success: true, listing: shapeListing(listing) });
 });
 
-// POST /api/admin/listings/:id/approve — makes a listing active and clears
-// any flag raised against it.
+// POST /api/admin/listings/:id/approve — the listing is fine: clears its flag
+// and closes its open reports as "ignored", so it leaves the moderation queue.
+// Its own status is left alone: a sold, hidden or unpaid listing stays that way.
 admin.post("/listings/:id/approve", async (c) => {
   const id = parseId(c);
   if (!id) return invalidId(c);
@@ -248,7 +249,11 @@ admin.post("/listings/:id/approve", async (c) => {
       action: "listing_approve", targetType: "listing", targetId: id,
       onlyIf: { sql: "EXISTS (SELECT 1 FROM listings WHERE id = ?6 AND status <> 'deleted')", params: [id] },
     }),
-    db.prepare("UPDATE listings SET status = 'active', is_active = 1, is_flagged = 0 WHERE id = ?1 AND status <> 'deleted' RETURNING *").bind(id),
+    db.prepare(
+      `UPDATE reports SET status = 'ignored', resolution_note = 'Listing approved', reviewed_at = ?2, reviewed_by = ?3
+       WHERE listing_id = ?1 AND status = 'open' AND EXISTS (SELECT 1 FROM listings WHERE id = ?1 AND status <> 'deleted')`
+    ).bind(id, new Date().toISOString(), c.get("userId")),
+    db.prepare("UPDATE listings SET is_flagged = 0 WHERE id = ?1 AND status <> 'deleted' RETURNING *").bind(id),
   ]);
   const listing = results.at(-1).results[0];
   if (!listing) return c.json({ error: "Listing not found" }, 404);
@@ -286,6 +291,11 @@ admin.delete("/listings/:id", async (c) => {
       id
     ));
   }
+  // Open reports about it are settled by the removal.
+  statements.push(db.prepare(
+    `UPDATE reports SET status = 'resolved', resolution_note = 'Listing removed', reviewed_at = ?2, reviewed_by = ?3
+     WHERE listing_id = ?1 AND status = 'open' AND EXISTS (SELECT 1 FROM listings WHERE id = ?1 AND status <> 'deleted')`
+  ).bind(id, new Date().toISOString(), c.get("userId")));
   statements.push(db.prepare("UPDATE listings SET status = 'deleted', is_active = 0, is_featured = 0 WHERE id = ?1 AND status <> 'deleted' RETURNING id").bind(id));
   const results = await db.batch(statements);
   if ((results.at(-1).results?.length ?? 0) !== 1) return c.json({ error: "Listing not found" }, 404);

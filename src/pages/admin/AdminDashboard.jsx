@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { A } from "@/pages/admin/adminText";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { ShieldCheck, Users, Package, Flag, LayoutGrid, Mail, CalendarDays } from "lucide-react";
@@ -30,6 +32,7 @@ export default function AdminDashboard() {
   const { user, loading, isAdminSession, logout } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  useTranslation(); // re-render the whole panel when the language changes (texts come from A())
   const [tab, setTab] = useState("overview");
   const [stats, setStats] = useState(null);
   const allowed = Boolean(user?.is_admin && isAdminSession);
@@ -57,8 +60,8 @@ export default function AdminDashboard() {
             <ShieldCheck size={20} className="text-white" />
           </div>
           <div className="flex-1">
-            <h1 className="text-[19px] font-black text-foreground tracking-tight">მართვის პანელი</h1>
-            <p className="text-[12px] text-muted-foreground font-medium">გამარჯობა, ადმინ!</p>
+            <h1 className="text-[19px] font-black text-foreground tracking-tight">{A("მართვის პანელი")}</h1>
+            <p className="text-[12px] text-muted-foreground font-medium">{A("გამარჯობა, ადმინ!")}</p>
           </div>
           {/* Ends this admin session and every other session of the account. */}
           <button
@@ -67,7 +70,7 @@ export default function AdminDashboard() {
             data-testid="admin-logout"
             className="rounded-xl border border-border px-3 py-2 text-[12.5px] font-bold text-muted-foreground transition-colors hover:text-foreground"
           >
-            გამოსვლა
+            {A("გამოსვლა")}
           </button>
         </div>
       </div>
@@ -78,20 +81,20 @@ export default function AdminDashboard() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <KpiCard
             icon={<Users size={20} className="text-white" />}
-            label="ქართველი კრეატორები"
+            label={A("ქართველი კრეატორები")}
             value={stats ? stats.totalUsers : "—"}
             gradient="bg-gradient-to-br from-lavender to-lavender"
           />
           <KpiCard
             icon={<Package size={20} className="text-white" />}
-            label="აქტიური განცხადებები"
+            label={A("აქტიური განცხადებები")}
             value={stats ? stats.activeListings : "—"}
             gradient="bg-gradient-to-br from-info to-info"
             delay={0.05}
           />
           <KpiCard
             icon={<Flag size={20} className="text-white" />}
-            label="ღია საჩივრები"
+            label={A("ღია საჩივრები")}
             value={stats ? stats.openReports : "—"}
             gradient="bg-gradient-to-br from-blush to-blush"
             delay={0.1}
@@ -110,7 +113,7 @@ export default function AdminDashboard() {
               }`}
             >
               <Icon size={14} />
-              {label}
+              {A(label)}
             </button>
           ))}
         </div>

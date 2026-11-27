@@ -125,6 +125,7 @@ const EXACT = {
   "Cannot message yourself": "საკუთარ თავს ვერ მისწერ",
   "Conversation not found": "მიმოწერა ვერ მოიძებნა",
   "This user is no longer available.": "ეს მომხმარებელი აღარ არის ხელმისაწვდომი.",
+  "This item is no longer available.": "ეს ნივთი აღარ არის ხელმისაწვდომი.",
   "You blocked this member. Unblock them to send messages.": "ეს მომხმარებელი დაბლოკილი გყავს. შეტყობინების გასაგზავნად განბლოკე.",
   "You can't message this member.": "ამ მომხმარებელს ვერ მისწერ.",
   "You can't block yourself.": "საკუთარ თავს ვერ დაბლოკავ.",

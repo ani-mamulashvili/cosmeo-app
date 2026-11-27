@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Loader2, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
@@ -13,6 +14,7 @@ import { useToast } from "@/hooks/useToast";
 
 export function QuickChat({ listing, open, onClose }) {
   const { t } = useTranslation();
+  useEscapeKey(open, onClose);
   const { user } = useAuth();
   const { toast } = useToast();
   const [messageText, setMessageText] = useState("");

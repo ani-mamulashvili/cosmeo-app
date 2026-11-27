@@ -166,6 +166,9 @@ export default function NotificationBell() {
                           <p className="text-[13px] text-foreground leading-snug mt-0.5 pr-4">
                             {localizedMessage(n, i18n.language)}
                           </p>
+                          {n.link_gone && (
+                            <p className="text-[11px] text-muted-foreground mt-0.5">{t("notif_link_gone")}</p>
+                          )}
                         </div>
                       </div>
                     </button>

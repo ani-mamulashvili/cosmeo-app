@@ -7,6 +7,7 @@ import ListingCard from "@/components/ListingCard";
 import CityPicker from "@/components/CityPicker";
 import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 import HeaderControls from "@/components/HeaderControls";
 import Price, { LariAdornment } from "@/components/Price";
 import { BRAND_OPTIONS } from "@/pages/marketplace/sell/sellOptions";
@@ -33,6 +34,7 @@ export default function Browse() {
   const [loadingMore, setLoadingMore] = useState(false);
 
   const [filterOpen, setFilterOpen] = useState(false);
+  useEscapeKey(filterOpen, () => setFilterOpen(false));
   const [cityFilter, setCityFilter] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [appliedCity, setAppliedCity] = useState("");
