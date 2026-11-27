@@ -54,7 +54,16 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- What Cosmeo is, in plain text, for search engines and AI assistants
+         (ChatGPT, Perplexity, Gemini…) whose crawlers don't run JavaScript.
+         The app replaces it as soon as it starts, so visitors only see it for
+         a moment on a slow connection. Keep it true and short. -->
+    <div id="root"><main style="max-width:640px;margin:18vh auto 0;padding:0 24px;font-family:system-ui,sans-serif;line-height:1.5;color:#8a84a3">
+      <h1 style="font-size:20px;margin:0 0 8px">Cosmeo — საქართველოს ქოსფლეის მარკეტფლეისი</h1>
+      <p style="margin:0 0 8px">Cosmeo (cosmeo.shop) არის ქოსფლეის პირველი ქართული მარკეტფლეისი: აქ ქოსფლეიერები ყიდულობენ, ყიდიან და ქირაობენ კოსტიუმებს, პარიკებს, პროპებს და აქსესუარებს, ძირითადად თბილისსა და ბათუმში.</p>
+      <p style="margin:0 0 8px">Cosmeo (cosmeo.shop) is Georgia's first cosplay marketplace: cosplayers in Georgia buy, sell and rent costumes, wigs, props and accessories, mostly in Tbilisi and Batumi. Rentals are daily with a deposit, buyers and sellers chat on the site, then meet in person or ship, and every listing uses real photos of the actual item. Cosmeo is invite-only for now, with a public waitlist.</p>
+      <p style="margin:0">Contact: <a href="mailto:hello@cosmeo.shop" style="color:inherit">hello@cosmeo.shop</a> · <a href="/terms" style="color:inherit">Safety &amp; terms</a></p>
+    </main></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
