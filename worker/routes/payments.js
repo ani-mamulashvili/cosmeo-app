@@ -47,11 +47,15 @@ export async function applyStatus(db, payment, bankStatus, paidAmount, env = nul
       return "amount_mismatch";
     }
     const unpaid = "EXISTS (SELECT 1 FROM payments WHERE id = ?2 AND status IN ('created', 'pending'))";
+    // A boost only applies to a listing that is still live (the same rule as
+    // when the payment starts). If it was sold, deleted or hidden while the
+    // member was paying, nothing changes here and the "paid but not applied"
+    // branch below tells the member and logs that a refund is needed.
     const effect = payment.product === "boost"
       ? db.prepare(
           `UPDATE listings SET boosted_until = strftime('%Y-%m-%dT%H:%M:%fZ',
              max(coalesce(boosted_until, ''), ${NOW}), '+${PRODUCTS.boost.days} days')
-           WHERE id = ?1 AND ${unpaid}`).bind(payment.listing_id, id)
+           WHERE id = ?1 AND status = 'active' AND is_active = 1 AND is_flagged = 0 AND ${unpaid}`).bind(payment.listing_id, id)
       : db.prepare(
           `UPDATE listings SET awaiting_payment = 0, is_active = 1, created_at = ${NOW},
              paid_until = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+${PRODUCTS.extra_listing.days} days')
