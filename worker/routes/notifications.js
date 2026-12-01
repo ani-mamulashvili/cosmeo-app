@@ -25,6 +25,12 @@ notifications.get("/", async (c) => {
   return c.json(rows.map(shape));
 });
 
+// PUT /api/notifications/read-all — every notification of mine marked read.
+notifications.put("/read-all", async (c) => {
+  const r = await c.env.DB.prepare("UPDATE notifications SET is_read = 1 WHERE user_id = ?1 AND is_read = 0").bind(c.get("userId")).run();
+  return c.json({ ok: true, updated: r.meta?.changes ?? 0 });
+});
+
 // PUT /api/notifications/:id/read
 notifications.put("/:id/read", async (c) => {
   const id = parseId(c.req.param("id"));

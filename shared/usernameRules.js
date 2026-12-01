@@ -11,12 +11,22 @@ export const USERNAME_MIN = 2;
 export const USERNAME_MAX = 15;
 export const USERNAME_PATTERN = /^[a-zA-Z0-9_.]+$/;
 
-// → null when fine, else "required" | "short" | "long" | "chars".
+// Names that could make someone look like Cosmeo staff (scams start there):
+// any name containing one of these words, ignoring capitals, dots and "_".
+// A member who already has such a name keeps it (pass it as `current`).
+export const RESERVED_WORDS = ["cosmeo", "kosmeo", "admin", "moderator", "support", "official", "helpdesk", "system", "staff"];
+export function isReservedUsername(name) {
+  const plain = String(name || "").toLowerCase().replace(/[._]/g, "");
+  return RESERVED_WORDS.some((w) => plain.includes(w)) || /^deleteduser/.test(plain);
+}
+
+// → null when fine, else "required" | "short" | "long" | "chars" | "reserved".
 export function usernameProblem(name, { current = null } = {}) {
   const value = typeof name === "string" ? name.trim() : "";
   if (!value) return "required";
   if (value.length < USERNAME_MIN) return "short";
   if (!USERNAME_PATTERN.test(value)) return "chars";
   if (value.length > USERNAME_MAX && value !== current) return "long";
+  if (value !== current && isReservedUsername(value)) return "reserved";
   return null;
 }

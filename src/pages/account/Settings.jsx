@@ -18,6 +18,7 @@ import { BlockedMembers } from "@/pages/account/settings/BlockedMembers";
 import { MessageEmails } from "@/pages/account/settings/MessageEmails";
 import { CoverPhoto } from "@/pages/account/settings/CoverPhoto";
 import { LookPicker } from "@/pages/account/settings/LookPicker";
+import { AccountSecurity } from "@/pages/account/settings/AccountSecurity";
 import { USERNAME_PATTERN, USERNAME_MAX, usernameProblem } from "../../../shared/usernameRules.js";
 
 const GEO_CITIES = [
@@ -39,7 +40,8 @@ export default function Settings() {
       .min(2, t("usernameMin"))
       .regex(USERNAME_PATTERN, t("usernamePattern"))
       // 15 at most — a longer name from before the limit may stay as it is.
-      .refine((v) => usernameProblem(v, { current: user?.username }) !== "long", t("usernameMax")),
+      .refine((v) => usernameProblem(v, { current: user?.username }) !== "long", t("usernameMax"))
+      .refine((v) => usernameProblem(v, { current: user?.username }) !== "reserved", t("usernameReserved")),
     bio: z.string().max(200, t("bioMax")),
     location: z.string(),
     account_type: z.enum(["cosplayer", "maker", "studio"]),
@@ -306,6 +308,9 @@ export default function Settings() {
 
         {/* ── Blocked members ────────────────────────────────────────── */}
         <BlockedMembers />
+
+        {/* ── Account security: change password, sign out everywhere ─── */}
+        <AccountSecurity />
 
         {/* ── Account email (read-only) ─────────────────────────────── */}
         <div className="bg-card rounded-3xl card-shadow px-5 py-4 flex items-center justify-between gap-3">

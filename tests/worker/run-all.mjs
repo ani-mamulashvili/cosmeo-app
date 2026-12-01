@@ -23,6 +23,7 @@ const SUITES = [
   "translations.test.mjs",
   "bug-review.test.mjs",
   "audit-fixes.test.mjs",
+  "batch2.test.mjs",
   "bootstrap-admin.test.mjs",
   "runtime-smoke.test.mjs",
 ];

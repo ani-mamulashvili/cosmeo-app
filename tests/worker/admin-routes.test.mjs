@@ -158,20 +158,25 @@ await test("WL1", "list (newest first, booleans); send-link in production WITHOU
   assert.equal(sent.length, 1); assert.equal(sent[0].to, "new@example.com");
   assert.deepEqual((await logs()).map((l) => [l.action, l.target_type, l.target_id, l.admin_id]), [["waitlist_send_link", "waitlist", id, ADMIN.id]]);
 });
-await test("WL2", "send-vip-invite: no active code → 400; inactive requested → 400; newest active code used; the code is NOT written to the log", async () => {
+await test("WL2", "send-vip-invite: by default a PERSONAL code (1 sign-up, 30 days) is made and sent; not sent → code removed; a chosen shared code can be sent instead; inactive → 400; codes never logged", async () => {
   await setup();
   await exec("INSERT INTO waitlist (email) VALUES ('creator@example.com')");
   const id = (await one("SELECT id FROM waitlist")).id;
-  assert.match((await A("POST", `/waitlist/${id}/send-vip-invite`, {}, { env: mailEnv() })).body.error, /No active invite code/);
-  await exec("INSERT INTO invite_codes (code, is_active, created_at) VALUES ('OLDCODE1', 1, '2026-01-01T00:00:00.000Z'), ('NEWCODE2', 1, '2026-03-01T00:00:00.000Z'), ('DEADCODE', 0, '2026-04-01T00:00:00.000Z')");
-  assert.match((await A("POST", `/waitlist/${id}/send-vip-invite`, { inviteCode: "deadcode" }, { env: mailEnv() })).body.error, /inactive/);
+  const failed = await withMail(() => A("POST", `/waitlist/${id}/send-vip-invite`, {}, { env: mailEnv() }), { fail: true });
+  assert.equal(failed.out.status, 502); assert.equal((await one("SELECT count(*) AS n FROM invite_codes")).n, 0, "unsent code removed again");
   const { sent, out } = await withMail(() => A("POST", `/waitlist/${id}/send-vip-invite`, {}, { env: mailEnv() }));
   assert.equal(out.status, 200, out.text); assert.equal(out.body.vip_invited, true);
-  assert.ok(sent[0].text.includes("https://www.cosmeo.shop/invite/NEWCODE2"));
+  const personal = await one("SELECT code, max_uses, uses, expires_at, note, is_active FROM invite_codes");
+  assert.match(personal.code, /^[A-Z2-9]{10}$/); assert.equal(personal.max_uses, 1); assert.equal(personal.uses, 0);
+  assert.equal(personal.note, `waitlist #${id}`); assert.ok(personal.expires_at > new Date(Date.now() + 29 * 86400000).toISOString());
+  assert.ok(sent[0].text.includes(`https://www.cosmeo.shop/invite/${personal.code}`));
+  await exec("INSERT INTO invite_codes (code, is_active) VALUES ('OLDCODE1', 1), ('DEADCODE', 0)");
+  assert.match((await A("POST", `/waitlist/${id}/send-vip-invite`, { inviteCode: "deadcode" }, { env: mailEnv() })).body.error, /inactive/);
   const chosen = await withMail(() => A("POST", `/waitlist/${id}/send-vip-invite`, { inviteCode: "oldcode1" }, { env: mailEnv() }));
   assert.ok(chosen.sent[0].text.includes("/invite/OLDCODE1"));
   const l = await logs();
-  assert.equal(l.length, 2); assert.ok(!JSON.stringify(l).includes("CODE"), "invite codes never logged");
+  assert.equal(l.length, 2);
+  assert.ok(!JSON.stringify(l).includes("CODE1") && !JSON.stringify(l).includes(personal.code), "invite codes never logged");
 });
 
 // ═══ Listings ════════════════════════════════════════════════════════════════

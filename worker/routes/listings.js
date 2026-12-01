@@ -84,6 +84,10 @@ const listings = new Hono();
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
+// "Did the viewer (?n) heart listing l?" as a 0/1 column named is_favorited.
+const isFavoritedSql = (param) =>
+  `EXISTS (SELECT 1 FROM favorites fv WHERE fv.user_id = ?${param} AND fv.listing_id = l.id) AS is_favorited`;
+
 const parseId = (raw) => (/^\d{1,15}$/.test(raw || "") && Number(raw) > 0 ? Number(raw) : null);
 
 function paging(c, { def = 20, max = 100 } = {}) {
@@ -163,13 +167,17 @@ listings.get("/", async (c) => {
   const order = sort === "price_asc" ? `${PRICE} ASC, l.id DESC`
     : sort === "price_desc" ? `${PRICE} DESC, l.id DESC`
     : `${IS_BOOSTED_SQL} DESC, l.is_featured DESC, l.created_at DESC, l.id DESC`;
+  // Has the viewer hearted each listing? (so the card's heart shows filled)
+  params.push(c.get("userId") ?? 0);
+  const viewerParam = params.length;
   params.push(limit, offset);
   const rows = await all(c.env.DB,
     `SELECT l.*,
             u.username AS seller_username, u.avatar_url AS seller_avatar, u.rating AS seller_rating,
             u.review_count AS seller_review_count, u.location AS seller_location,
             u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
-            ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted
+            ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted,
+            ${isFavoritedSql(viewerParam)}
      FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE ${where.join(" AND ")}
      ORDER BY ${order}
@@ -195,11 +203,12 @@ listings.get("/user/:userId", async (c) => {
   if (!sellerId) return c.json([]);
   const self = sellerId === c.get("userId");
   const rows = await all(c.env.DB,
-    `SELECT l.*, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type, ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}
+    `SELECT l.*, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type, ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL},
+            ${isFavoritedSql(2)}
      FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE l.seller_id = ?1 AND l.status <> 'deleted'
        ${self ? "" : `AND ${SELLER_VISIBLE} AND l.is_flagged = 0 AND (l.status = 'sold' OR l.is_active = 1)`}
-     ORDER BY l.created_at DESC, l.id DESC`, sellerId);
+     ORDER BY l.created_at DESC, l.id DESC`, sellerId, c.get("userId") ?? 0);
   return c.json(rows.map(shapeListing));
 });
 

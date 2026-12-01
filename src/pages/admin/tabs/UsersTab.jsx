@@ -1,8 +1,9 @@
-// Admin dashboard → Users: search, verify, warn, suspend and ban accounts;
+// Admin dashboard → Users: search, verify, warn, suspend (with a reason and
+// for how long) and unban accounts, give a waitlisted account full access;
 // "maybe the same person" warnings from sign-up protection.
 
 import { useState, useEffect } from "react";
-import { Users, BadgeCheck, CheckCircle2, AlertTriangle, Ban, Search } from "lucide-react";
+import { Users, BadgeCheck, CheckCircle2, AlertTriangle, Ban, Search, KeyRound } from "lucide-react";
 import { api } from "@/lib/api";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
@@ -14,6 +15,10 @@ export function UsersTab({ toast }) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState(null);
+  // The suspension form under one member: reason + how long.
+  const [banFor, setBanFor] = useState(null);
+  const [banReason, setBanReason] = useState("");
+  const [banDays, setBanDays] = useState("7");
 
   async function load() {
     setLoading(true);
@@ -51,10 +56,12 @@ export function UsersTab({ toast }) {
     setBusyId(u.id + "-" + action);
     try {
       let res;
+      const ban = { reason: banReason.trim() || undefined, days: banDays === "forever" ? undefined : Number(banDays) };
       if (action === "warn") res = await api.admin.warnUser(u.id);
-      else if (action === "suspend") res = await api.admin.suspendUser(u.id);
-      else if (action === "ban") res = await api.admin.banUser(u.id);
+      else if (action === "ban") res = banDays === "forever" ? await api.admin.banUser(u.id, ban) : await api.admin.suspendUser(u.id, ban);
       else if (action === "unban") res = await api.admin.unbanUser(u.id);
+      else if (action === "grant") res = await api.admin.grantAccess(u.id);
+      if (action === "ban") { setBanFor(null); setBanReason(""); setBanDays("7"); }
       setUsers(prev => prev.map(x => x.id === u.id ? { ...x, ...res.user } : x));
       toast({ title: `@${u.username} — მოქმედება შესრულებულია` });
     } catch (err) {
@@ -102,9 +109,45 @@ export function UsersTab({ toast }) {
                 <p className="text-[11.5px] text-muted-foreground font-medium mt-0.5">
                   {u.email} · {u.listings_count} განცხადება · {u.warning_count} გაფრთხილება
                 </p>
+                {u.is_banned && (u.ban_reason || u.banned_until) && (
+                  <p className="text-[11.5px] font-medium text-red-600 dark:text-red-400 mt-0.5">
+                    {u.ban_reason ? `მიზეზი: ${u.ban_reason}` : ""}{u.ban_reason && u.banned_until ? " · " : ""}
+                    {u.banned_until ? `${new Date(u.banned_until).toLocaleDateString("ka-GE")}-მდე` : ""}
+                  </p>
+                )}
+                {u.access_status === "WAITLIST" && <p className="text-[11.5px] font-bold text-info-ink mt-0.5">მოლოდინის სიაშია (სრული წვდომა არ აქვს)</p>}
                 <LinkedAccounts links={u.linked_accounts} />
+                {banFor === u.id && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2" data-testid={`ban-form-${u.id}`}>
+                    <input
+                      value={banReason}
+                      onChange={(e) => setBanReason(e.target.value)}
+                      maxLength={300}
+                      placeholder="მიზეზი (წევრი დაინახავს)"
+                      className="h-8 min-w-[180px] flex-1 rounded-xl border border-border bg-card px-2.5 text-[12px] font-medium text-foreground"
+                    />
+                    <select value={banDays} onChange={(e) => setBanDays(e.target.value)} className="h-8 rounded-xl border border-border bg-card px-2 text-[12px] font-bold text-foreground">
+                      <option value="1">1 დღე</option>
+                      <option value="7">7 დღე</option>
+                      <option value="30">30 დღე</option>
+                      <option value="forever">სანამ არ მოვხსნი</option>
+                    </select>
+                    <ActionBtn icon={<Ban size={14} />} label="დაბლოკვა" color="bg-red-500 hover:bg-red-600 text-white" busy={busyId === u.id + "-ban"} onClick={() => act(u, "ban")} testId={`button-confirm-ban-${u.id}`} />
+                    <button type="button" onClick={() => setBanFor(null)} className="text-[12px] font-bold text-muted-foreground hover:text-foreground">გაუქმება</button>
+                  </div>
+                )}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                {u.access_status === "WAITLIST" && (
+                  <ActionBtn
+                    icon={<KeyRound size={14} />}
+                    label="წვდომის მიცემა"
+                    color="bg-info-soft hover:bg-info text-info-ink border border-info"
+                    busy={busyId === u.id + "-grant"}
+                    onClick={() => act(u, "grant")}
+                    testId={`button-grant-${u.id}`}
+                  />
+                )}
                 <ActionBtn
                   icon={<BadgeCheck size={14} />}
                   label={u.is_verified ? "მოხსნა" : "ვერიფიკაცია"}
@@ -126,8 +169,8 @@ export function UsersTab({ toast }) {
                     icon={<Ban size={14} />}
                     label="დაბლოკვა"
                     color="bg-red-100 hover:bg-red-200 text-red-700 border border-red-300 dark:bg-red-900/30 dark:hover:bg-red-900/50 dark:text-red-400 dark:border-red-800"
-                    busy={busyId === u.id + "-ban"}
-                    onClick={() => act(u, "ban")}
+                    busy={false}
+                    onClick={() => { setBanFor(banFor === u.id ? null : u.id); setBanReason(""); setBanDays("7"); }}
                     testId={`button-ban-user-${u.id}`}
                   />
                 ) : (

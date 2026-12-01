@@ -82,6 +82,16 @@ export default function NotificationBell() {
     }
   }
 
+  async function markAllRead() {
+    const before = notifications;
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    try {
+      await api.notifications.markAllRead();
+    } catch {
+      setNotifications(before); // nothing changed on the server
+    }
+  }
+
   async function handleDismiss(e, id) {
     // Stop the click from bubbling up to the row's mark-read handler
     e.stopPropagation();
@@ -132,8 +142,18 @@ export default function NotificationBell() {
           className="absolute right-0 top-[calc(100%+8px)] w-80 max-w-[90vw] rounded-2xl bg-popover border border-border shadow-2xl overflow-hidden z-[100]"
           data-testid="dropdown-notifications"
         >
-          <div className="px-4 py-3 border-b border-border">
+          <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
             <span className="text-sm font-bold text-foreground">{t("notifications")}</span>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={markAllRead}
+                data-testid="btn-mark-all-read"
+                className="text-[12px] font-bold text-primary hover:opacity-80"
+              >
+                {t("notif_mark_all_read")}
+              </button>
+            )}
           </div>
           <div className="max-h-96 overflow-y-auto no-scrollbar">
             {notifications.length === 0 ? (

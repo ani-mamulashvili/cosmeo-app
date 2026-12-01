@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import AccountTypeBadge from "@/components/AccountTypeBadge";
 import { MyListings } from "@/pages/account/profile/MyListings";
+import { FollowingList } from "@/pages/account/profile/FollowingList";
 import ProfileCover from "@/components/ProfileCover";
 
 // ── Main Profile Page ──────────────────────────────────────────────────────────
@@ -169,6 +170,9 @@ export default function Profile() {
             )}
           </AnimatePresence>
         </motion.div>
+
+        {/* Members I follow */}
+        <FollowingList />
 
         {/* Menu */}
         <div className="flex flex-col gap-3">

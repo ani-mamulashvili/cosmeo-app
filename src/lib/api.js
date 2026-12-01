@@ -45,6 +45,9 @@ async function request(path, options = {}) {
     // HTTP status: lets callers tell "signed out" (401) from a passing
     // network or server problem (which must not sign anyone out).
     err.status = res.status;
+    // The whole answer, for pages that show extra details (e.g. why an
+    // account is suspended and until when).
+    err.data = data;
     if (data.error) err.code = data.error;
     // Attach any extra diagnostic fields the backend includes so callers
     // can log them without exposing them to users.
@@ -110,6 +113,11 @@ export const api = {
       request("/auth/validate-reset-token", { method: "POST", body: JSON.stringify({ token }) }),
     deleteAccount: (body) =>
       request("/auth/delete-account", { method: "POST", body: JSON.stringify(body) }),
+    // → { user, token } (every other device is signed out).
+    changePassword: (currentPassword, newPassword) =>
+      request("/auth/change-password", { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) }),
+    // Signs the account out on every device, this one included.
+    logoutAll: () => request("/auth/logout-all", { method: "POST" }),
   },
 
   listings: {
@@ -225,8 +233,16 @@ export const api = {
     updateReport: (id, body) =>
       request(`/admin/reports/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
     warnUser:    (id) => request(`/admin/users/${id}/warn`,    { method: "POST" }),
-    suspendUser: (id) => request(`/admin/users/${id}/suspend`, { method: "POST" }),
-    banUser:     (id) => request(`/admin/users/${id}/ban`,     { method: "POST" }),
+    // { reason?, days? } — the member is told the reason when signing in.
+    suspendUser: (id, body = {}) => request(`/admin/users/${id}/suspend`, { method: "POST", body: JSON.stringify(body) }),
+    banUser:     (id, body = {}) => request(`/admin/users/${id}/ban`,     { method: "POST", body: JSON.stringify(body) }),
+    grantAccess: (id) => request(`/admin/users/${id}/grant-access`, { method: "POST" }),
+    invites: {
+      list: () => request("/admin/invites"),
+      // { max_uses?, expires_days?, note? } → the new code
+      create: (body) => request("/admin/invites", { method: "POST", body: JSON.stringify(body) }),
+      deactivate: (id) => request(`/admin/invites/${id}/deactivate`, { method: "POST" }),
+    },
     unbanUser:   (id) => request(`/admin/users/${id}/unban`,   { method: "POST" }),
     verifyUser:  (id) => request(`/admin/users/${id}/verify`,  { method: "POST" }),
     users: (params = {}) => {
@@ -279,6 +295,7 @@ export const api = {
   notifications: {
     list: () => request("/notifications"),
     markRead: (id) => request(`/notifications/${id}/read`, { method: "PUT" }),
+    markAllRead: () => request("/notifications/read-all", { method: "PUT" }),
     dismiss: (id) => request(`/notifications/${id}`, { method: "DELETE" }),
   },
 

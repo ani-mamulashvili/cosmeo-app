@@ -192,7 +192,10 @@ export default function ItemDetail() {
     if (likeBusy.current) return;
     likeBusy.current = true;
     const newLiked = !isLiked;
+    // The heart count (shown to everyone) follows right away.
+    const bump = (d) => setListing((l) => ({ ...l, favorited_count: Math.max(0, (Number(l.favorited_count) || 0) + d) }));
     setIsLiked(newLiked);
+    bump(newLiked ? 1 : -1);
     try {
       if (newLiked) {
         await api.favorites.add(listing.id);
@@ -203,6 +206,7 @@ export default function ItemDetail() {
       }
     } catch (err) {
       setIsLiked(!newLiked);
+      bump(newLiked ? -1 : 1);
       toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
     } finally {
       likeBusy.current = false;
@@ -356,11 +360,19 @@ export default function ItemDetail() {
           <button onClick={handleShare} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-foreground hover:scale-105 transition-transform">
             <Share2 className="h-5 w-5" />
           </button>
+          {/* Heart + how many members saved it (a number only, never who). */}
           <button
+            type="button"
             onClick={handleLikeToggle}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-muted-foreground hover:scale-105 transition-transform"
+            aria-pressed={isLiked}
+            aria-label={t("hearts_label", { count: Number(listing.favorited_count) || 0 })}
+            data-testid="btn-like-item"
+            className={`flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-card card-shadow text-muted-foreground hover:scale-105 transition-transform ${Number(listing.favorited_count) > 0 ? "px-3.5" : "w-11"}`}
           >
             <Heart className={`h-6 w-6 transition-colors ${isLiked ? "fill-blush text-blush-ink" : ""}`} />
+            {Number(listing.favorited_count) > 0 && (
+              <span className="text-sm font-black text-foreground tabular-nums" data-testid="like-count-item">{listing.favorited_count}</span>
+            )}
           </button>
         </div>
       </div>
@@ -429,11 +441,17 @@ export default function ItemDetail() {
                     {listing.location || listing.seller_location}
                   </span>
                 )}
-                {/* View count: only the seller needs it. */}
+                {/* The seller sees how their listing is doing: views and hearts. */}
                 {isOwner && (
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5" data-testid="owner-views">
                     <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-                    {listing.views || 0} {t("viewedLabel")}
+                    {t("stats_views", { count: Number(listing.views) || 0 })}
+                  </span>
+                )}
+                {isOwner && (
+                  <span className="flex items-center gap-1.5" data-testid="owner-hearts">
+                    <Heart className="h-3.5 w-3.5 text-blush-ink" />
+                    {t("stats_hearts", { count: Number(listing.favorited_count) || 0 })}
                   </span>
                 )}
                 {listing.sold_at && (

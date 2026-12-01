@@ -63,6 +63,19 @@ export async function applyStatus(db, payment, bankStatus, paidAmount, env = nul
     ]);
     // Nothing changed: already paid (a repeat) or already failed/refunded.
     const paidNow = (results[1].meta?.changes ?? 0) > 0;
+    // Paid, but the extra could not be switched on (the listing was sold or
+    // deleted while the member was paying): never stay silent about money.
+    if (paidNow && (results[0].meta?.changes ?? 0) === 0) {
+      console.error(`[payments] payment ${id} (${payment.product}) paid but NOT applied: listing ${payment.listing_id} is no longer live — refund needed`);
+      await db.prepare(
+        `INSERT INTO notifications (user_id, type, message_en, message_ka)
+         VALUES (?1, 'system', ?2, ?3)`
+      ).bind(payment.user_id,
+        "Your payment went through, but the listing is no longer live, so the extra couldn't be switched on. We'll refund you — or write to hello@cosmeo.shop.",
+        "გადახდა შესრულდა, მაგრამ განცხადება აღარ არის აქტიური, ამიტომ სერვისი ვერ ჩაირთო. თანხას დაგიბრუნებთ — ან მოგვწერე: hello@cosmeo.shop."
+      ).run().catch(() => {});
+      return "paid_not_applied";
+    }
     if (paidNow && payment.product === "extra_listing" && env) {
       const seller = await first(db, "SELECT seller_id FROM listings WHERE id = ?1", payment.listing_id);
       if (seller) await notifyFollowers(env, seller.seller_id, payment.listing_id);

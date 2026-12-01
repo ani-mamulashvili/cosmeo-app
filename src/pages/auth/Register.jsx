@@ -46,11 +46,11 @@ export default function Register() {
     e.preventDefault();
     const errors = { username: "", email: "", password: "", general: "" };
     const nameProblem = usernameProblem(username);
-    if (nameProblem) errors.username = t({ required: "usernameRequired", short: "usernameMin", long: "usernameMax", chars: "usernamePattern" }[nameProblem]);
+    if (nameProblem) errors.username = t({ required: "usernameRequired", short: "usernameMin", long: "usernameMax", chars: "usernamePattern", reserved: "usernameReserved" }[nameProblem]);
     if (!email.trim()) errors.email = t("emailRequired");
     else if (!isValidEmail(email)) errors.email = t("emailInvalid");
     if (!password) errors.password = t("passwordRequired");
-    else if (password.length < 6) errors.password = t("passwordTooShort");
+    else if (password.length < 8) errors.password = t("passwordTooShort");
 
     const hasFieldErrors = errors.username || errors.email || errors.password;
     if (hasFieldErrors) setFieldErrors(errors);

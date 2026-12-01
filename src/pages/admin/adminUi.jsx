@@ -84,6 +84,7 @@ export function Avatar({ username, avatarUrl, size = "h-9 w-9" }) {
 export function ActionBtn({ icon, label, color, busy, onClick, testId }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={!!busy}
       data-testid={testId}

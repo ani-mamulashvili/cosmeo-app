@@ -1,7 +1,7 @@
 // Profile → My listings: the member's own listings with sold / available /
 // delete actions.
 
-import { Package, ShoppingBag, ChevronRight, CheckCircle2, Trash2, Tag, Pencil } from "lucide-react";
+import { Package, ShoppingBag, ChevronRight, CheckCircle2, Trash2, Tag, Pencil, Eye, Heart } from "lucide-react";
 import { useLocation } from "wouter";
 import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -209,6 +209,7 @@ export function MyListings() {
                           <span className="text-xs font-bold text-secondary"><Price value={l.rent_price} />{t("perDay")}</span>
                         )}
                       </div>
+                      <ListingStats listing={l} />
                     </div>
                     <div className="flex flex-col gap-1.5 shrink-0" onClick={e => e.stopPropagation()}>
                       {l.awaiting_payment && payments?.enabled && (
@@ -296,7 +297,7 @@ export function MyListings() {
                         <Tag className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
-                        <span className="text-[9px] font-black text-white bg-black/50 px-1.5 py-0.5 rounded-full tracking-wider">SOLD</span>
+                        <span className="text-[9px] font-black text-white bg-black/50 px-1.5 py-0.5 rounded-full tracking-wider">{t("soldLabel")}</span>
                       </div>
                     </div>
                     <div className="flex-1 min-w-0">
@@ -310,6 +311,7 @@ export function MyListings() {
                       {soldDate && (
                         <p className="text-[10px] text-muted-foreground font-medium mt-0.5">{soldDate}</p>
                       )}
+                      <ListingStats listing={l} />
                     </div>
                     <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                   </motion.div>
@@ -342,6 +344,26 @@ export function MyListings() {
         onCancel={() => { if (!isDeleting) setDeleteTarget(null); }}
         onConfirm={handleConfirmDelete}
       />
+    </div>
+  );
+}
+
+// How a listing is doing: views and hearts (how many members saved it).
+// Only the seller sees the views; the heart count is public, like Vinted.
+function ListingStats({ listing }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-1 flex items-center gap-3 text-[12px] font-bold text-muted-foreground" data-testid={`stats-${listing.id}`}>
+      <span className="flex items-center gap-1" title={t("stats_views", { count: Number(listing.views) || 0 })}>
+        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="sr-only">{t("stats_views", { count: Number(listing.views) || 0 })}</span>
+        <span aria-hidden="true">{Number(listing.views) || 0}</span>
+      </span>
+      <span className="flex items-center gap-1" title={t("stats_hearts", { count: Number(listing.favorited_count) || 0 })}>
+        <Heart className="h-3.5 w-3.5 text-blush-ink" aria-hidden="true" />
+        <span className="sr-only">{t("stats_hearts", { count: Number(listing.favorited_count) || 0 })}</span>
+        <span aria-hidden="true">{Number(listing.favorited_count) || 0}</span>
+      </span>
     </div>
   );
 }

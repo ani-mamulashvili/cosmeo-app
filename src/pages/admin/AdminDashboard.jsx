@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, Users, Package, Flag, LayoutGrid, Mail, CalendarDays } from "lucide-react";
+import { ShieldCheck, Users, Package, Flag, LayoutGrid, Mail, CalendarDays, Ticket } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
@@ -11,6 +11,7 @@ import { UsersTab } from "@/pages/admin/tabs/UsersTab";
 import { QuickModerationTab } from "@/pages/admin/tabs/QuickModerationTab";
 import { ReportsTab } from "@/pages/admin/tabs/ReportsTab";
 import { WaitlistTab } from "@/pages/admin/tabs/WaitlistTab";
+import { InvitesTab } from "@/pages/admin/tabs/InvitesTab";
 import { EventsTab } from "@/pages/admin/tabs/EventsTab";
 
 const TABS = [
@@ -20,11 +21,12 @@ const TABS = [
   { id: "reports",   label: "საჩივრები",     icon: Flag },
   { id: "events",    label: "ივენთები",      icon: CalendarDays },
   { id: "waitlist",  label: "მოლოდინის სია", icon: Mail },
+  { id: "invites",   label: "მოწვევები",     icon: Ticket },
 ];
 
 // Tabs whose admin API routes run on the Cloudflare backend. Any tab not in
 // this set shows "Coming soon" instead of failing requests.
-const PORTED_TABS = new Set(["overview", "listings", "users", "reports", "events", "waitlist"]);
+const PORTED_TABS = new Set(["overview", "listings", "users", "reports", "events", "waitlist", "invites"]);
 
 export default function AdminDashboard() {
   const { user, loading, isAdminSession, logout } = useAuth();
@@ -125,6 +127,7 @@ export default function AdminDashboard() {
             {PORTED_TABS.has(tab) && tab === "reports"   && <ReportsTab />}
             {PORTED_TABS.has(tab) && tab === "events"    && <EventsTab toast={toast} />}
             {PORTED_TABS.has(tab) && tab === "waitlist"  && <WaitlistTab />}
+            {PORTED_TABS.has(tab) && tab === "invites"   && <InvitesTab toast={toast} />}
           </motion.div>
         </AnimatePresence>
 

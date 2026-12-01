@@ -129,9 +129,14 @@ export function sharePage(lookup, param) {
     const page = await env.ASSETS.fetch(new Request(new URL("/", c.req.url).toString()));
     if (!page.ok) return page;
     let html = await page.text();
+    // An item / member nobody may see (or that doesn't exist) still gets the
+    // app (a signed-in seller may still open their own hidden listing), but
+    // with status 404, so search engines don't list empty pages.
+    let status = 200;
     try {
       const preview = await lookup(env, c.req.param(param));
       if (preview) html = applyPreview(html, previewTags(env, preview));
+      else status = 404;
     } catch (err) {
       // A database hiccup must never stop the page from loading.
       console.error("[share-preview] lookup failed:", err?.message || String(err));
@@ -140,6 +145,6 @@ export function sharePage(lookup, param) {
     for (const h of ["content-length", "etag", "last-modified"]) headers.delete(h);
     headers.set("Content-Type", "text/html; charset=utf-8");
     headers.set("Cache-Control", "no-cache");
-    return new Response(html, { status: 200, headers });
+    return new Response(html, { status, headers });
   };
 }

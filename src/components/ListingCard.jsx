@@ -20,9 +20,14 @@ export default function ListingCard({ listing, index = 0, note = null }) {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
 
+  // How many members hearted this listing (a number only — never who), like
+  // on Vinted. Updated right away when you tap the heart.
+  const [likeCount, setLikeCount] = useState(Number(listing.favorited_count) || 0);
+
   useEffect(() => {
     if (listing.is_favorited !== undefined) setIsLiked(listing.is_favorited);
   }, [listing.is_favorited]);
+  useEffect(() => { setLikeCount(Number(listing.favorited_count) || 0); }, [listing.favorited_count]);
 
   const toggleLike = async (e) => {
     e.preventDefault();
@@ -34,6 +39,7 @@ export default function ListingCard({ listing, index = 0, note = null }) {
     }
     const next = !isLiked;
     setIsLiked(next);
+    setLikeCount((n) => Math.max(0, n + (next ? 1 : -1)));
     try {
       if (next) {
         await api.favorites.add(listing.id);
@@ -44,6 +50,7 @@ export default function ListingCard({ listing, index = 0, note = null }) {
       }
     } catch (err) {
       setIsLiked(!next);
+      setLikeCount((n) => Math.max(0, n + (next ? -1 : 1)));
       toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
     }
   };
@@ -99,12 +106,22 @@ export default function ListingCard({ listing, index = 0, note = null }) {
             )}
 
             {/* Heart */}
+            {/* Heart + how many members saved it (just the number, like Vinted). */}
             <button
+              type="button"
               data-testid={`btn-like-${listing.id}`}
               onClick={toggleLike}
-              className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-card/90 backdrop-blur-sm shadow-md text-muted-foreground transition-all hover:scale-110 active:scale-95"
+              aria-pressed={isLiked}
+              aria-label={t("hearts_label", { count: likeCount })}
+              className={cn(
+                "absolute right-2.5 top-2.5 z-10 flex h-8 min-w-8 items-center justify-center gap-1 rounded-full bg-card/90 backdrop-blur-sm shadow-md text-muted-foreground transition-all hover:scale-105 active:scale-95",
+                likeCount > 0 ? "px-2.5" : "w-8"
+              )}
             >
               <Heart className={cn("h-4 w-4 transition-colors", isLiked ? "fill-blush text-blush-ink" : "")} />
+              {likeCount > 0 && (
+                <span className="text-[12px] font-black text-foreground tabular-nums" data-testid={`like-count-${listing.id}`}>{likeCount}</span>
+              )}
             </button>
 
             {/* Sold (e.g. a saved item in the wishlist): greyed with a label */}

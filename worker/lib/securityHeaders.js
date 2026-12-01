@@ -12,7 +12,8 @@
 //     page address (e.g. a password-reset link).
 //   - Permissions-Policy: no camera, microphone, location or payment APIs.
 //   - Content-Security-Policy-Report-Only: the rule list the site should obey
-//     (only our own scripts, Cloudflare's human check, Google Fonts). It only
+//     (only our own scripts, Cloudflare's human check and visitor statistics,
+//     Google Fonts). It only
 //     REPORTS for now (in the browser console), so nothing can break; switch
 //     to enforcing (rename the header) after checking the console is clean.
 //
@@ -27,11 +28,11 @@ export const THEME_SCRIPT_HASHES = [
 
 export const SITE_CSP = [
   "default-src 'self'",
-  `script-src 'self' ${THEME_SCRIPT_HASHES.map((h) => `'${h}'`).join(" ")} https://challenges.cloudflare.com`,
+  `script-src 'self' ${THEME_SCRIPT_HASHES.map((h) => `'${h}'`).join(" ")} https://challenges.cloudflare.com https://static.cloudflareinsights.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
-  "connect-src 'self'",
+  "connect-src 'self' https://cloudflareinsights.com",
   "frame-src https://challenges.cloudflare.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",

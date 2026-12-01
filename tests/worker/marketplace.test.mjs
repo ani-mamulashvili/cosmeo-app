@@ -529,8 +529,10 @@ await test("L1", "item preview: anyone with the link (no login) gets the item's 
   assert.equal(og((await call("GET", `/item/${ids.sold}`, undefined, undefined, { env })).text, "og:description").startsWith("გაყიდულია"), true, "sold items say so, no price");
   await exec("UPDATE listings SET is_flagged = 1 WHERE id = ?1", ids.cheap);
   for (const id of [ids.deleted, ids.bannedOne, ids.cheap, 999999, "abc"]) {
-    const h = (await call("GET", `/item/${id}`, undefined, undefined, { env })).text;
-    assert.equal(og(h, "og:title"), "Cosmeo default", `general preview for ${id}`);
+    const hr = await call("GET", `/item/${id}`, undefined, undefined, { env });
+    assert.equal(og(hr.text, "og:title"), "Cosmeo default", `general preview for ${id}`);
+    assert.equal(hr.status, 404, `status 404 for ${id} (still the app page)`);
+    assert.ok(hr.text.includes('<div id="root">'));
   }
   assert.equal((await call("GET", `/item/${ids.cape}`, undefined, a.token, { env })).status, 200, "members get the same page");
 });

@@ -359,7 +359,7 @@ await test("F15", "security headers on API answers and item pages; public/_heade
   const html = "<!doctype html><html><head><!-- share:start --><title>x</title><!-- share:end --></head><body></body></html>";
   const ASSETS = { fetch: async () => new Response(html, { headers: { "Content-Type": "text/html" } }) };
   const page = await call("GET", "/item/1", undefined, null, { env: { ...baseEnv(), ASSETS } });
-  assert.equal(page.status, 200);
+  assert.equal(page.status, 404, "no such item: the app page with status 404");
   assert.equal(page.headers.get("Content-Security-Policy-Report-Only"), SITE_CSP);
   assert.equal(page.headers.get("X-Frame-Options"), "DENY");
   // Static files: public/_headers must say the same.

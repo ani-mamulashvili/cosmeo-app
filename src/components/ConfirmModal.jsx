@@ -39,6 +39,7 @@ export default function ConfirmModal({
 }) {
   const { t } = useTranslation();
   const confirmButtonRef = useRef(null);
+  const cancelButtonRef = useRef(null);
 
   const isDestructive = variant === "destructive";
   // Destructive actions require an explicit choice — clicking outside is
@@ -46,8 +47,9 @@ export default function ConfirmModal({
   const canCloseOnOutsideClick = closeOnOutsideClick ?? !isDestructive;
   const ResolvedIcon = Icon || (isDestructive ? Trash2 : AlertTriangle);
 
-  // Esc → cancel, Enter → confirm. Both are ignored while a request is
-  // already in flight so a double-Enter can't fire two deletes.
+  // Esc → cancel. Enter → confirm, but NOT for destructive actions (delete,
+  // block…): there a stray Enter must never delete anything — the member has
+  // to press the red button itself. Ignored while a request is in flight.
   useEffect(() => {
     if (!open) return undefined;
     const handleKeyDown = (e) => {
@@ -55,18 +57,19 @@ export default function ConfirmModal({
       if (e.key === "Escape") {
         e.preventDefault();
         onCancel?.();
-      } else if (e.key === "Enter") {
+      } else if (e.key === "Enter" && !isDestructive) {
         e.preventDefault();
         onConfirm?.();
       }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, loading, onCancel, onConfirm]);
+  }, [open, loading, onCancel, onConfirm, isDestructive]);
 
+  // Keyboard focus starts on the safe choice: Cancel for destructive actions.
   useEffect(() => {
-    if (open) confirmButtonRef.current?.focus();
-  }, [open]);
+    if (open) (isDestructive ? cancelButtonRef : confirmButtonRef).current?.focus();
+  }, [open, isDestructive]);
 
   return createPortal(
     <AnimatePresence>
@@ -123,6 +126,7 @@ export default function ConfirmModal({
             )}
             <div className="flex gap-3">
               <button
+                ref={cancelButtonRef}
                 type="button"
                 onClick={() => { if (!loading) onCancel?.(); }}
                 disabled={loading}

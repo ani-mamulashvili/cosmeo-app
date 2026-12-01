@@ -238,6 +238,12 @@ export default function SellerPage() {
               {stat(profile.sales_count || 0, t("salesLabel"))}
               {stat(profile.active_listings || 0, t("sp_active"))}
             </div>
+            {/* How sellers rated them as a buyer (shown once there is a rating). */}
+            {Number(profile.buyer_review_count) > 0 && (
+              <p className="mt-3 text-xs font-bold text-muted-foreground" data-testid="buyer-rating">
+                {t("seller_buyer_rating", { rating: Number(profile.buyer_rating).toFixed(1), count: Number(profile.buyer_review_count) })}
+              </p>
+            )}
             {profile.is_me && (
               <div className="w-full mt-5 flex flex-col items-center gap-2">
                 <p className="text-xs text-muted-foreground font-medium text-center">{t("sp_this_is_you")}</p>

@@ -41,7 +41,7 @@ export default function ResetPassword() {
       toast({ title: t("passwordMismatch"), variant: "destructive" });
       return;
     }
-    if (password.length < 6) {
+    if (password.length < 8) {
       toast({ title: t("rp_too_short"), description: t("rp_min6"), variant: "destructive" });
       return;
     }

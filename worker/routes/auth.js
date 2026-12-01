@@ -43,6 +43,8 @@ const ACCOUNT_LOGIN_WINDOW_MS = 15 * MINUTE;
 const ACCOUNT_LOGIN_MAX = 10;
 const forgotPasswordLimiter = rateLimit({ name: "forgot-password", windowMs: HOUR, max: 5, message: { error: "Too many password reset requests. Please try again later." } });
 const deleteAccountLimiter = rateLimit({ name: "delete-account", windowMs: HOUR, max: 5, message: { error: "Too many account deletion attempts. Please try again later." } });
+// Changing the password checks the current one: limit guessing it.
+const changePasswordLimiter = rateLimit({ name: "change-password", windowMs: HOUR, max: 10, message: { error: "Too many attempts. Please try again later." } });
 // Invite links are checked publicly: limit guessing.
 const inviteCheckLimiter = rateLimit({ name: "invite-check", windowMs: HOUR, max: 20, message: { error: "Too many attempts. Please try again later." } });
 // "Send the verification email again": every email counts against the
@@ -74,6 +76,7 @@ const USERNAME_ERRORS = {
   short: "Username must be at least 2 characters",
   long: "Username must be 15 characters or fewer",
   chars: "Username may only contain letters, numbers, underscores, and dots",
+  reserved: "That username is reserved. Please choose another one.",
 };
 // Avatars arrive already shrunk to max 512 px by the browser (encodeAvatar in
 // src/lib/imageUtils.js); the limits below leave room for that.
@@ -101,12 +104,25 @@ async function readJson(c) {
 // always uses the full definition in lib/adminAuth.js.
 const isAdminAccount = (user) => Boolean(user && (bool(user.is_admin) || user.access_status === "ADMIN"));
 
-// An active invite code grants VIP; anything else lands on the WAITLIST.
-async function resolveAccessStatus(db, inviteCode) {
-  if (typeof inviteCode !== "string" || !inviteCode.trim()) return "WAITLIST";
-  const row = await first(db, "SELECT id FROM invite_codes WHERE code = ?1 AND is_active = 1", inviteCode.trim().toUpperCase());
-  return row ? "VIP" : "WAITLIST";
+// An invite code works while it is active, not past its end date and not used
+// up (migration 0013: max_uses / uses / expires_at; NULL = no limit).
+const INVITE_USABLE_SQL = "is_active = 1 AND (expires_at IS NULL OR expires_at > ?2) AND (max_uses IS NULL OR uses < max_uses)";
+const normaliseInvite = (code) => (typeof code === "string" ? code.trim().toUpperCase() : "");
+
+// Uses one sign-up of the code, atomically (two people can't both take the
+// last place). Returns the code's id, or null → the account joins the waitlist.
+async function claimInvite(db, inviteCode) {
+  const code = normaliseInvite(inviteCode);
+  if (!code) return null;
+  const row = await first(db, `UPDATE invite_codes SET uses = uses + 1 WHERE code = ?1 AND ${INVITE_USABLE_SQL} RETURNING id`, code, nowIso());
+  return row?.id ?? null;
 }
+// Gives the place back when the account could not be created after all.
+const releaseInvite = (db, id) => run(db, "UPDATE invite_codes SET uses = max(uses - 1, 0) WHERE id = ?1", id);
+
+// New and changed passwords: at least 8 characters (12 for admins).
+const MIN_PASSWORD_LENGTH = 8;
+const PASSWORD_TOO_SHORT = `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
 
 // Returns the raw token (for the email link); only its SHA-256 hash is stored.
 async function createAuthToken(db, userId, type, expiresInHours) {
@@ -166,7 +182,7 @@ export function createAuthRoutes() {
     if (!username || !email || !password || typeof username !== "string" || typeof email !== "string" || typeof password !== "string") {
       return c.json({ error: "Username, email and password are required" }, 400);
     }
-    if (password.length < 6) return c.json({ error: "Password must be at least 6 characters" }, 400);
+    if (password.length < MIN_PASSWORD_LENGTH) return c.json({ error: PASSWORD_TOO_SHORT }, 400);
     if (password.length > MAX_PASSWORD_LENGTH) return c.json({ error: "Password is too long" }, 400);
     const nameProblem = usernameProblem(username);
     if (nameProblem) return c.json({ error: USERNAME_ERRORS[nameProblem] }, 400);
@@ -179,6 +195,7 @@ export function createAuthRoutes() {
     const notHuman = await checkHuman(c, turnstileToken);
     if (notHuman) return c.json({ error: notHuman.error }, notHuman.status);
     const db = c.env.DB;
+    let inviteId = null;
     try {
       // One inbox = one account: Ani.K+x@gmail.com counts as anik@gmail.com.
       if (await first(db, "SELECT id FROM users WHERE email = ?1 OR email_canonical = ?2", normalisedEmail, canonicalEmail(normalisedEmail))) {
@@ -187,13 +204,15 @@ export function createAuthRoutes() {
       // "Ani" and "ani" count as the same name.
       if (await first(db, "SELECT id FROM users WHERE username = ?1 COLLATE NOCASE", cleanUsername)) return c.json({ error: "username_taken" }, 409);
 
-      const accessStatus = await resolveAccessStatus(db, inviteCode);
       const hashedPassword = await hashPassword(password);
+      // A usable invite code → full access (VIP), and one of its places is used.
+      inviteId = await claimInvite(db, inviteCode);
       const user = await first(db,
         `INSERT INTO users (username, email, password_hash, bio, email_verified, access_status)
          VALUES (?1, ?2, ?3, ?4, 0, ?5)
-         RETURNING id, username, email, bio, avatar_url, rating, review_count, sales_count, email_verified, access_status, created_at, session_version`,
-        cleanUsername, normalisedEmail, hashedPassword, typeof bio === "string" ? bio : "", accessStatus);
+         RETURNING id, username, email, bio, avatar_url, rating, review_count, 0 AS sales_count, email_verified, access_status, created_at, session_version`,
+        cleanUsername, normalisedEmail, hashedPassword, typeof bio === "string" ? bio : "", inviteId ? "VIP" : "WAITLIST");
+      inviteId = null; // the account exists: the place stays used
 
       // The verification link is delivered by email only — never in the response.
       try {
@@ -206,6 +225,7 @@ export function createAuthRoutes() {
 
       return c.json({ user: shapeUser(user), token: await generateToken(c.env, user) }, 201);
     } catch (err) {
+      if (inviteId) await releaseInvite(db, inviteId).catch(() => {});
       if (isUniqueError(err, "users.email")) return c.json({ error: "email_taken" }, 409);
       if (isUniqueError(err, "users.username")) return c.json({ error: "username_taken" }, 409);
       throw err;
@@ -217,7 +237,7 @@ export function createAuthRoutes() {
     const code = (c.req.param("code") || "").trim().toUpperCase();
     if (!code) return c.json({ valid: false });
     try {
-      const row = await first(c.env.DB, "SELECT id FROM invite_codes WHERE code = ?1 AND is_active = 1", code);
+      const row = await first(c.env.DB, `SELECT id FROM invite_codes WHERE code = ?1 AND ${INVITE_USABLE_SQL}`, code, nowIso());
       return c.json({ valid: Boolean(row) });
     } catch (err) {
       console.error("Invite check error:", err.message);
@@ -249,9 +269,21 @@ export function createAuthRoutes() {
     }
     if (!(await verifyPassword(password, user.password_hash))) return c.json({ error: LOGIN_FAILED }, 401);
     // Checked only after the password is verified (no probing of suspended accounts).
-    if (bool(user.is_banned)) return c.json({ error: "This account has been suspended." }, 403);
+    if (bool(user.is_banned)) {
+      // A suspension whose time is up ends now (the daily job does it too).
+      const lifted = user.banned_until && user.banned_until <= nowIso()
+        ? await first(c.env.DB,
+            "UPDATE users SET is_banned = 0, banned_until = NULL, ban_reason = NULL WHERE id = ?1 AND is_banned = 1 AND banned_until <= ?2 RETURNING id",
+            user.id, nowIso())
+        : null;
+      if (!lifted) {
+        // The member is told why and until when (they proved it's their account).
+        return c.json({ error: "This account has been suspended.", ban_reason: user.ban_reason || null, banned_until: user.banned_until || null }, 403);
+      }
+    }
     await inBackground(c, recordSignals(c, user.id, deviceId));
-    return c.json({ user: shapeUser(user), token: await generateToken(c.env, user) });
+    const me = await readMe(c.env.DB, user.id);
+    return c.json({ user: shapeUser(me), token: await generateToken(c.env, me) });
   });
 
   // POST /api/auth/admin/login — the admin gate. Issues an 8-hour "admin"
@@ -526,7 +558,9 @@ export function createAuthRoutes() {
       db.prepare(
         `INSERT INTO account_deletion_log (user_id, email, username, was_admin, listings_removed, images_removed, waitlist_removed)
          SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8 WHERE ${mine}`
-      ).bind(user.id, marker, user.email, user.username, wasAdmin ? 1 : 0, listingsRemoved, imageUrls.length, waitlistRemoved),
+      // Only a scrambled form of the email is kept (enough to recognise the same
+      // address coming back, never readable): "sha256:<hex of the lower-case email>".
+      ).bind(user.id, marker, `sha256:${await hashToken(String(user.email).toLowerCase())}`, user.username, wasAdmin ? 1 : 0, listingsRemoved, imageUrls.length, waitlistRemoved),
     ]);
     // Counted via RETURNING, not meta.changes: the users_revoke_sessions
     // trigger's own UPDATE is included in D1's change count.
@@ -629,7 +663,7 @@ export function createAuthRoutes() {
     if (!token || !password || typeof token !== "string" || typeof password !== "string") {
       return c.json({ error: "Token and password required" }, 400);
     }
-    if (password.length < 6) return c.json({ error: "Password must be at least 6 characters" }, 400);
+    if (password.length < MIN_PASSWORD_LENGTH) return c.json({ error: PASSWORD_TOO_SHORT }, 400);
     if (password.length > MAX_PASSWORD_LENGTH) return c.json({ error: "Password is too long" }, 400);
     const db = c.env.DB;
     const now = nowIso();
@@ -661,6 +695,40 @@ export function createAuthRoutes() {
     } catch {
       return c.json({ valid: false });
     }
+  });
+
+  // POST /api/auth/change-password — { current_password, new_password }.
+  // The current password must be right. The change signs the account out on
+  // every other device (DB trigger bumps session_version); this device gets a
+  // fresh session in the answer.
+  auth.post("/change-password", requireAuth, changePasswordLimiter, async (c) => {
+    const { current_password: current, new_password: next } = await readJson(c);
+    if (typeof current !== "string" || typeof next !== "string" || !current || !next) {
+      return c.json({ error: "Enter your current password and a new one." }, 400);
+    }
+    if (next.length < MIN_PASSWORD_LENGTH) return c.json({ error: PASSWORD_TOO_SHORT }, 400);
+    if (next.length > MAX_PASSWORD_LENGTH || current.length > MAX_PASSWORD_LENGTH) return c.json({ error: "Password is too long" }, 400);
+    const db = c.env.DB;
+    const user = await first(db, "SELECT id, password_hash, is_admin, access_status FROM users WHERE id = ?1 AND deleted_at IS NULL", c.get("userId"));
+    if (!user?.password_hash || !(await verifyPassword(current, user.password_hash))) {
+      return c.json({ error: "Your current password is not right." }, 400);
+    }
+    if (isAdminAccount(user) && next.length < ADMIN_MIN_PASSWORD_LENGTH) {
+      return c.json({ error: `Admin passwords must be at least ${ADMIN_MIN_PASSWORD_LENGTH} characters.` }, 400);
+    }
+    if (current === next) return c.json({ error: "The new password must be different from the current one." }, 400);
+    await run(db, "UPDATE users SET password_hash = ?2 WHERE id = ?1", user.id, await hashPassword(next));
+    // Old one-time reset links can't be used any more either.
+    await run(db, "UPDATE auth_tokens SET used_at = ?2 WHERE user_id = ?1 AND type = 'password_reset' AND used_at IS NULL", user.id, nowIso());
+    const me = await readMe(db, user.id);
+    return c.json({ success: true, user: shapeUser(me), token: await generateToken(c.env, me) });
+  });
+
+  // POST /api/auth/logout-all — signs the account out on EVERY device
+  // (including this one): every existing session stops working.
+  auth.post("/logout-all", requireAuth, async (c) => {
+    await run(c.env.DB, "UPDATE users SET session_version = session_version + 1 WHERE id = ?1", c.get("userId"));
+    return c.json({ success: true });
   });
 
   // GET /api/auth/search-user?q= — username prefix search (wildcards escaped).

@@ -8,7 +8,7 @@ import { useAuthStyles } from "@/lib/authStyles";
 import AuthLayout from "@/components/AuthLayout";
 
 export default function Login() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { login } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -27,7 +27,14 @@ export default function Login() {
       await login(email, password);
       setLocation("/");
     } catch (err) {
-      toast({ title: t("login_failed"), description: err.message, variant: "destructive" });
+      // A suspended member is told why and until when (sent only after the
+      // right password).
+      const ban = err.data || {};
+      const extra = [
+        ban.ban_reason ? t("login_suspended_reason", { reason: ban.ban_reason }) : "",
+        ban.banned_until ? t("login_suspended_until", { date: new Date(ban.banned_until).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "long", year: "numeric" }) }) : "",
+      ].filter(Boolean).join(" ");
+      toast({ title: t("login_failed"), description: extra ? `${err.message} ${extra}` : err.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
