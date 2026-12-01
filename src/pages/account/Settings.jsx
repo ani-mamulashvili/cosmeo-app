@@ -22,6 +22,8 @@ import { AccountSecurity } from "@/pages/account/settings/AccountSecurity";
 import { USERNAME_PATTERN, USERNAME_MAX, usernameProblem } from "../../../shared/usernameRules.js";
 import CityPicker from "@/components/CityPicker";
 
+// id of the profile form (see the comment where it is rendered).
+const PROFILE_FORM = "settings-profile-form";
 
 export default function Settings() {
   const { user, setUser } = useAuth();
@@ -149,7 +151,13 @@ export default function Settings() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5 p-5 pt-6 md:max-w-2xl md:mx-auto md:w-full">
+      {/* The profile form is this empty element: the username field and the
+          Save button join it through form={PROFILE_FORM}. The page itself is
+          a plain <div>, because sections in between have forms of their own
+          (Account security's password form) and a form inside a form is
+          invalid: "Save password" just reloaded the page (bug B1). */}
+      <form id={PROFILE_FORM} onSubmit={handleSubmit(onSubmit)} hidden />
+      <div className="flex flex-col gap-5 p-5 pt-6 md:max-w-2xl md:mx-auto md:w-full">
 
         {/* ── Avatar ───────────────────────────────────────────────── */}
         <div className="flex flex-col items-center gap-2 py-3">
@@ -204,6 +212,7 @@ export default function Settings() {
               </span>
               <Input
                 {...register("username")}
+                form={PROFILE_FORM}
                 maxLength={Math.max(USERNAME_MAX, user.username?.length || 0)}
                 aria-invalid={!!errors.username}
                 placeholder="your_handle"
@@ -313,6 +322,7 @@ export default function Settings() {
         <motion.div>
           <Button
             type="submit"
+            form={PROFILE_FORM}
             disabled={isSubmitting || (!isDirty && !pendingAvatarFile && !saved)}
             className={`w-full h-14 rounded-2xl text-base font-bold shadow-md transition-all duration-300 ${
               saved
@@ -347,7 +357,7 @@ export default function Settings() {
           {t("deleteMyAccount", "Delete my account")}
         </button>
 
-      </form>
+      </div>
 
       <DeleteAccountModal open={deleteModalOpen} onOpenChange={setDeleteModalOpen} />
     </div>
