@@ -9,7 +9,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 const unusedVars = ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none", ignoreRestSiblings: true }];
 
 export default [
-  { ignores: ["dist/", "node_modules/", ".wrangler/"] },
+  { ignores: ["dist/", "node_modules/", ".wrangler/", "playwright-report/", "test-results/"] },
   js.configs.recommended,
 
   // Website (React, runs in the browser)
@@ -45,5 +45,11 @@ export default [
     files: ["scripts/**/*.mjs", "tests/**/*.mjs", "*.config.js"],
     languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node },
     rules: { "no-unused-vars": unusedVars },
+  },
+
+  // Browser tests (Playwright): Node.js, plus small functions that run inside the page
+  {
+    files: ["tests/e2e/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 ];
