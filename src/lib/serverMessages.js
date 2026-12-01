@@ -152,7 +152,7 @@ const EXACT = {
   "Status must be resolved or ignored": "სტატუსი უნდა იყოს „მოგვარებულია“ ან „იგნორირებულია“",
   "Resolution note must be text of at most 1000 characters": "შენიშვნა უნდა იყოს მაქსიმუმ 1000 სიმბოლო",
   "Too many emails requested. Please wait a while and try again.": "ძალიან ბევრი წერილი მოითხოვე. ცოტა ხანს მოიცადე და სცადე თავიდან.",
-  "This report has no conversation attached.": "ამ საჩივარს საუბარი არ ახლავს.",
+  "This report has no conversation attached.": "ამ რეპორტს საუბარი არ ახლავს.",
   "Invalid message id": "არასწორი მოთხოვნა",
   "Password must be at least 8 characters": "პაროლი უნდა იყოს მინიმუმ 8 სიმბოლო",
   "That invite code doesn't exist or is inactive.": "ეს მოწვევის კოდი არ არსებობს ან აღარ მოქმედებს.",

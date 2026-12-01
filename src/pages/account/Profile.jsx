@@ -132,20 +132,26 @@ export default function Profile() {
           transition={{ delay: 0.12 }}
           className="bg-card rounded-[2rem] card-shadow overflow-hidden"
         >
-          <button
-            onClick={() => setListingsOpen((v) => !v)}
-            className="w-full flex items-center justify-between px-5 py-4 hover:bg-muted/30 transition-colors"
-          >
-            <div className="flex items-center gap-3">
+          {/* A button inside a button is invalid HTML, so "+ New" sits beside
+              the open/close button; that button's ::after still covers the
+              whole row, so a tap anywhere else in it opens the list as before. */}
+          <div className="relative w-full flex items-center justify-between px-5 py-4 hover:bg-muted/30 transition-colors">
+            <button
+              type="button"
+              onClick={() => setListingsOpen((v) => !v)}
+              aria-expanded={listingsOpen}
+              className="flex items-center gap-3 text-left after:absolute after:inset-0 after:content-['']"
+            >
               <div className="h-11 w-11 rounded-2xl bg-primary/10 flex items-center justify-center">
                 <Package className="h-5 w-5 text-primary" />
               </div>
               <span className="font-extrabold text-base text-foreground">{t("myListings")}</span>
-            </div>
-            <div className="flex items-center gap-2">
+            </button>
+            <div className="relative z-10 flex items-center gap-2 pointer-events-none">
               <button
-                onClick={(e) => { e.stopPropagation(); setLocation("/sell"); }}
-                className="px-3 py-1.5 rounded-xl bg-primary/10 text-primary text-xs font-black hover:bg-primary/20 transition-colors"
+                type="button"
+                onClick={() => setLocation("/sell")}
+                className="pointer-events-auto px-3 py-1.5 rounded-xl bg-primary/10 text-primary text-xs font-black hover:bg-primary/20 transition-colors"
               >
                 {t("pr_new_listing")}
               </button>
@@ -153,7 +159,7 @@ export default function Profile() {
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </motion.div>
             </div>
-          </button>
+          </div>
 
           <AnimatePresence>
             {listingsOpen && (

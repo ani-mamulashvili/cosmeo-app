@@ -829,5 +829,9 @@
   "login_suspended_until": "Until {{date}}.",
   "seller_buyer_rating": "As a buyer: ★ {{rating}} ({{count}})",
   "profile_following": "Following",
-  "profile_following_empty": "You don't follow anyone yet. Tap “Follow” on a member's page to hear about their new listings."
+  "profile_following_empty": "You don't follow anyone yet. Tap “Follow” on a member's page to hear about their new listings.",
+  "deleted_member": "Deleted account",
+  "chat_not_found_title": "Conversation not found",
+  "chat_not_found_body": "It may have been removed, or it belongs to another account.",
+  "gallery_photo_n": "{{title}}, photo {{n}}"
 }

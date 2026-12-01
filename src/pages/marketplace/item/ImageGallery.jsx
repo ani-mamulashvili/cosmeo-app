@@ -63,7 +63,8 @@ export function ImageGallery({ images, title, isSold }) {
               key={src + i}
               type="button"
               onClick={() => setActive(i)}
-              aria-label={`${title} photo ${i + 1}`}
+              aria-label={t("gallery_photo_n", { title, n: i + 1 })}
+              aria-pressed={i === active}
               className={`relative shrink-0 h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem] rounded-2xl overflow-hidden transition-all ${
                 i === active
                   ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
