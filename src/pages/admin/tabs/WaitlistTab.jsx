@@ -70,7 +70,7 @@ export function WaitlistTab() {
           <button
             onClick={fetchWaitlist}
             disabled={loading}
-            className="h-10 w-10 rounded-xl border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-lavender transition-all disabled:opacity-50 active:scale-95"
+            className="h-10 w-10 rounded-xl border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-lavender transition-all disabled:opacity-50 active:scale-[0.985]"
           >
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           </button>
@@ -143,7 +143,7 @@ export function WaitlistTab() {
                           <button
                             onClick={() => handleSendLink(row)}
                             disabled={!!busy}
-                            className="flex items-center gap-1 text-[11.5px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:border-slate-700 rounded-lg px-2.5 py-1 transition-all disabled:opacity-50 active:scale-95 whitespace-nowrap"
+                            className="flex items-center gap-1 text-[11.5px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:border-slate-700 rounded-lg px-2.5 py-1 transition-all disabled:opacity-50 active:scale-[0.985] whitespace-nowrap"
                           >
                             {linkBusy
                               ? <span className="h-3 w-3 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" />
@@ -166,7 +166,7 @@ export function WaitlistTab() {
                         <button
                           onClick={() => handleVipInvite(row)}
                           disabled={!!busy}
-                          className="flex items-center gap-1 text-[11.5px] font-bold text-white bg-gradient-to-r from-lavender to-lavender hover:opacity-90 rounded-lg px-2.5 py-1 shadow-sm shadow-lavender transition-all disabled:opacity-50 active:scale-95 whitespace-nowrap"
+                          className="flex items-center gap-1 text-[11.5px] font-bold text-white bg-gradient-to-r from-lavender to-lavender hover:opacity-90 rounded-lg px-2.5 py-1 shadow-sm shadow-lavender transition-all disabled:opacity-50 active:scale-[0.985] whitespace-nowrap"
                         >
                           {vipBusy
                             ? <span className="h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />

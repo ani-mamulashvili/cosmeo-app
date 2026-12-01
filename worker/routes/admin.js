@@ -29,6 +29,7 @@ import { shapeListing, likePattern, IMAGES_SQL } from "../lib/listings.js";
 import { sendWaitlistLinkEmail, sendWaitlistVipInvite } from "../lib/email.js";
 import { linkedAccounts } from "../lib/accountSignals.js";
 import adminEvents from "./adminEvents.js";
+import { shapeMessage, MAX_MESSAGES_RETURNED } from "./messages.js";
 
 const admin = new Hono();
 
@@ -451,6 +452,49 @@ admin.patch("/reports/:id", async (c) => {
   const report = results.at(-1).results[0];
   if (!report) return c.json({ error: "Report not found" }, 404);
   return c.json(report);
+});
+
+// GET /api/admin/reports/:id/conversation — read-only view of the chat a
+// report is about (audit SEC-14). Only conversations that were reported can
+// be read this way, and every look is written to admin_action_log
+// (report_conversation_view, with the conversation id) in the same batch
+// that reads the messages. Reading marks nothing as read.
+admin.get("/reports/:id/conversation", async (c) => {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const db = c.env.DB;
+  const report = await db.prepare("SELECT id, conversation_id FROM reports WHERE id = ?1").bind(id).first();
+  if (!report?.conversation_id) return c.json({ error: "Conversation not found" }, 404);
+  const convId = report.conversation_id;
+  const [, convRes, msgRes] = await db.batch([
+    logStmt(c, { action: "report_conversation_view", targetType: "report", targetId: id, detail: `conversation ${convId}`,
+      onlyIf: { sql: "EXISTS (SELECT 1 FROM conversations WHERE id = ?6)", params: [convId] } }),
+    db.prepare(
+      `SELECT cv.id, cv.listing_id, cv.created_at, l.title AS listing_title,
+              cv.buyer_id,  CASE WHEN b.deleted_at IS NOT NULL THEN 'Deleted User' ELSE b.username END AS buyer_username,
+              cv.seller_id, CASE WHEN s.deleted_at IS NOT NULL THEN 'Deleted User' ELSE s.username END AS seller_username
+       FROM conversations cv
+       LEFT JOIN users b ON b.id = cv.buyer_id
+       LEFT JOIN users s ON s.id = cv.seller_id
+       LEFT JOIN listings l ON l.id = cv.listing_id
+       WHERE cv.id = ?1`
+    ).bind(convId),
+    db.prepare(
+      `SELECT * FROM (
+         SELECT m.id, m.conversation_id, m.sender_id, m.body, m.created_at,
+                CASE WHEN u.deleted_at IS NOT NULL THEN 'Deleted User' ELSE u.username END AS username,
+                (SELECT json_group_array(json_object('id', ma.id, 'url', ma.image_url, 'thumbUrl', ma.thumb_url))
+                   FROM (SELECT id, image_url, thumb_url FROM message_attachments WHERE message_id = m.id ORDER BY id) ma) AS attachments
+         FROM messages m JOIN users u ON u.id = m.sender_id
+         WHERE m.conversation_id = ?1
+         ORDER BY m.created_at DESC, m.id DESC
+         LIMIT ${MAX_MESSAGES_RETURNED})
+       ORDER BY created_at ASC, id ASC`
+    ).bind(convId),
+  ]);
+  const conversation = convRes.results[0];
+  if (!conversation) return c.json({ error: "Conversation not found" }, 404);
+  return c.json({ report_id: id, conversation, messages: msgRes.results.map((r) => shapeMessage(r)) });
 });
 
 // ── events (worker/routes/adminEvents.js) ────────────────────────────────────

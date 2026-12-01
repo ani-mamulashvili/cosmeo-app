@@ -11,10 +11,64 @@ import { api } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
 import { useConfirm, confirmBanUser, STATUS_CONFIG, REASON_LABELS, formatDate, Avatar, ActionBtn } from "@/pages/admin/adminUi";
 
+// The reported conversation, read-only (the admin can't write or mark
+// anything as read; every look is logged on the server). The reported
+// member's messages are tinted so they're easy to find.
+function ReportConversation({ reportId, reportedId }) {
+  const [state, setState] = useState({ loading: true });
+
+  useEffect(() => {
+    let alive = true;
+    api.admin.reportConversation(reportId)
+      .then((data) => alive && setState({ data }))
+      .catch((err) => alive && setState({ error: err.message }));
+    return () => { alive = false; };
+  }, [reportId]);
+
+  if (state.loading) {
+    return <div className="h-24 rounded-xl bg-muted animate-pulse" aria-label={A("ჩატვირთვა…")} />;
+  }
+  if (state.error) {
+    return <p className="text-[12.5px] text-error font-medium">{A("ჩატვირთვა ვერ მოხერხდა")}: {state.error}</p>;
+  }
+  const { conversation, messages } = state.data;
+  return (
+    <div className="rounded-xl border border-border bg-muted/40 overflow-hidden" data-testid={`report-chat-${reportId}`}>
+      <div className="px-3 py-2 border-b border-border text-[11.5px] text-muted-foreground font-medium flex flex-wrap gap-x-2">
+        <span>@{conversation.buyer_username} ↔ @{conversation.seller_username}</span>
+        {conversation.listing_title && <span>· {conversation.listing_title}</span>}
+        <span className="ml-auto">{A("მხოლოდ სანახავად")}</span>
+      </div>
+      <div className="max-h-80 overflow-y-auto p-3 flex flex-col gap-2">
+        {messages.length === 0 && <p className="text-[12.5px] text-muted-foreground text-center py-4">{A("შეტყობინებები არ არის")}</p>}
+        {messages.map((m) => {
+          const flagged = m.sender_id === reportedId;
+          return (
+            <div key={m.id} className={`rounded-lg px-3 py-2 ${flagged ? "bg-red-50 border border-red-200 dark:bg-red-900/20 dark:border-red-800" : "bg-card border border-border"}`}>
+              <p className="text-[11px] text-muted-foreground font-bold">@{m.username} · {formatDate(m.created_at)}</p>
+              {m.body && <p className="text-[13px] text-foreground whitespace-pre-wrap break-words mt-0.5">{m.body}</p>}
+              {m.attachments?.length > 0 && (
+                <div className="flex gap-1.5 mt-1.5 flex-wrap">
+                  {m.attachments.map((a) => (
+                    <a key={a.id} href={a.url} target="_blank" rel="noreferrer">
+                      <img src={a.thumbUrl || a.url} alt="" className="h-16 w-16 rounded-md object-cover border border-border" loading="lazy" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function ReportCard({ report, onUpdate }) {
   const { toast } = useToast();
   const [confirmEl, ask] = useConfirm();
   const [expanded, setExpanded] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [busy, setBusy] = useState(null);
 
   async function act(action) {
@@ -23,11 +77,11 @@ function ReportCard({ report, onUpdate }) {
     try {
       if (action === "resolve") {
         await api.admin.updateReport(report.id, { status: "resolved" });
-        toast({ title: A("საჩივარი მოგვარებულია") });
+        toast({ title: A("რეპორტი მოგვარებულია") });
         onUpdate(report.id, { status: "resolved" });
       } else if (action === "ignore") {
         await api.admin.updateReport(report.id, { status: "ignored" });
-        toast({ title: A("საჩივარი იგნორირებულია") });
+        toast({ title: A("რეპორტი იგნორირებულია") });
         onUpdate(report.id, { status: "ignored" });
       } else if (action === "warn") {
         const res = await api.admin.warnUser(report.reported_id);
@@ -86,14 +140,20 @@ function ReportCard({ report, onUpdate }) {
                     </Link>
                   )}
                   {report.conversation_id && (
-                    <Link href={`/chat/${report.conversation_id}`}>
-                      <span className="flex items-center gap-1.5 text-[12px] font-bold bg-primary/10 border border-primary/20 text-primary px-3 py-1.5 rounded-xl hover:bg-primary/20 transition-colors cursor-pointer">
-                        <MessageSquare size={13} />{A("საუბრის ნახვა")}<ExternalLink size={11} />
-                      </span>
-                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setChatOpen((v) => !v)}
+                      aria-expanded={chatOpen}
+                      className="flex items-center gap-1.5 text-[12px] font-bold bg-primary/10 border border-primary/20 text-primary px-3 py-1.5 rounded-xl hover:bg-primary/20 transition-colors"
+                      data-testid={`button-report-chat-${report.id}`}
+                    >
+                      <MessageSquare size={13} />{chatOpen ? A("საუბრის დამალვა") : A("საუბრის ნახვა")}
+                      {chatOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                    </button>
                   )}
                 </div>
               )}
+              {chatOpen && report.conversation_id && <ReportConversation reportId={report.id} reportedId={report.reported_id} />}
               <div className="flex flex-col gap-2">
                 {isPending && (
                   <div className="flex gap-2 flex-wrap">
@@ -168,7 +228,7 @@ export function ReportsTab() {
       ) : reports.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <Flag size={36} className="text-muted-foreground/30 mb-3" />
-          <p className="text-[14px] font-bold text-muted-foreground">{A("საჩივარი არ მოიძებნა")}</p>
+          <p className="text-[14px] font-bold text-muted-foreground">{A("რეპორტი არ მოიძებნა")}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-2">

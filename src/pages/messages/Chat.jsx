@@ -467,7 +467,7 @@ export default function Chat() {
             disabled={blocked || sending}
           />
           <motion.button
-            whileTap={{ scale: 0.88 }}
+            whileTap={{ scale: 0.94 }}
             onClick={sendMessage}
             aria-label={t("a11y_send")}
             disabled={

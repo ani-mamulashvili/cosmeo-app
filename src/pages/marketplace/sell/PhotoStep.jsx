@@ -160,7 +160,7 @@ export function PhotoStep({ form }) {
               <motion.button
                 key={cat.id}
                 type="button"
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.985 }}
                 onClick={() => setCategory(cat.id)}
                 aria-pressed={active}
                 className={`h-10 px-3.5 rounded-full border-2 flex items-center gap-1.5 text-sm font-bold transition-colors ${

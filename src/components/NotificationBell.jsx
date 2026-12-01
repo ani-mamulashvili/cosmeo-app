@@ -5,6 +5,10 @@ import { api } from "@/lib/api";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { formatAgo } from "@/lib/dates";
+import { AnimatePresence, motion } from "framer-motion";
+import { unfold } from "@/lib/motion";
+
+const UNFOLD = unfold("top right");
 
 // Localized message field for the current language, falling back to English.
 function localizedMessage(n, lang) {
@@ -101,7 +105,7 @@ export default function NotificationBell() {
         onClick={() => setOpen((o) => !o)}
         aria-label={t("notifications")}
         data-testid="button-notification-bell"
-        className="relative h-[34px] w-[34px] rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors"
+        className="press-dip relative h-[34px] w-[34px] rounded-full bg-muted flex items-center justify-center hover:bg-muted/70"
       >
         <Bell className="h-4 w-4 text-foreground" />
         {unreadCount > 0 && (
@@ -114,8 +118,10 @@ export default function NotificationBell() {
         )}
       </button>
 
+      <AnimatePresence>
       {open && (
-        <div
+        <motion.div
+          {...UNFOLD}
           className="absolute right-0 top-[calc(100%+8px)] w-80 max-w-[90vw] rounded-2xl bg-popover border border-border shadow-2xl overflow-hidden z-[100]"
           data-testid="dropdown-notifications"
         >
@@ -196,8 +202,9 @@ export default function NotificationBell() {
               })
             )}
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

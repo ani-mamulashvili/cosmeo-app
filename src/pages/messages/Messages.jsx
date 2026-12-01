@@ -103,7 +103,7 @@ export default function Messages() {
                 transition={{ delay: i * 0.04 }}
               >
                 <Link href={`/chat/${chat.id}`}>
-                  <div className="flex items-center gap-4 p-4 bg-card rounded-3xl card-shadow hover:-translate-y-0.5 transition-transform cursor-pointer group active:scale-[0.98]">
+                  <div className="flex items-center gap-4 p-4 bg-card rounded-3xl card-shadow hover:-translate-y-0.5 transition-transform cursor-pointer group active:scale-[0.985]">
 
                     {/* Avatar with unread dot */}
                     <div className="relative shrink-0">

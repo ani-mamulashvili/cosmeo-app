@@ -263,7 +263,7 @@ export default function ItemDetail() {
   ) : isSold ? (
     user && listing.seller_id !== user.id ? (
       <motion.button
-        whileTap={{ scale: 0.97 }}
+        whileTap={{ scale: 0.985 }}
         onClick={() => setRateSellerOpen(true)}
         className="w-full h-14 rounded-2xl bg-gold text-on-pastel font-black text-base flex items-center justify-center gap-2 shadow-md hover:brightness-95 transition-opacity"
       >

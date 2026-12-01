@@ -179,7 +179,7 @@ export function QuickChat({ listing, open, onClose }) {
                   disabled={sending}
                 />
                 <motion.button
-                  whileTap={{ scale: 0.9 }}
+                  whileTap={{ scale: 0.94 }}
                   onClick={sendMessage}
                   disabled={!messageText.trim() || sending}
                   className="h-9 w-9 rounded-xl btn-lavender flex items-center justify-center disabled:opacity-40 transition-opacity"

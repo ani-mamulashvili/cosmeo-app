@@ -8,6 +8,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import AuthCosmicBackground from "@/components/AuthCosmicBackground";
 import { useTranslation } from "react-i18next";
+import InstagramLink from "@/components/InstagramLink";
 
 /**
  * Shared auth shell — matches the Secret Admin Gate visual design.
@@ -220,6 +221,10 @@ export default function AuthLayout({
 
       {/* ── Bottom wordmark ────────────────────────────────────────── */}
       <div className={`relative z-10 text-center shrink-0 ${compact ? "pb-2" : "pb-4"}`}>
+        <InstagramLink
+          className="mb-1 text-[12px]"
+          style={{ color: isDark ? "rgba(195,180,248,0.9)" : "#6D5BD0" }}
+        />
         <p
           className="text-[12px] font-semibold"
           style={{ color: isDark ? "rgba(255,255,255,0.6)" : "#605D76" }}

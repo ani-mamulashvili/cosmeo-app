@@ -70,6 +70,7 @@ const USERNAME_ERRORS = {
 const AVATAR_LIMITS = { maxWidth: 1024, maxHeight: 1024, maxBytes: 1024 * 1024 };
 const AVATAR_EXT = { "image/webp": ".webp", "image/jpeg": ".jpg" };
 const AVATARS_PER_HOUR = 30;
+const VERIFICATION_RESENDS_PER_HOUR = 3;
 // Cover photo: resized in the browser to max 1500×900 (encodeCover).
 const COVER_LIMITS = { maxWidth: 1600, maxHeight: 1000, maxBytes: 1536 * 1024 };
 const COVERS_PER_HOUR = 20;
@@ -283,6 +284,26 @@ export function createAuthRoutes() {
     const userId = c.get("userId");
     await run(c.env.DB, "UPDATE users SET session_version = session_version + 1 WHERE id = ?1", userId);
     await logAdminAuth(c, { event: "logout", userId });
+    return c.json({ success: true });
+  });
+
+  // POST /api/auth/logout — ends THIS login (the token in the request) on the
+  // server, so a copied token stops working too. Other devices stay logged
+  // in. The token is remembered only as its hash, until it would expire.
+  auth.post("/logout", requireAuth, async (c) => {
+    const { tokenHash, exp } = c.get("session");
+    const now = Math.floor(Date.now() / 1000);
+    await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM revoked_sessions WHERE expires_at < ?1").bind(now),
+      c.env.DB.prepare("INSERT OR IGNORE INTO revoked_sessions (token_hash, expires_at) VALUES (?1, ?2)").bind(tokenHash, exp),
+    ]);
+    return c.json({ success: true });
+  });
+
+  // POST /api/auth/logout-all — "Log out on all devices": ends every session
+  // of the account, this one included (bumps session_version).
+  auth.post("/logout-all", requireAuth, async (c) => {
+    await run(c.env.DB, "UPDATE users SET session_version = session_version + 1 WHERE id = ?1", c.get("userId"));
     return c.json({ success: true });
   });
 
@@ -539,6 +560,13 @@ export function createAuthRoutes() {
     const user = await first(db, "SELECT email, email_verified FROM users WHERE id = ?1", userId);
     if (!user) return c.json({ error: "User not found" }, 404);
     if (bool(user.email_verified)) return c.json({ error: "Email already verified" }, 400);
+    // Each resend is a real email (cost, and a way to flood an inbox): 3 per
+    // hour per account (audit SEC-7).
+    const limited = await hitLimit(c, `resend-verification:${userId}`, HOUR, VERIFICATION_RESENDS_PER_HOUR);
+    if (limited.limited) {
+      c.header("Retry-After", String(limited.retryAfter));
+      return c.json({ error: "Too many verification emails. Please try again in an hour." }, 429);
+    }
     await run(db, "UPDATE auth_tokens SET used_at = ?2 WHERE user_id = ?1 AND type = 'email_verification' AND used_at IS NULL", userId, nowIso());
     const token = await createAuthToken(db, userId, "email_verification", 24);
     try {

@@ -18,6 +18,7 @@ import { BlockedMembers } from "@/pages/account/settings/BlockedMembers";
 import { MessageEmails } from "@/pages/account/settings/MessageEmails";
 import { CoverPhoto } from "@/pages/account/settings/CoverPhoto";
 import { LookPicker } from "@/pages/account/settings/LookPicker";
+import { LogoutEverywhere } from "@/pages/account/settings/LogoutEverywhere";
 import { USERNAME_PATTERN, USERNAME_MAX, usernameProblem } from "../../../shared/usernameRules.js";
 import CityPicker from "@/components/CityPicker";
 
@@ -291,6 +292,9 @@ export default function Settings() {
         {/* ── Blocked members ────────────────────────────────────────── */}
         <BlockedMembers />
 
+        {/* ── Log out on all devices ─────────────────────────────────── */}
+        <LogoutEverywhere />
+
         {/* ── Account email (read-only) ─────────────────────────────── */}
         <div className="bg-card rounded-3xl card-shadow px-5 py-4 flex items-center justify-between gap-3">
           <span className="text-sm font-medium text-muted-foreground shrink-0">{t("email")}</span>
@@ -305,7 +309,7 @@ export default function Settings() {
         </div>
 
         {/* ── Save button ───────────────────────────────────────────── */}
-        <motion.div whileTap={{ scale: 0.97 }}>
+        <motion.div>
           <Button
             type="submit"
             disabled={isSubmitting || (!isDirty && !pendingAvatarFile && !saved)}

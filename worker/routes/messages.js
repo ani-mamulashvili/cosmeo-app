@@ -63,7 +63,7 @@ function parseJsonArray(v) {
 }
 
 // D1 row → the shape the frontend expects (booleans, attachments array).
-function shapeMessage(row, attachments) {
+export function shapeMessage(row, attachments) {
   const m = { ...row };
   if ("is_read" in m) m.is_read = bool(m.is_read);
   m.attachments = attachments ?? parseJsonArray(m.attachments);

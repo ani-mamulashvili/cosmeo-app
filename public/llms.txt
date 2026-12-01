@@ -10,7 +10,9 @@ Key facts:
 - Status: invite-only for now, with a public waitlist on the home page. Public launch is planned.
 - Languages: Georgian (default) and English.
 - Name: "Cosmeo" (not related to the cosmetics brands Kosmeo or Cossmeo).
+- In Georgian: ქოსფლეი (cosplay), ქოსფლეიერი (cosplayer), ქოსფლეის კოსტიუმი (cosplay costume), პარიკი (wig).
 - Contact: hello@cosmeo.shop
+- Instagram: [@cosmeo.shop](https://www.instagram.com/cosmeo.shop/)
 
 ## Pages
 

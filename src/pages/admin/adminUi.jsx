@@ -87,7 +87,7 @@ export function ActionBtn({ icon, label, color, busy, onClick, testId }) {
       onClick={onClick}
       disabled={!!busy}
       data-testid={testId}
-      className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-bold transition-all duration-200 disabled:opacity-50 active:scale-95 ${color}`}
+      className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-bold transition-all duration-200 disabled:opacity-50 active:scale-[0.985] ${color}`}
     >
       {busy ? <span className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" /> : icon}
       {label}

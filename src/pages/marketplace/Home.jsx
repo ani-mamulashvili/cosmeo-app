@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
+import ListingCardSkeleton from "@/components/ListingCardSkeleton";
 import BrandMark from "@/components/BrandMark";
 import Logo from "@/components/Logo";
 import Price from "@/components/Price";
@@ -71,14 +72,7 @@ function SkeletonGrid({ count = 8 }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="rounded-3xl overflow-hidden bg-card card-shadow">
-          <div className="aspect-[3/4] bg-muted animate-pulse" />
-          <div className="p-3.5 space-y-2.5">
-            <div className="h-3.5 bg-muted rounded-full animate-pulse w-2/5" />
-            <div className="h-3 bg-muted rounded-full animate-pulse w-4/5" />
-            <div className="h-3 bg-muted rounded-full animate-pulse w-1/2" />
-          </div>
-        </div>
+        <ListingCardSkeleton key={i} />
       ))}
     </div>
   );
@@ -275,14 +269,15 @@ export default function Home() {
 
         {/* Brand row — mobile only */}
         <div className="md:hidden flex items-center justify-between gap-2 px-5 max-[399px]:px-4 pt-11 pb-3">
-          {/* Narrow phones: smaller brand; under 340px only the logo, so the
-              header controls always fit on screen. */}
+          {/* The controls on the right (language, theme, bell, avatar) take
+              about 200px and this column is at most 428px wide, so the logo
+              shrinks to fit beside them: medium from 390px, small from 360px,
+              only the moon below that. Measured: no overlap from 320px up. */}
           <h1 className="min-w-0">
             <span className="sr-only">Cosmeo</span>
-            {/* Narrow phones: smaller logo; under 340px only the moon. */}
-            <span className="hidden min-[430px]:inline-flex"><Logo size="lg" /></span>
-            <span className="inline-flex min-[430px]:hidden max-[339px]:hidden"><Logo size="md" /></span>
-            <span className="hidden max-[339px]:inline-flex"><Logo size="md" showWord={false} /></span>
+            <span className="hidden min-[390px]:inline-flex"><Logo size="md" /></span>
+            <span className="hidden min-[360px]:max-[389px]:inline-flex"><Logo size="sm" /></span>
+            <span className="inline-flex min-[360px]:hidden"><Logo size="md" showWord={false} /></span>
           </h1>
           <HeaderControls />
         </div>
@@ -331,10 +326,15 @@ export default function Home() {
 
           <div className="flex flex-col items-center justify-center text-center max-w-4xl mx-auto mb-8 w-full">
             <div className="mb-4"><Logo size="md" /></div>
-            <h1 className="type-display text-foreground mb-4">
+            {/* Same height in both languages, so switching language never
+                resizes the banner or moves the moon behind it: the Georgian
+                title needs 2 lines below 1024px and the Georgian tagline
+                always needs 2, so that room is kept for English too and the
+                shorter English text sits centred in it. */}
+            <h1 className="type-display text-foreground mb-4 md:max-lg:min-h-[2lh] md:max-lg:grid md:max-lg:place-items-center">
               {t("heroHeadline")}
             </h1>
-            <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-lg mb-7">
+            <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-lg mb-7 min-h-[2lh] grid place-items-center">
               {t("heroTagline")}
             </p>
             <div className="flex items-center gap-3 mb-8">
@@ -396,7 +396,7 @@ export default function Home() {
               return (
                 <motion.button
                   key={type.id}
-                  whileTap={{ scale: 0.96 }}
+                  whileTap={{ scale: 0.985 }}
                   onClick={() => handleTypeChange(type.id)}
                   data-testid={`mobile-type-${type.id}`}
                   aria-pressed={active}
@@ -419,7 +419,7 @@ export default function Home() {
               return (
                 <motion.button
                   key={type.id}
-                  whileTap={{ scale: 0.96 }}
+                  whileTap={{ scale: 0.985 }}
                   onClick={() => handleTypeChange(type.id)}
                   data-testid={`desktop-type-${type.id}`}
                   aria-pressed={active}
@@ -441,7 +441,7 @@ export default function Home() {
               return (
                 <motion.button
                   key={cat.id}
-                  whileTap={{ scale: 0.96 }}
+                  whileTap={{ scale: 0.985 }}
                   onClick={() => handleCategoryClick(cat.id)}
                   data-testid={`mobile-cat-${cat.id}`}
                   aria-pressed={active}
@@ -465,7 +465,7 @@ export default function Home() {
               return (
                 <motion.button
                   key={cat.id}
-                  whileTap={{ scale: 0.96 }}
+                  whileTap={{ scale: 0.985 }}
                   onClick={() => handleCategoryClick(cat.id)}
                   data-testid={`desktop-cat-${cat.id}`}
                   aria-pressed={active}
@@ -556,7 +556,7 @@ export default function Home() {
                           className="shrink-0 w-[220px] snap-start"
                         >
                           <Link href={`/item/${item.id}`}>
-                            <div className="relative rounded-3xl overflow-hidden aspect-[3/4] shadow-[0_10px_30px_hsl(var(--gold)/0.3)] ring-2 ring-gold cursor-pointer group">
+                            <div className="relative rounded-3xl overflow-hidden aspect-[4/5] shadow-[0_10px_30px_hsl(var(--gold)/0.3)] ring-2 ring-gold cursor-pointer group">
                               <img src={getThumbUrl(item.images[0])} alt={item.title} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
                               <div className="absolute top-2.5 left-2.5 flex items-center gap-1 bg-gold text-on-pastel text-[10px] font-black px-2 py-1 rounded-full shadow">

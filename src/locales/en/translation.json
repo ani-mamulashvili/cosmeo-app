@@ -690,6 +690,12 @@
   "msgmail_hint": "One email when someone writes to you.",
   "msgmail_on_done": "Message emails are on",
   "msgmail_off_done": "Message emails are off",
+  "logout_all_title": "Log out on all devices",
+  "logout_all_hint": "If you lost a phone or logged in on someone else's computer.",
+  "logout_all_button": "Log out everywhere",
+  "logout_all_confirm_title": "Log out on all devices?",
+  "logout_all_confirm_text": "You'll need to log in again everywhere, including this device.",
+  "logout_all_done": "You're logged out on all devices",
   "look_title": "Site colours",
   "look_hint": "Choose how Cosmeo looks on this device.",
   "look_new": "New",
@@ -780,6 +786,7 @@
   "switchToLight": "Switch to light mode",
   "welcomeBackBadge": "Welcome back",
   "brand_tagline": "cosmeo — Georgia's Cosplay Marketplace",
+  "follow_instagram": "Cosmeo on Instagram: @{{handle}} (opens in a new tab)",
   "al_attempts_logged": "Unauthorized access attempts are logged.",
   "pr_new_listing": "+ New"
 }

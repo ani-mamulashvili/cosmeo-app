@@ -127,7 +127,7 @@ export function SellForm({ editId = null, extra = false, initialEventId = null }
       {/* ── Sticky bottom Next button (steps 0 & 1) ──────────────────── */}
       {step < 2 && (
         <div className="sticky bottom-0 left-0 right-0 z-30 p-5 bg-gradient-to-t from-background via-background/95 to-transparent pt-10">
-          <motion.div whileTap={{ scale: 0.97 }}>
+          <motion.div>
             <Button
               type="button"
               onClick={goNext}

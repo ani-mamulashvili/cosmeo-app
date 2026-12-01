@@ -1,6 +1,8 @@
 import { Switch, Route, useLocation, Link } from "wouter";
 import { useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
+import { motion } from "framer-motion";
+import { SETTLE } from "@/lib/motion";
 import { Toaster } from "@/components/ui/toaster";
 import BottomNav from "@/components/BottomNav";
 import WaitlistLanding from "@/pages/info/WaitlistLanding";
@@ -268,7 +270,7 @@ function DesktopNav() {
     >
       <Logo size="md" />
 
-      <nav className="flex items-center gap-3 xl:gap-6 flex-1 min-w-0 overflow-x-auto no-scrollbar">
+      <nav data-lang-fade className="flex items-center gap-3 xl:gap-6 flex-1 min-w-0 overflow-x-auto no-scrollbar">
         {links.map(l => {
           const isActive = location === l.href || (l.href !== "/" && location.startsWith(l.href));
           return (
@@ -276,11 +278,20 @@ function DesktopNav() {
               key={l.href}
               href={l.href}
               data-testid={l.testId}
-              className={`shrink-0 whitespace-nowrap text-[13px] xl:text-sm font-bold transition-colors ${
+              className={`relative shrink-0 whitespace-nowrap py-2 text-[13px] xl:text-sm font-bold transition-[color,transform] duration-200 ease-out hover:-translate-y-px motion-reduce:hover:translate-y-0 ${
                 isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {t(l.labelKey)}
+              {/* One underline that slides to the active link. */}
+              {isActive && (
+                <motion.span
+                  layoutId="desktop-nav-underline"
+                  transition={SETTLE}
+                  className="absolute left-0 right-0 bottom-0.5 h-[2px] rounded-full bg-primary"
+                  aria-hidden="true"
+                />
+              )}
             </Link>
           );
         })}
@@ -386,6 +397,7 @@ function AppShell() {
         <div
           ref={scrollRef}
           data-scroll-container
+          data-lang-fade
           className={[
             "flex-1 overflow-y-auto no-scrollbar relative z-0",
             !hideBottomNav && "pb-20",

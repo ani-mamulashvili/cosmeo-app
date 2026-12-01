@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { dialogIn } from "@/lib/motion";
 import { Loader2, Trash2, AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -95,10 +96,7 @@ export default function ConfirmModal({
             aria-modal="true"
             aria-labelledby="confirm-modal-title"
             aria-describedby={description ? "confirm-modal-description" : undefined}
-            initial={{ opacity: 0, scale: 0.92, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: 12 }}
-            transition={{ type: "spring", damping: 26, stiffness: 340 }}
+            {...dialogIn}
             className="pointer-events-auto w-full max-w-sm rounded-3xl border border-border/40 bg-card/90 backdrop-blur-xl shadow-2xl p-6"
           >
             <div

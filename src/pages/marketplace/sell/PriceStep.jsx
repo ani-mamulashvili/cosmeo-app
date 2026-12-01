@@ -167,7 +167,7 @@ export function PriceStep({ form }) {
       </div>
 
       {/* Publish */}
-      <motion.div whileTap={{ scale: 0.97 }}>
+      <motion.div>
         <Button
           type="button"
           onClick={onPublish}

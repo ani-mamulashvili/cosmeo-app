@@ -92,6 +92,10 @@ export const api = {
       request("/auth/admin/login", { method: "POST", body: JSON.stringify(body) }),
     // Ends the admin session AND every other session of that account.
     adminLogout: () => request("/auth/admin/logout", { method: "POST" }),
+    // Ends this login on the server (other devices stay logged in).
+    logout: () => request("/auth/logout", { method: "POST" }),
+    // "Log out on all devices": ends every login of the account.
+    logoutAll: () => request("/auth/logout-all", { method: "POST" }),
     me: () => request("/auth/me"),
     updateMe: (body) =>
       request("/auth/me", { method: "PATCH", body: JSON.stringify(body) }),
@@ -217,6 +221,8 @@ export const api = {
     },
     updateReport: (id, body) =>
       request(`/admin/reports/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    // Read-only messages of the conversation a report is about (logged).
+    reportConversation: (id) => request(`/admin/reports/${id}/conversation`),
     warnUser:    (id) => request(`/admin/users/${id}/warn`,    { method: "POST" }),
     suspendUser: (id) => request(`/admin/users/${id}/suspend`, { method: "POST" }),
     banUser:     (id) => request(`/admin/users/${id}/ban`,     { method: "POST" }),

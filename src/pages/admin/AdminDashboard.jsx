@@ -19,7 +19,7 @@ const TABS = [
   { id: "overview",  label: "მიმოხილვა",     icon: LayoutGrid },
   { id: "listings",  label: "განცხადებები",  icon: Package },
   { id: "users",     label: "მომხმარებლები", icon: Users },
-  { id: "reports",   label: "საჩივრები",     icon: Flag },
+  { id: "reports",   label: "რეპორტები",     icon: Flag },
   { id: "events",    label: "ივენთები",      icon: CalendarDays },
   { id: "waitlist",  label: "მოლოდინის სია", icon: Mail },
 ];
@@ -94,7 +94,7 @@ export default function AdminDashboard() {
           />
           <KpiCard
             icon={<Flag size={20} className="text-white" />}
-            label={A("ღია საჩივრები")}
+            label={A("ღია რეპორტები")}
             value={stats ? stats.openReports : "—"}
             gradient="bg-gradient-to-br from-blush to-blush"
             delay={0.1}

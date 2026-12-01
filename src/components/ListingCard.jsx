@@ -10,6 +10,8 @@ import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
 import { getThumbUrl } from "@/lib/imageUtils";
 import Price from "@/components/Price";
+import { useTilt } from "@/hooks/useTilt";
+import { EASE_SOFT } from "@/lib/motion";
 
 // `note`: an optional line under the title (e.g. "available for 12 December"
 // on an event page; shown for rentals only).
@@ -17,6 +19,8 @@ export default function ListingCard({ listing, index = 0, note = null }) {
   const { t } = useTranslation();
   const [isLiked, setIsLiked] = useState(listing.is_favorited || false);
   const [imgLoaded, setImgLoaded] = useState(false);
+  const [pulse, setPulse] = useState(false);
+  const tiltRef = useTilt();
   const { toast } = useToast();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -35,6 +39,7 @@ export default function ListingCard({ listing, index = 0, note = null }) {
     }
     const next = !isLiked;
     setIsLiked(next);
+    if (next) setPulse(true);
     try {
       if (next) {
         await api.favorites.add(listing.id);
@@ -60,23 +65,28 @@ export default function ListingCard({ listing, index = 0, note = null }) {
   const ships = listing.delivery_method === "shipping" || listing.delivery_method === "both";
 
   return (
+    // Outer layer: arrives once (rising a few pixels, first cards first, capped
+    // so long lists never wait). Inner layer: the card surface that tilts toward
+    // the pointer and lifts (useTilt + .depth-card in src/styles/motion.css).
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, delay: index * 0.035 }}
-      className="group relative flex flex-col overflow-hidden rounded-3xl bg-card card-shadow cursor-pointer hover:-translate-y-1 hover:shadow-xl transition-all duration-200"
+      transition={{ duration: 0.32, ease: EASE_SOFT, delay: Math.min(index, 8) * 0.03 }}
+      className="relative flex flex-col"
       data-testid={`listing-card-${listing.id}`}
     >
+     <div ref={tiltRef} className="depth-card group relative flex flex-1 flex-col overflow-hidden rounded-3xl bg-card cursor-pointer">
       <Link href={`/item/${listing.id}`}>
         <div className="block h-full w-full">
 
           {/* ── Image ──────────────────────────────────────────────── */}
-          <div className="relative aspect-[3/4] w-full overflow-hidden bg-muted rounded-t-3xl">
+          <div className="relative aspect-square w-full overflow-hidden bg-muted rounded-t-3xl">
             {imageSrc ? (
               <img
                 src={imageSrc}
                 alt={listing.title}
-                className={`h-full w-full object-cover transition-all duration-300 group-hover:scale-105 ${imgLoaded ? "opacity-100" : "opacity-0"}`}
+                className="depth-photo photo-settle h-full w-full object-cover object-[50%_30%]"
+                data-loaded={imgLoaded ? "" : undefined}
                 onLoad={() => setImgLoaded(true)}
                 onError={(e) => {
                   setImgLoaded(true);
@@ -92,6 +102,8 @@ export default function ListingCard({ listing, index = 0, note = null }) {
             >
               <Package className="h-10 w-10 text-primary/20" />
             </div>
+            {/* A faint light that follows the pointer (fine pointers only). */}
+            <div className="depth-glare absolute inset-0" aria-hidden="true" />
             {/* Shimmer skeleton shown while the thumbnail URL is in flight */}
             {imageSrc && !imgLoaded && (
               <div className="absolute inset-0 animate-pulse bg-muted pointer-events-none" />
@@ -101,9 +113,12 @@ export default function ListingCard({ listing, index = 0, note = null }) {
             <button
               data-testid={`btn-like-${listing.id}`}
               onClick={toggleLike}
-              className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-card/90 backdrop-blur-sm shadow-md text-muted-foreground transition-all hover:scale-110 active:scale-95"
+              className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-card/90 backdrop-blur-sm shadow-md text-muted-foreground transition-transform duration-150 active:scale-[0.94]"
             >
-              <Heart className={cn("h-4 w-4 transition-colors", isLiked ? "fill-blush text-blush-ink" : "")} />
+              <Heart
+                className={cn("h-4 w-4 transition-colors", isLiked ? "fill-blush text-blush-ink" : "", pulse && "heart-pulse")}
+                onAnimationEnd={() => setPulse(false)}
+              />
             </button>
 
             {/* Boosted (paid) listing — labelled, top left */}
@@ -136,10 +151,10 @@ export default function ListingCard({ listing, index = 0, note = null }) {
           </div>
 
           {/* ── Card body ──────────────────────────────────────────── */}
-          <div className="p-3.5 pb-4">
+          <div className="px-3 pt-2.5 pb-3">
 
             {/* Price row */}
-            <div className="flex items-baseline gap-2 mb-1.5">
+            <div className="flex items-baseline gap-2 mb-0.5">
               {isSale && (
                 <span className="text-base font-black text-foreground">
                   <Price value={listing.price} />
@@ -152,11 +167,11 @@ export default function ListingCard({ listing, index = 0, note = null }) {
               )}
             </div>
 
-            <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground/90 mb-2.5">
+            <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground/90 mb-2">
               {listing.title}
             </h3>
             {note && isRent && (
-              <p className="flex items-center gap-1 -mt-1 mb-2.5 text-[11px] font-bold text-info-ink" data-testid="card-note">
+              <p className="flex items-center gap-1 -mt-1 mb-2 text-[11px] font-bold text-info-ink" data-testid="card-note">
                 <CalendarCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span className="line-clamp-1">{note}</span>
               </p>
@@ -185,6 +200,7 @@ export default function ListingCard({ listing, index = 0, note = null }) {
           </div>
         </div>
       </Link>
+     </div>
     </motion.div>
   );
 }

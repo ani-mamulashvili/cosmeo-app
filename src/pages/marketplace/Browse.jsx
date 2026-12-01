@@ -11,6 +11,7 @@ import { useEscapeKey } from "@/hooks/useEscapeKey";
 import HeaderControls from "@/components/HeaderControls";
 import Price, { LariAdornment } from "@/components/Price";
 import { BRAND_OPTIONS } from "@/pages/marketplace/sell/sellOptions";
+import ListingCardSkeleton from "@/components/ListingCardSkeleton";
 
 // Standard sizes buyers can filter by (the same as in the Sell form).
 const FILTER_SIZES = ["XS", "S", "M", "L", "XL", "2XL"];
@@ -241,7 +242,7 @@ export default function Browse() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 pb-12">
           {loading ? (
             Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="aspect-[3/4] w-full bg-muted rounded-3xl animate-pulse" />
+              <ListingCardSkeleton key={i} />
             ))
           ) : displayed.length > 0 ? (
             displayed.map((listing, i) => (

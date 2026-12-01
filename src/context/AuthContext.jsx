@@ -125,11 +125,18 @@ export function AuthProvider({ children }) {
     return u;
   };
 
-  const logout = () => {
-    // An admin session is also ended on the server (this revokes every token
-    // of the account). The request takes its token synchronously, so the
-    // local session can be cleared right away; a network failure is ignored.
-    if (readIsAdminSession()) api.auth.adminLogout().catch(() => {});
+  // { everywhere: true } = "Log out on all devices" (awaited, so a failure can
+  // be shown); a normal logout ends this login on the server too.
+  const logout = async ({ everywhere = false } = {}) => {
+    if (everywhere) {
+      await api.auth.logoutAll();
+    } else {
+      // An admin session ends every token of the account; a member's logout
+      // ends just this one. The request takes its token synchronously, so
+      // the local session can be cleared right away; a network failure is
+      // ignored (the token still expires on its own).
+      (readIsAdminSession() ? api.auth.adminLogout() : api.auth.logout()).catch(() => {});
+    }
     clearSession();
     setIsAdminSession(false);
     setUser(null);

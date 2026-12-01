@@ -11,7 +11,7 @@ export const ADMIN_EN = {
   "მიმოხილვა": "Overview",
   "განცხადებები": "Listings",
   "მომხმარებლები": "Users",
-  "საჩივრები": "Reports",
+  "რეპორტები": "Reports",
   "ივენთები": "Events",
   "მოლოდინის სია": "Waitlist",
   "მართვის პანელი": "Admin panel",
@@ -19,7 +19,7 @@ export const ADMIN_EN = {
   "გამოსვლა": "Log out",
   "ქართველი კრეატორები": "Georgian creators",
   "აქტიური განცხადებები": "Active listings",
-  "ღია საჩივრები": "Open reports",
+  "ღია რეპორტები": "Open reports",
   "მალე": "Coming soon",
   "ეს განყოფილება მალე დაემატება.": "This section is coming soon.",
 
@@ -98,18 +98,22 @@ export const ADMIN_EN = {
   "ყველაფერი წმინდაა — მოსანახავი არაფერია": "All clear: nothing to review",
 
   // Reports
-  "საჩივარი მოგვარებულია": "Report resolved",
-  "საჩივარი იგნორირებულია": "Report ignored",
+  "რეპორტი მოგვარებულია": "Report resolved",
+  "რეპორტი იგნორირებულია": "Report ignored",
   "@{username} დაბლოკილია": "@{username} is banned",
   "@{username} განბლოკილია": "@{username} is unbanned",
   "მოქმედება ჩავარდა": "Action failed",
   "მიმართა @{username}": "Reported by @{username}",
   "განცხადება #{id}": "Listing #{id}",
   "საუბრის ნახვა": "View conversation",
+  "საუბრის დამალვა": "Hide conversation",
+  "მხოლოდ სანახავად": "Read only",
+  "შეტყობინებები არ არის": "No messages",
+  "ჩატვირთვა…": "Loading…",
   "იგნორი": "Ignore",
   "მოგვარებული": "Resolved",
   "იგნორირებული": "Ignored",
-  "საჩივარი არ მოიძებნა": "No reports found",
+  "რეპორტი არ მოიძებნა": "No reports found",
 
   // Users
   "@{username} ვერიფიცირებულია 💗": "@{username} is verified 💗",

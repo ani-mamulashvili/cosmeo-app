@@ -240,6 +240,13 @@ listings.get("/:id", async (c) => {
      LEFT JOIN events ev ON ev.id = l.event_id
      WHERE l.id = ?1 AND l.status <> 'deleted'`, id, userId ?? 0);
   if (!row) return c.json({ error: "Listing not found" }, 404);
+  // Switched off by its seller, or flagged by moderators: only the seller
+  // (and an admin session, e.g. opening a reported listing) can open it by
+  // link, the same rule as on member pages. Sold listings stay visible.
+  const hidden = bool(row.is_flagged) || (!bool(row.is_active) && row.status !== "sold");
+  if (hidden && row.seller_id !== userId && c.get("sessionScope") !== "admin") {
+    return c.json({ error: "Listing not found" }, 404);
+  }
   // A listing waiting to be paid for is only visible to its seller.
   if (bool(row.awaiting_payment) && row.seller_id !== userId) return c.json({ error: "Listing not found" }, 404);
   // A suspended (or deleted) seller's listing is only visible to that seller.
@@ -473,15 +480,27 @@ async function refusalFor(db, id, userId) {
   return own && bool(own.is_flagged) ? { body: { error: UNDER_REVIEW }, status: 409 } : { body: { error: "Not found or not authorized" }, status: 404 };
 }
 
+// users.sales_count = how many of the seller's listings were marked sold
+// (sold_at is set; "back on sale" clears it, and deleting a sold listing
+// keeps it, since the sale still happened). Recounted in the same batch
+// (one transaction) as the change, so it can't drift (audit DB-3).
+const recountSales = (db, userId) =>
+  db.prepare("UPDATE users SET sales_count = (SELECT count(*) FROM listings WHERE seller_id = ?1 AND (sold_at IS NOT NULL OR status = 'sold')) WHERE id = ?1").bind(userId);
+
 // PATCH /api/listings/:id/sold — only a live, unflagged listing can be sold.
 listings.patch("/:id/sold", async (c) => {
   const id = parseId(c.req.param("id"));
   if (!id) return c.json({ error: "Not found or not authorized" }, 404);
-  const row = await first(c.env.DB,
-    `UPDATE listings SET status = 'sold', is_active = 0, sold_at = ?3
+  const db = c.env.DB;
+  const userId = c.get("userId");
+  const [res] = await db.batch([
+    db.prepare(`UPDATE listings SET status = 'sold', is_active = 0, sold_at = ?3
      WHERE id = ?1 AND seller_id = ?2 AND status = 'active' AND is_active = 1 AND is_flagged = 0
-     RETURNING id`, id, c.get("userId"), new Date().toISOString());
-  if (!row) { const r = await refusalFor(c.env.DB, id, c.get("userId")); return c.json(r.body, r.status); }
+     RETURNING id`).bind(id, userId, new Date().toISOString()),
+    recountSales(db, userId),
+  ]);
+  const row = res.results[0];
+  if (!row) { const r = await refusalFor(db, id, userId); return c.json(r.body, r.status); }
   return c.json({ success: true, status: "sold" });
 });
 
@@ -497,11 +516,14 @@ listings.patch("/:id/available", async (c) => {
     const n = await first(db, `SELECT count(*) AS n FROM listings WHERE seller_id = ?1 AND ${FREE_ACTIVE}`, userId);
     if (n.n >= BETA_ACTIVE_LISTING_LIMIT) return c.json({ error: "listing_limit_reached" }, 403);
   }
-  const row = await first(db,
-    `UPDATE listings SET status = 'active', is_active = 1, sold_at = NULL
+  const [res] = await db.batch([
+    db.prepare(`UPDATE listings SET status = 'active', is_active = 1, sold_at = NULL
      WHERE id = ?1 AND seller_id = ?2 AND status = 'sold' AND is_flagged = 0
        AND (?3 = 1 OR paid_until IS NOT NULL OR (SELECT count(*) FROM listings WHERE seller_id = ?2 AND ${FREE_ACTIVE}) < ?4)
-     RETURNING id`, id, userId, isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT);
+     RETURNING id`).bind(id, userId, isAdmin ? 1 : 0, BETA_ACTIVE_LISTING_LIMIT),
+    recountSales(db, userId),
+  ]);
+  const row = res.results[0];
   if (!row) { const r = await refusalFor(db, id, userId); return c.json(r.body, r.status); }
   return c.json({ success: true, status: "active" });
 });

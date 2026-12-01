@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "kosmeo_theme";
 // "new" (lavender / light blue / light pink, since 25 Nov 2026) or "classic"
@@ -47,10 +47,30 @@ export function ThemeProvider({ children }) {
     }
   }, [look]);
 
-  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
+  // Colours glide for a moment around a switch (html.colors-gliding in
+  // src/styles/motion.css) instead of snapping; the class comes off right
+  // after so normal hovers stay instant.
+  const glideTimer = useRef(0);
+  const glideColors = () => {
+    const root = document.documentElement;
+    root.classList.add("colors-gliding");
+    clearTimeout(glideTimer.current);
+    glideTimer.current = setTimeout(() => root.classList.remove("colors-gliding"), 360);
+  };
+  useEffect(() => () => clearTimeout(glideTimer.current), []);
+
+  const toggleTheme = () => {
+    glideColors();
+    setTheme((t) => (t === "dark" ? "light" : "dark"));
+  };
+
+  const changeLook = (next) => {
+    glideColors();
+    setLook(next);
+  };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme, look, setLook }}>
+    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme, look, setLook: changeLook }}>
       {children}
     </ThemeContext.Provider>
   );

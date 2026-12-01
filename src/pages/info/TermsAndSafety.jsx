@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearch } from "wouter";
 import { CONTACT_EMAIL } from "@/lib/contact";
+import InstagramLink from "@/components/InstagramLink";
 import {
   ChevronLeft, ShieldCheck, Users, MapPin, AlertTriangle, ChevronDown, ScrollText, Star, Camera,
   MessageCircle, Truck, Wrench,
@@ -421,6 +422,9 @@ export default function TermsAndSafety() {
                 >
                   {CONTACT_EMAIL}
                 </a>
+                <div className="mt-1.5">
+                  <InstagramLink className="text-primary" />
+                </div>
               </div>
             </motion.div>
           )}

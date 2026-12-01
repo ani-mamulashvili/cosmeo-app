@@ -10,17 +10,17 @@
     <!-- PWA manifest -->
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Fonts: connect early and load in parallel with the app (not via a CSS @import chain). -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&amp;family=Noto+Sans+Georgian:wght@400;500;600;700&amp;display=swap" />
+    <!-- Fonts come from our own site (/fonts, declared in src/index.css). Start
+         the two every page needs right away, in parallel with the app. -->
+    <link rel="preload" href="/fonts/noto-sans-georgian.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" content="#F7F6FB" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#110F26" media="(prefers-color-scheme: dark)" />
     <!-- share:start — link previews (Messenger, Instagram, WhatsApp…). The Worker
          swaps this block for an item's / member's own photo, title and price
          (worker/lib/sharePreview.js); keep both markers. -->
     <title>Cosmeo — ქოსფლეის კოსტიუმები, პარიკები და ქირა</title>
-    <meta name="description" content="იყიდე, გაყიდე და იქირავე ქოსფლეის კოსტიუმები, პარიკები და პროპები თბილისსა და ბათუმში. Cosplay marketplace in Georgia." />
+    <meta name="description" content="ქოსფლეიერებისთვის: იყიდე, გაყიდე და იქირავე ქოსფლეის კოსტიუმები, პარიკები და პროპები თბილისსა და ბათუმში. Cosplay marketplace, Georgia." />
     <meta property="og:site_name" content="Cosmeo" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ka_GE" />
@@ -60,7 +60,7 @@
          a moment on a slow connection. Keep it true and short. -->
     <div id="root"><main style="max-width:640px;margin:18vh auto 0;padding:0 24px;font-family:system-ui,sans-serif;line-height:1.5;color:#8a84a3">
       <h1 style="font-size:20px;margin:0 0 8px">Cosmeo — საქართველოს ქოსფლეის მარკეტფლეისი</h1>
-      <p style="margin:0 0 8px">Cosmeo (cosmeo.shop) არის ქოსფლეის პირველი ქართული მარკეტფლეისი: აქ ქოსფლეიერები ყიდულობენ, ყიდიან და ქირაობენ კოსტიუმებს, პარიკებს, პროპებს და აქსესუარებს, ძირითადად თბილისსა და ბათუმში.</p>
+      <p style="margin:0 0 8px">Cosmeo (cosmeo.shop) არის ქოსფლეის პირველი ქართული მარკეტფლეისი ქოსფლეიერებისთვის: აქ ყიდულობენ, ყიდიან და ქირაობენ ქოსფლეის კოსტიუმებს, პარიკებს, პროპებს და აქსესუარებს, ძირითადად თბილისსა და ბათუმში. ქოსფლეი (ასევე წერენ: კოსპლეი, cosplay) არის საყვარელი პერსონაჟის განსახიერება მისი კოსტიუმით.</p>
       <p style="margin:0 0 8px">Cosmeo (cosmeo.shop) is Georgia's first cosplay marketplace: cosplayers in Georgia buy, sell and rent costumes, wigs, props and accessories, mostly in Tbilisi and Batumi. Rentals are daily with a deposit, buyers and sellers chat on the site, then meet in person or ship, and every listing uses real photos of the actual item. Cosmeo is invite-only for now, with a public waitlist.</p>
       <p style="margin:0">Contact: <a href="mailto:hello@cosmeo.shop" style="color:inherit">hello@cosmeo.shop</a> · <a href="/terms" style="color:inherit">Safety &amp; terms</a></p>
     </main></div>
