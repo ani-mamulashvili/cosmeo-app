@@ -84,11 +84,16 @@ test("S3", "deleted members get a translated label, never the server's English t
   }
 });
 
-test("S4", "Georgian wording rules hold in every Georgian text", () => {
+test("S4", "Georgian wording rules hold in every Georgian text (translations, server messages, admin panel, all code)", () => {
+  // Every .js/.jsx file of the website, the server and shared code: this
+  // includes the admin panel's own Georgian texts (bug B6, 1 Dec 2026), which
+  // live in the pages and adminText.js rather than the translation files.
+  const walk = (dir) => fs.readdirSync(path.join(REPO, dir), { withFileTypes: true }).flatMap((d) =>
+    d.isDirectory() ? walk(path.join(dir, d.name)) : /\.(jsx?|mjs)$/.test(d.name) ? [path.join(dir, d.name)] : []);
   const georgian = [
     ...Object.values(ka),
     ...["Report not found", "This report has no conversation attached."].map((m) => translateServerMessage(m, "ka")),
-    read("src/lib/serverMessages.js"),
+    ...["src", "worker", "shared"].flatMap(walk).map(read),
   ].join("\n");
   const banned = [
     [/საჩივ/u, "report = რეპორტი, never საჩივარი"],
