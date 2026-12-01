@@ -4,6 +4,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MoreVertical, Flag, Ban } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { unfold } from "@/lib/motion";
+
+const UNFOLD = unfold("top right");
 
 export default function MemberMenu({ onReport, onBlock, onUnblock, blocked = false, disabled = false }) {
   const { t } = useTranslation();
@@ -31,13 +35,14 @@ export default function MemberMenu({ onReport, onBlock, onUnblock, blocked = fal
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t("member_menu")}
-        className="h-9 w-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors disabled:opacity-40"
+        className="press-dip h-9 w-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 disabled:opacity-40"
         data-testid="member-menu"
       >
         <MoreVertical className="h-4 w-4 text-foreground" />
       </button>
+      <AnimatePresence>
       {open && (
-        <div role="menu" className="absolute right-0 top-11 z-50 w-48 overflow-hidden rounded-2xl bg-card border border-border/50 shadow-xl">
+        <motion.div role="menu" {...UNFOLD} className="absolute right-0 top-11 z-50 w-48 overflow-hidden rounded-2xl bg-card border border-border/50 shadow-xl">
           <button role="menuitem" type="button" onClick={pick(onReport)} className={`${item} text-foreground`} data-testid="menu-report">
             <Flag className="h-4 w-4 text-muted-foreground" />{t("report_btn_label")}
           </button>
@@ -50,8 +55,9 @@ export default function MemberMenu({ onReport, onBlock, onUnblock, blocked = fal
               <Ban className="h-4 w-4" />{t("block_btn_label")}
             </button>
           )}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

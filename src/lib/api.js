@@ -98,6 +98,10 @@ export const api = {
       request("/auth/admin/login", { method: "POST", body: JSON.stringify(body) }),
     // Ends the admin session AND every other session of that account.
     adminLogout: () => request("/auth/admin/logout", { method: "POST" }),
+    // Ends this login on the server (other devices stay logged in).
+    logout: () => request("/auth/logout", { method: "POST" }),
+    // "Log out on all devices": ends every login of the account.
+    logoutAll: () => request("/auth/logout-all", { method: "POST" }),
     me: () => request("/auth/me"),
     updateMe: (body) =>
       request("/auth/me", { method: "PATCH", body: JSON.stringify(body) }),
@@ -116,8 +120,6 @@ export const api = {
     // → { user, token } (every other device is signed out).
     changePassword: (currentPassword, newPassword) =>
       request("/auth/change-password", { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) }),
-    // Signs the account out on every device, this one included.
-    logoutAll: () => request("/auth/logout-all", { method: "POST" }),
   },
 
   listings: {
@@ -232,6 +234,8 @@ export const api = {
     },
     updateReport: (id, body) =>
       request(`/admin/reports/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    // Read-only messages of the conversation a report is about (logged).
+    reportConversation: (id) => request(`/admin/reports/${id}/conversation`),
     warnUser:    (id) => request(`/admin/users/${id}/warn`,    { method: "POST" }),
     // { reason?, days? } — the member is told the reason when signing in.
     suspendUser: (id, body = {}) => request(`/admin/users/${id}/suspend`, { method: "POST", body: JSON.stringify(body) }),
@@ -262,8 +266,6 @@ export const api = {
     // reason: scam | prohibited | photos | duplicate | other (told to the seller).
     hideListing:    (id, reason) => request(`/admin/listings/${id}/hide`, { method: "POST", body: JSON.stringify({ reason }) }),
     deleteListing:  (id, reason) => request(`/admin/listings/${id}`, { method: "DELETE", body: JSON.stringify({ reason }) }),
-    // The chat a report points at (each opening is written to the admin log).
-    reportConversation: (reportId) => request(`/admin/reports/${reportId}/conversation`),
     events: {
       list: () => request("/admin/events"),
       create: (body) => request("/admin/events", { method: "POST", body: JSON.stringify(body) }),

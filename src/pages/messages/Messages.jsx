@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Search, MessageCircle } from "lucide-react";
+import { Search, MessageCircle, Camera } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Link } from "wouter";
 import { useEffect, useState } from "react";
@@ -7,9 +7,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
+import { formatInboxTime } from "@/lib/dates";
 
 export default function Messages() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -38,14 +39,7 @@ export default function Messages() {
     );
   });
 
-  const formatTime = (ts) => {
-    if (!ts) return "";
-    const d = new Date(ts);
-    const now = new Date();
-    const isToday = d.toDateString() === now.toDateString();
-    if (isToday) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    return d.toLocaleDateString([], { month: "short", day: "numeric" });
-  };
+  const formatTime = (ts) => formatInboxTime(ts, i18n.language);
 
   return (
     <div className="flex flex-col h-full bg-background">
@@ -109,7 +103,7 @@ export default function Messages() {
                 transition={{ delay: i * 0.04 }}
               >
                 <Link href={`/chat/${chat.id}`}>
-                  <div className="flex items-center gap-4 p-4 bg-card rounded-3xl card-shadow hover:-translate-y-0.5 transition-transform cursor-pointer group active:scale-[0.98]">
+                  <div className="flex items-center gap-4 p-4 bg-card rounded-3xl card-shadow hover:-translate-y-0.5 transition-transform cursor-pointer group active:scale-[0.985]">
 
                     {/* Avatar with unread dot */}
                     <div className="relative shrink-0">
@@ -140,7 +134,9 @@ export default function Messages() {
                         <p className="text-[11px] font-bold text-primary mb-1 truncate">{chat.listing_title}</p>
                       )}
                       <p className={`text-sm line-clamp-1 ${chat.unread_count ? "text-foreground font-bold" : "text-muted-foreground font-medium"}`}>
-                        {chat.last_message || t("msg_none_yet")}
+                        {chat.last_message_is_photo ? (
+                          <span className="inline-flex items-center gap-1"><Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t("msg_photo_preview")}</span>
+                        ) : (chat.last_message || t("msg_none_yet"))}
                       </p>
                     </div>
 

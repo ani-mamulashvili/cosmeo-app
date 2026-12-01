@@ -8,6 +8,7 @@ import {
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 
 const REPORT_REASONS = [
   "report_reason_scam",
@@ -20,6 +21,7 @@ const REPORT_REASONS = [
 
 export default function ReportSheet({ open, onClose, conversationId, reportedUserId, listingId }) {
   const { t } = useTranslation();
+  useEscapeKey(open, onClose);
   const { toast } = useToast();
   const [step, setStep] = useState("pick");
   const [reason, setReason] = useState(null);

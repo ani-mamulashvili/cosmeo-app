@@ -67,7 +67,7 @@ const one = (sql, ...b) => DB.prepare(sql).bind(...b).first();
 const exec = (sql, ...b) => DB.prepare(sql).bind(...b).run();
 const count = async (table) => (await DB.prepare(`SELECT count(*) AS n FROM ${table}`).first()).n;
 async function resetDb() {
-  for (const t of ["message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "admin_auth_log", "account_signals", "users"]) await exec(`DELETE FROM ${t}`);
+  for (const t of ["message_attachments", "messages", "reports", "reviews", "favorites", "listing_images", "conversations", "listings", "notifications", "auth_tokens", "account_deletion_log", "waitlist", "invite_codes", "app_settings", "rate_limits", "admin_auth_log", "account_signals", "revoked_sessions", "users"]) await exec(`DELETE FROM ${t}`);
 }
 async function newUser(f) {
   const cols = Object.keys(f); const vals = Object.values(f);
@@ -168,6 +168,29 @@ await test("A5", "admin logout revokes the admin token AND the account's other s
   assert.equal((await lastAudit()).event, "logout");
   const again = await gate(ADMIN_EMAIL, STRONG); assert.equal(payloadOf(again.body.token).sv, 1);
   assert.equal((await stats(again.body.token)).status, 200, "a fresh admin login works");
+});
+await test("A5b", "SEC-3: /logout ends THIS token on the server (other devices stay in; only a hash is stored; expired rows cleaned); /logout-all ends every session", async () => {
+  await resetDb(); await exec("INSERT INTO invite_codes (code) VALUES ('PRIVATE1')");
+  const reg = await call("POST", "/api/auth/register", { username: "twodev", email: "two@example.com", password: "pw123456", inviteCode: "PRIVATE1" });
+  const phone = reg.body.token;
+  const laptop = (await call("POST", "/api/auth/login", { email: "two@example.com", password: "pw123456" })).body.token;
+  const laptop2 = (await call("POST", "/api/auth/login", { email: "two@example.com", password: "pw123456" })).body.token;
+  assert.notEqual(laptop, laptop2, "two logins in the same second are still different tokens");
+  assert.equal((await call("POST", "/api/auth/logout")).status, 401, "needs a login");
+  await exec("INSERT INTO revoked_sessions (token_hash, expires_at) VALUES (?1, 1)", "a".repeat(64)); // long expired
+  assert.deepEqual((await call("POST", "/api/auth/logout", undefined, phone)).body, { success: true });
+  assert.equal((await call("GET", "/api/auth/me", undefined, phone)).status, 401, "the logged-out token no longer works");
+  assert.equal((await call("GET", "/api/listings", undefined, phone)).status, 401, "…anywhere");
+  assert.equal((await call("POST", "/api/auth/logout", undefined, phone)).status, 401, "logging out twice is refused");
+  assert.equal((await call("GET", "/api/auth/me", undefined, laptop)).status, 200, "other device still logged in");
+  const rows = (await DB.prepare("SELECT * FROM revoked_sessions").all()).results;
+  assert.equal(rows.length, 1, "expired row cleaned up"); assert.match(rows[0].token_hash, /^[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(rows).includes(phone.split(".")[2]), "raw token not stored");
+  assert.equal(rows[0].expires_at, payloadOf(phone).exp);
+  assert.deepEqual((await call("POST", "/api/auth/logout-all", undefined, laptop)).body, { success: true });
+  for (const tk of [laptop, laptop2]) assert.equal((await call("GET", "/api/auth/me", undefined, tk)).status, 401, "every session ended");
+  const fresh = await call("POST", "/api/auth/login", { email: "two@example.com", password: "pw123456" });
+  assert.equal((await call("GET", "/api/auth/me", undefined, fresh.body.token)).status, 200, "a new login works");
 });
 await test("A6", "DB trigger: ban / demotion (is_admin or access_status) / un-verify / delete / password change each revoke admin tokens; reversing does NOT revive them", async () => {
   const changes = [
@@ -316,6 +339,37 @@ await test("R1", "register: WAITLIST/unverified, session_version in token; activ
   assert.deepEqual((await call("POST", "/api/auth/register", { username: "plain", email: "new@example.com", password: "plainpw1" })).body, { error: "username_taken" });
   assert.match((await one("SELECT password_hash FROM users WHERE username = 'plain'")).password_hash, /^pbkdf2_sha256\$100000\$/);
 });
+await test("R1b", "DB-12: the database refuses usernames that differ only in letter case (insert and rename); parallel sign-ups with Ani / ani → one 201, one 409 username_taken", async () => {
+  await resetDb();
+  await newUser({ username: "ani", email: "ani@example.com", password_hash: "x" });
+  await assert.rejects(newUser({ username: "ANI", email: "ani2@example.com", password_hash: "x" }), /UNIQUE constraint failed: users\.username/);
+  const other = await newUser({ username: "nino", email: "nino@example.com", password_hash: "x" });
+  await assert.rejects(exec("UPDATE users SET username = 'Ani' WHERE id = ?1", other.id), /UNIQUE constraint failed: users\.username/);
+  await resetDb(); await exec("INSERT INTO invite_codes (code) VALUES ('PRIVATE1')");
+  const [r1, r2] = await Promise.all([
+    call("POST", "/api/auth/register", { username: "Tamari", email: "t1@example.com", password: "pw123456", inviteCode: "PRIVATE1" }),
+    call("POST", "/api/auth/register", { username: "tamari", email: "t2@example.com", password: "pw123456", inviteCode: "PRIVATE1" }),
+  ]);
+  assert.deepEqual([r1.status, r2.status].sort(), [201, 409]);
+  assert.equal([r1, r2].find((r) => r.status === 409).body.error, "username_taken");
+  assert.equal((await one("SELECT count(*) AS n FROM users WHERE username = 'tamari' COLLATE NOCASE")).n, 1);
+});
+await test("R1c", "SEC-7: resend-verification: 3 emails per hour per account, the 4th → 429 with Retry-After and no email; other accounts unaffected; verified → 400 (not counted)", async () => {
+  await resetDb();
+  const reg = await call("POST", "/api/auth/register", { username: "slow", email: "slow@example.com", password: "pw123456" });
+  const other = await call("POST", "/api/auth/register", { username: "other1", email: "other1@example.com", password: "pw123456" });
+  let blocked;
+  const sent = await withMail(async () => {
+    for (let i = 0; i < 3; i++) assert.equal((await call("POST", "/api/auth/resend-verification", undefined, reg.body.token, { env: mailEnv() })).status, 200, `resend ${i + 1}`);
+    blocked = await call("POST", "/api/auth/resend-verification", undefined, reg.body.token, { env: mailEnv() });
+    assert.equal((await call("POST", "/api/auth/resend-verification", undefined, other.body.token, { env: mailEnv() })).status, 200, "another account");
+  });
+  assert.equal(blocked.status, 429); assert.match(blocked.body.error, /Too many emails requested/); assert.ok(Number(blocked.headers.get("retry-after")) > 0);
+  assert.equal(sent.length, 4, "3 for the first account + 1 for the other; none for the refused one");
+  await exec("UPDATE users SET email_verified = 1 WHERE id = ?1", other.body.user.id);
+  const v = await call("POST", "/api/auth/resend-verification", undefined, (await call("POST", "/api/auth/login", { email: "other1@example.com", password: "pw123456" })).body.token);
+  assert.equal(v.status, 400);
+});
 await test("R2", "login: generic 401 for wrong password, unknown, deleted, no-password (old Google) accounts; banned → 403 only after the right password; malformed hash → 401", async () => {
   await resetDb();
   await call("POST", "/api/auth/register", { username: "loginuser", email: "login@example.com", password: "loginpw1" });
@@ -398,11 +452,12 @@ await test("P1", "/me shape and PATCH /me validation", async () => {
   const me = await call("GET", "/api/auth/me", undefined, r.body.token);
   assert.equal(me.status, 200); assert.equal(me.body.password_hash, undefined); assert.equal(me.body.session_version, undefined);
   for (const k of ["email_verified", "is_admin", "is_verified", "is_banned"]) assert.equal(typeof me.body[k], "boolean", k);
-  for (const [b, msg] of [[{ username: "a" }, /at least 2/], [{ username: "bad name!" }, /letters, numbers/], [{}, /No fields/]]) {
+  for (const [b, msg] of [[{ username: "a" }, /at least 2/], [{ username: "bad name!" }, /letters, numbers/], [{}, /No fields/], [{ bio: "x".repeat(201) }, /200 characters/]]) {
     const p = await call("PATCH", "/api/auth/me", b, r.body.token); assert.equal(p.status, 400); assert.match(p.body.error, msg);
   }
   const ok = await call("PATCH", "/api/auth/me", { username: "new.name", bio: "hi", location: "Tbilisi" }, r.body.token);
   assert.equal(ok.status, 200); assert.equal(ok.body.username, "new.name");
+  assert.equal((await call("PATCH", "/api/auth/me", { bio: "x".repeat(200) }, r.body.token)).status, 200, "200 characters is fine");
 });
 await test("P1b", "usernames: 2–15 English letters, numbers, _ and . on sign-up and in Settings; 'Ani' = 'ani'; spaces trimmed; a longer name from before the limit may be kept", async () => {
   await resetDb();

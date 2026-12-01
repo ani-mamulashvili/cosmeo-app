@@ -29,6 +29,7 @@ import { shapeListing, likePattern, IMAGES_SQL } from "../lib/listings.js";
 import { sendWaitlistLinkEmail, sendWaitlistVipInvite } from "../lib/email.js";
 import { linkedAccounts } from "../lib/accountSignals.js";
 import adminEvents from "./adminEvents.js";
+import { shapeMessage, MAX_MESSAGES_RETURNED } from "./messages.js";
 
 const admin = new Hono();
 
@@ -268,7 +269,12 @@ admin.get("/listings", async (c) => {
   const { limit, offset } = paging(c);
   const conditions = ["l.status <> 'deleted'"];
   if (filter === "pending") conditions.push("l.status = 'pending'");
-  if (filter === "reported") conditions.push("l.is_flagged = 1");
+  // "Reported": a member reported it (an open report about this listing), or
+  // it was flagged. Nothing on the site sets is_flagged any more, so on its own
+  // this filter was always empty.
+  if (filter === "reported") {
+    conditions.push("(l.is_flagged = 1 OR EXISTS (SELECT 1 FROM reports r WHERE r.listing_id = l.id AND r.status = 'open'))");
+  }
   const { results } = await c.env.DB.prepare(
     `SELECT l.*,
             s.username   AS seller_username,
@@ -364,8 +370,9 @@ admin.post("/listings/:id/hide", async (c) => {
 
 // POST /api/admin/listings/:id/approve — "this listing is fine": shows it
 // again (clears the moderation flag) and closes the open reports about it as
-// dismissed, so they can't hide it again straight away. Its own status
-// (live / sold / waiting for payment) is left as it is.
+// "ignored", so it leaves the moderation queue and they can't hide it again
+// straight away. Its own status (live / sold / waiting for payment) is left
+// as it is.
 admin.post("/listings/:id/approve", async (c) => {
   const id = parseId(c);
   if (!id) return invalidId(c);
@@ -373,8 +380,9 @@ admin.post("/listings/:id/approve", async (c) => {
   const live = "EXISTS (SELECT 1 FROM listings WHERE id = ?6 AND status <> 'deleted')";
   const results = await db.batch([
     logStmt(c, { action: "listing_approve", targetType: "listing", targetId: id, onlyIf: { sql: live, params: [id] } }),
+    // "ignored": one of the statuses the admin Reports tab can filter by.
     db.prepare(
-      `UPDATE reports SET status = 'dismissed', resolution_note = 'Listing checked and approved by a moderator.',
+      `UPDATE reports SET status = 'ignored', resolution_note = 'Listing checked and approved by a moderator.',
               reviewed_at = ?2, reviewed_by = ?3
        WHERE listing_id = ?1 AND status = 'open' AND EXISTS (SELECT 1 FROM listings WHERE id = ?1 AND status <> 'deleted')`
     ).bind(id, new Date().toISOString(), c.get("userId")),
@@ -418,6 +426,11 @@ admin.delete("/listings/:id", async (c) => {
       id
     ));
   }
+  // Open reports about it are settled by the removal.
+  statements.push(db.prepare(
+    `UPDATE reports SET status = 'resolved', resolution_note = 'Listing removed', reviewed_at = ?2, reviewed_by = ?3
+     WHERE listing_id = ?1 AND status = 'open' AND EXISTS (SELECT 1 FROM listings WHERE id = ?1 AND status <> 'deleted')`
+  ).bind(id, new Date().toISOString(), c.get("userId")));
   statements.push(db.prepare("UPDATE listings SET status = 'deleted', is_active = 0, is_featured = 0 WHERE id = ?1 AND status <> 'deleted' RETURNING id").bind(id));
   const results = await db.batch(statements);
   if ((results.at(-1).results?.length ?? 0) !== 1) return c.json({ error: "Listing not found" }, 404);
@@ -594,47 +607,6 @@ admin.get("/reports/reasons", async (c) => {
   return c.json(results.map((r) => r.reason));
 });
 
-// GET /api/admin/reports/:id/conversation — the chat a report points at, so
-// a moderator can check it. Only conversations attached to a report can be
-// opened this way (a member attaches it when reporting), and every opening is
-// written to the admin action log ("report_view_conversation").
-admin.get("/reports/:id/conversation", async (c) => {
-  const id = parseId(c);
-  if (!id) return invalidId(c);
-  const db = c.env.DB;
-  const report = await db.prepare("SELECT id, conversation_id FROM reports WHERE id = ?1").bind(id).first();
-  if (!report) return c.json({ error: "Report not found" }, 404);
-  if (!report.conversation_id) return c.json({ error: "This report has no conversation attached." }, 404);
-  const conv = await db.prepare(
-    `SELECT cv.id, cv.listing_id, l.title AS listing_title,
-            cv.buyer_id, b.username AS buyer_username, cv.seller_id, s.username AS seller_username
-     FROM conversations cv
-     LEFT JOIN listings l ON l.id = cv.listing_id
-     LEFT JOIN users b ON b.id = cv.buyer_id
-     LEFT JOIN users s ON s.id = cv.seller_id
-     WHERE cv.id = ?1`
-  ).bind(report.conversation_id).first();
-  if (!conv) return c.json({ error: "Conversation not found" }, 404);
-  await logStmt(c, {
-    action: "report_view_conversation", targetType: "report", targetId: id, detail: `conversation ${conv.id}`,
-  }).run();
-  const { results } = await db.prepare(
-    `SELECT m.id, m.sender_id, m.body, m.created_at, u.username AS sender_username,
-            (SELECT json_group_array(json_object('url', ma.image_url, 'thumbUrl', ma.thumb_url))
-               FROM message_attachments ma WHERE ma.message_id = m.id) AS attachments
-     FROM messages m LEFT JOIN users u ON u.id = m.sender_id
-     WHERE m.conversation_id = ?1
-     ORDER BY m.created_at, m.id
-     LIMIT 1000`
-  ).bind(conv.id).all();
-  const messages = results.map((m) => {
-    let attachments = [];
-    try { attachments = JSON.parse(m.attachments || "[]"); } catch { /* none */ }
-    return { ...m, attachments };
-  });
-  return c.json({ conversation: conv, messages });
-});
-
 // PATCH /api/admin/reports/:id — body { status: "resolved"|"ignored", resolution_note? }
 admin.patch("/reports/:id", async (c) => {
   const id = parseId(c);
@@ -651,6 +623,49 @@ admin.patch("/reports/:id", async (c) => {
   const report = results.at(-1).results[0];
   if (!report) return c.json({ error: "Report not found" }, 404);
   return c.json(report);
+});
+
+// GET /api/admin/reports/:id/conversation — read-only view of the chat a
+// report is about (audit SEC-14). Only conversations that were reported can
+// be read this way, and every look is written to admin_action_log
+// (report_conversation_view, with the conversation id) in the same batch
+// that reads the messages. Reading marks nothing as read.
+admin.get("/reports/:id/conversation", async (c) => {
+  const id = parseId(c);
+  if (!id) return invalidId(c);
+  const db = c.env.DB;
+  const report = await db.prepare("SELECT id, conversation_id FROM reports WHERE id = ?1").bind(id).first();
+  if (!report?.conversation_id) return c.json({ error: "Conversation not found" }, 404);
+  const convId = report.conversation_id;
+  const [, convRes, msgRes] = await db.batch([
+    logStmt(c, { action: "report_conversation_view", targetType: "report", targetId: id, detail: `conversation ${convId}`,
+      onlyIf: { sql: "EXISTS (SELECT 1 FROM conversations WHERE id = ?6)", params: [convId] } }),
+    db.prepare(
+      `SELECT cv.id, cv.listing_id, cv.created_at, l.title AS listing_title,
+              cv.buyer_id,  CASE WHEN b.deleted_at IS NOT NULL THEN 'Deleted User' ELSE b.username END AS buyer_username,
+              cv.seller_id, CASE WHEN s.deleted_at IS NOT NULL THEN 'Deleted User' ELSE s.username END AS seller_username
+       FROM conversations cv
+       LEFT JOIN users b ON b.id = cv.buyer_id
+       LEFT JOIN users s ON s.id = cv.seller_id
+       LEFT JOIN listings l ON l.id = cv.listing_id
+       WHERE cv.id = ?1`
+    ).bind(convId),
+    db.prepare(
+      `SELECT * FROM (
+         SELECT m.id, m.conversation_id, m.sender_id, m.body, m.created_at,
+                CASE WHEN u.deleted_at IS NOT NULL THEN 'Deleted User' ELSE u.username END AS username,
+                (SELECT json_group_array(json_object('id', ma.id, 'url', ma.image_url, 'thumbUrl', ma.thumb_url))
+                   FROM (SELECT id, image_url, thumb_url FROM message_attachments WHERE message_id = m.id ORDER BY id) ma) AS attachments
+         FROM messages m JOIN users u ON u.id = m.sender_id
+         WHERE m.conversation_id = ?1
+         ORDER BY m.created_at DESC, m.id DESC
+         LIMIT ${MAX_MESSAGES_RETURNED})
+       ORDER BY created_at ASC, id ASC`
+    ).bind(convId),
+  ]);
+  const conversation = convRes.results[0];
+  if (!conversation) return c.json({ error: "Conversation not found" }, 404);
+  return c.json({ report_id: id, conversation, messages: msgRes.results.map((r) => shapeMessage(r)) });
 });
 
 // ── events (worker/routes/adminEvents.js) ────────────────────────────────────

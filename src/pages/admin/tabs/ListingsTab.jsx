@@ -7,6 +7,7 @@ import { Link } from "wouter";
 import { api } from "@/lib/api";
 import { getThumbUrl } from "@/lib/imageUtils";
 import { useConfirm, confirmDeleteListing, formatDate, ActionBtn } from "@/pages/admin/adminUi";
+import { A } from "@/pages/admin/adminText";
 
 // The reason the seller is told (worker/routes/admin.js → MODERATION_REASONS).
 const REASONS = [
@@ -31,7 +32,7 @@ export function ListingsTab({ toast }) {
       const rows = await api.admin.listings({ filter });
       setListings(rows);
     } catch (err) {
-      toast({ title: "ჩატვირთვა ვერ მოხერხდა", description: err.message, variant: "destructive" });
+      toast({ title: A("ჩატვირთვა ვერ მოხერხდა"), description: err.message, variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -45,9 +46,9 @@ export function ListingsTab({ toast }) {
     try {
       const res = await api.admin.featureListing(listing.id);
       setListings(prev => prev.map(l => l.id === listing.id ? { ...l, is_featured: res.listing.is_featured } : l));
-      toast({ title: res.listing.is_featured ? "დამატებულია გამორჩეულებში ✨" : "ამოღებულია გამორჩეულებიდან" });
+      toast({ title: res.listing.is_featured ? A("დამატებულია გამორჩეულებში ✨") : A("ამოღებულია გამორჩეულებიდან") });
     } catch (err) {
-      toast({ title: "შეცდომა", description: err.message, variant: "destructive" });
+      toast({ title: A("შეცდომა"), description: err.message, variant: "destructive" });
     } finally {
       setBusyId(null);
     }
@@ -57,10 +58,11 @@ export function ListingsTab({ toast }) {
     setBusyId(listing.id + "-approve");
     try {
       await api.admin.approveListing(listing.id);
+      // Only the moderation flag changes; the listing keeps its own status.
       setListings(prev => prev.map(l => l.id === listing.id ? { ...l, is_flagged: false } : l));
-      toast({ title: "განცხადება ისევ ჩანს; მისი ღია საჩივრები დაიხურა" });
+      toast({ title: A("განცხადება ისევ ჩანს; მისი ღია საჩივრები დაიხურა") });
     } catch (err) {
-      toast({ title: "შეცდომა", description: err.message, variant: "destructive" });
+      toast({ title: A("შეცდომა"), description: err.message, variant: "destructive" });
     } finally {
       setBusyId(null);
     }
@@ -71,9 +73,9 @@ export function ListingsTab({ toast }) {
     try {
       await api.admin.hideListing(listing.id, reason);
       setListings(prev => prev.map(l => l.id === listing.id ? { ...l, is_flagged: true } : l));
-      toast({ title: "განცხადება დამალულია; გამყიდველს მიზეზი ეცნობა" });
+      toast({ title: A("განცხადება დამალულია; გამყიდველს მიზეზი ეცნობა") });
     } catch (err) {
-      toast({ title: "შეცდომა", description: err.message, variant: "destructive" });
+      toast({ title: A("შეცდომა"), description: err.message, variant: "destructive" });
     } finally {
       setBusyId(null);
     }
@@ -85,9 +87,9 @@ export function ListingsTab({ toast }) {
     try {
       await api.admin.deleteListing(listing.id, reason);
       setListings(prev => prev.filter(l => l.id !== listing.id));
-      toast({ title: "განცხადება წაშლილია" });
+      toast({ title: A("განცხადება წაშლილია") });
     } catch (err) {
-      toast({ title: "შეცდომა", description: err.message, variant: "destructive" });
+      toast({ title: A("შეცდომა"), description: err.message, variant: "destructive" });
     } finally {
       setBusyId(null);
     }
@@ -98,8 +100,9 @@ export function ListingsTab({ toast }) {
       {confirmEl}
       <div className="flex items-center gap-2 flex-wrap">
         {[
-          { id: "all", label: "ყველა" },
-          { id: "reported", label: "დამალული / საეჭვო" },
+          { id: "all", label: A("ყველა") },
+          { id: "pending", label: A("მოლოდინში") },
+          { id: "reported", label: A("დამალული / საეჭვო") },
         ].map(f => (
           <button
             key={f.id}
@@ -112,17 +115,17 @@ export function ListingsTab({ toast }) {
           </button>
         ))}
         <label className="ml-auto flex items-center gap-2 text-[12px] font-bold text-muted-foreground">
-          გამყიდველს ეცნობება მიზეზი:
+          {A("გამყიდველს ეცნობება მიზეზი:")}
           <select
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             data-testid="admin-moderation-reason"
             className="h-8 rounded-xl border border-border bg-card px-2 text-[12px] font-bold text-foreground"
           >
-            {REASONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+            {REASONS.map((r) => <option key={r.id} value={r.id}>{A(r.label)}</option>)}
           </select>
         </label>
-        <button onClick={load} aria-label="განახლება" className="h-8 w-8 rounded-xl bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors">
+        <button type="button" onClick={load} aria-label={A("განახლება")} title={A("განახლება")} className="h-8 w-8 rounded-xl bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors">
           <RefreshCw size={14} className={loading ? "animate-spin text-primary" : "text-muted-foreground"} />
         </button>
       </div>
@@ -134,7 +137,7 @@ export function ListingsTab({ toast }) {
       ) : listings.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <Package size={36} className="text-muted-foreground/30 mb-3" />
-          <p className="text-[14px] font-bold text-muted-foreground">განცხადება არ მოიძებნა</p>
+          <p className="text-[14px] font-bold text-muted-foreground">{A("განცხადება არ მოიძებნა")}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -150,23 +153,23 @@ export function ListingsTab({ toast }) {
                   </Link>
                   {l.is_featured && (
                     <span className="flex items-center gap-1 text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800 px-2 py-0.5 rounded-full">
-                      <Star size={10} className="fill-amber-500 text-amber-500" /> გამორჩეული
+                      <Star size={10} className="fill-amber-500 text-amber-500" /> {A("გამორჩეული")}
                     </span>
                   )}
                   {l.is_flagged && (
-                    <span className="text-[10px] font-bold bg-red-100 text-red-600 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800 px-2 py-0.5 rounded-full">დამალული</span>
+                    <span className="text-[10px] font-bold bg-red-100 text-red-600 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800 px-2 py-0.5 rounded-full">{A("დამალული")}</span>
                   )}
                 </div>
                 <p className="text-[12px] text-muted-foreground font-medium mt-0.5 flex items-center gap-1">
                   @{l.seller_username}
-                  {l.seller_is_banned && <span className="text-red-500 font-bold">(დაბლოკილი)</span>}
+                  {l.seller_is_banned && <span className="text-red-500 font-bold">{A("(დაბლოკილი)")}</span>}
                   <span>· {formatDate(l.created_at)}</span>
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <ActionBtn
                   icon={<Star size={14} className={l.is_featured ? "fill-current" : ""} />}
-                  label={l.is_featured ? "მოხსნა" : "გამორჩევა"}
+                  label={l.is_featured ? A("მოხსნა") : A("გამორჩევა")}
                   color={l.is_featured ? "bg-amber-500 hover:bg-amber-600 text-white" : "bg-amber-100 hover:bg-amber-200 text-amber-700 border border-amber-300 dark:bg-amber-900/30 dark:hover:bg-amber-900/50 dark:text-amber-400 dark:border-amber-800"}
                   busy={busyId === l.id + "-feature"}
                   onClick={() => toggleFeature(l)}
@@ -175,7 +178,7 @@ export function ListingsTab({ toast }) {
                 {!l.is_flagged && (
                   <ActionBtn
                     icon={<EyeOff size={14} />}
-                    label="დამალვა"
+                    label={A("დამალვა")}
                     color="bg-muted hover:bg-muted/70 text-foreground border border-border"
                     busy={busyId === l.id + "-hide"}
                     onClick={() => hide(l)}
@@ -185,7 +188,7 @@ export function ListingsTab({ toast }) {
                 {l.is_flagged && (
                   <ActionBtn
                     icon={<CheckCircle2 size={14} />}
-                    label="ისევ ჩვენება"
+                    label={A("ისევ ჩვენება")}
                     color="bg-emerald-500 hover:bg-emerald-600 text-white"
                     busy={busyId === l.id + "-approve"}
                     onClick={() => approve(l)}
@@ -194,7 +197,7 @@ export function ListingsTab({ toast }) {
                 )}
                 <ActionBtn
                   icon={<Trash2 size={14} />}
-                  label="წაშლა"
+                  label={A("წაშლა")}
                   color="bg-red-100 hover:bg-red-200 text-red-700 border border-red-300 dark:bg-red-900/30 dark:hover:bg-red-900/50 dark:text-red-400 dark:border-red-800"
                   busy={busyId === l.id + "-delete"}
                   onClick={() => remove(l)}

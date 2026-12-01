@@ -198,6 +198,19 @@ await test("P2", "report refusals: nothing to report, yourself, own listing, bad
 });
 
 // ═══ Notifications ═══════════════════════════════════════════════════════════
+await test("N1b", "notification linking to a listing: link kept while it can be opened; deleted or hidden → link null + link_gone", async () => {
+  await resetDb();
+  const a = await userWithToken("alice"); const seller = await userWithToken("seller");
+  const l = await listingOf(seller);
+  await exec("INSERT INTO notifications (user_id, type, message_en, link) VALUES (?1, 'new_listing', 'x', ?2)", a.id, `/item/${l.id}`);
+  const get = async () => (await call("GET", "/api/notifications", undefined, a.token)).body[0];
+  assert.equal((await get()).link, `/item/${l.id}`); assert.equal((await get()).link_gone, undefined);
+  await exec("UPDATE listings SET status = 'sold', is_active = 0 WHERE id = ?1", l.id);
+  assert.equal((await get()).link, `/item/${l.id}`, "sold listings can still be opened");
+  await exec("UPDATE listings SET status = 'deleted' WHERE id = ?1", l.id);
+  const n = await get(); assert.equal(n.link, null); assert.equal(n.link_gone, true);
+});
+
 await test("N1", "notifications: own only, newest first, is_read boolean, max 50; mark read / dismiss only your own (others 404); bad id 400", async () => {
   await resetDb();
   const a = await userWithToken("alice"); const b = await userWithToken("bob");

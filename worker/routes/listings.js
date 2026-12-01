@@ -121,7 +121,7 @@ async function isAdminUser(db, userId) {
 
 // ── browsing ─────────────────────────────────────────────────────────────────
 
-// GET /api/listings?search&category&filter&size&brand&ships&event&sort&limit&offset
+// GET /api/listings?search&category&filter&size&brand&city&max_price&ships&event&sort&limit&offset
 listings.get("/", async (c) => {
   const search = (c.req.query("search") || "").trim().slice(0, 100);
   const category = c.req.query("category") || "";
@@ -145,17 +145,22 @@ listings.get("/", async (c) => {
   if (FILTER_SIZES.includes(size)) { params.push(size); where.push(`l.size = ?${params.length}`); }
   const brand = (c.req.query("brand") || "").slice(0, 50);
   if (/^[a-z_]+$/.test(brand)) { params.push(brand); where.push(`l.brand = ?${params.length}`); }
+  // City and maximum price (the catalog's filter sheet). Done here, not in the
+  // browser, so they apply to every listing and not just the loaded page. The
+  // city is the listing's own; the seller's profile city only when it has none.
+  const city = (c.req.query("city") || "").trim().slice(0, 100);
+  if (city) {
+    params.push(city);
+    where.push(`lower(coalesce(nullif(trim(l.location), ''), u.location, '')) = lower(?${params.length})`);
+  }
+  const maxPrice = Number(c.req.query("max_price"));
+  if (c.req.query("max_price") && Number.isFinite(maxPrice) && maxPrice >= 0) {
+    params.push(Math.min(maxPrice, MONEY_MAX));
+    where.push(`coalesce(l.price, l.rent_price, 0) <= ?${params.length}`);
+  }
   // Listings tagged for one event (the event page).
   const eventId = parseId(c.req.query("event"));
   if (eventId) { params.push(eventId); where.push(`l.event_id = ?${params.length}`); }
-  // City: the listing's own city, or the seller's when the listing has none.
-  const city = (c.req.query("city") || "").trim().slice(0, 100);
-  if (city) { params.push(city); where.push(`lower(coalesce(nullif(l.location, ''), u.location, '')) = lower(?${params.length})`); }
-  // Highest price: the sale price, or the per-day rental price for rent-only listings.
-  const maxPrice = Number(c.req.query("max_price"));
-  if (c.req.query("max_price") && Number.isFinite(maxPrice) && maxPrice >= 0) {
-    params.push(maxPrice); where.push(`coalesce(l.price, l.rent_price) <= ?${params.length}`);
-  }
   // Browse sends "rentals" / "sale" / "under50"; old display values still accepted.
   if (filter === "rentals" || filter === "Rentals") where.push("l.is_for_rent = 1");
   else if (filter === "sale" || filter === "For Sale") where.push("l.is_for_sale = 1");
@@ -252,6 +257,7 @@ listings.get("/:id", async (c) => {
   const hidden =
     bool(row.awaiting_payment) ||                       // waiting to be paid for
     bool(row.is_flagged) ||                             // hidden by moderation
+    (!bool(row.is_active) && row.status !== "sold") ||  // switched off by its seller (sold stays visible)
     bool(row.seller_is_banned) || Boolean(row.seller_deleted_at); // suspended / deleted seller
   if (hidden && !isOwner && !isAdmin) return c.json({ error: "Listing not found" }, 404);
   // Views count real visitors only (not the seller, not admins).
@@ -496,6 +502,8 @@ async function refusalFor(db, id, userId) {
 }
 
 // PATCH /api/listings/:id/sold — only a live, unflagged listing can be sold.
+// The seller's sales count is worked out from the listings when it is shown
+// (salesCountSql in lib/db.js), so there is no counter to keep up to date.
 listings.patch("/:id/sold", async (c) => {
   const id = parseId(c.req.param("id"));
   if (!id) return c.json({ error: "Not found or not authorized" }, 404);

@@ -34,7 +34,7 @@ export default function RestrictedScreen() {
           </a>
           <button
             type="button"
-            onClick={logout}
+            onClick={() => logout()}
             className="w-full py-3 rounded-xl text-white/70 text-sm font-semibold hover:text-white transition-colors"
             data-testid="button-restricted-logout"
           >

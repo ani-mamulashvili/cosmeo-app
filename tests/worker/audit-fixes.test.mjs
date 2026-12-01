@@ -29,7 +29,7 @@ const proxy = await getPlatformProxy({ configPath: path.join(REPO, "wrangler.jso
 const { DB, MEDIA } = proxy.env;
 const { createApp } = await imp("worker/app.js");
 const { hashPassword } = await imp("worker/lib/passwords.js");
-const { BASE_HEADERS, SITE_CSP, THEME_SCRIPT_HASHES } = await imp("worker/lib/securityHeaders.js");
+const { BASE_HEADERS, STATIC_HEADER_NAMES, API_CSP, pageCsp } = await imp("worker/lib/securityHeaders.js");
 const { AUTO_HIDE_REPORTS } = await imp("worker/routes/reports.js");
 const { WAITLIST_EMAILS_PER_DAY } = await imp("worker/routes/waitlist.js");
 
@@ -215,7 +215,7 @@ await test("F7", `${AUTO_HIDE_REPORTS} reports from different members hide a lis
   assert.deepEqual(reported.body.map((x) => x.id), [l.id]);
   const ap = await call("POST", `/api/admin/listings/${l.id}/approve`, undefined, admin.token);
   assert.equal(ap.status, 200, ap.text); assert.equal(ap.body.listing.is_flagged, false);
-  assert.equal((await one("SELECT count(*) AS n FROM reports WHERE listing_id = ?1 AND status = 'dismissed'", l.id)).n, 3);
+  assert.equal((await one("SELECT count(*) AS n FROM reports WHERE listing_id = ?1 AND status = 'ignored'", l.id)).n, 3);
   assert.equal((await call("GET", "/api/listings", undefined, reporters[0].token)).body.length, 1, "back in the catalog");
   // A new report after approval does not hide it again on its own.
   const r4 = await userWithToken("r4");
@@ -266,8 +266,8 @@ await test("F9", "admin reads the conversation a report points at (logged); memb
   assert.equal(r.status, 200, r.text);
   assert.equal(r.body.conversation.buyer_username, "buyer"); assert.equal(r.body.conversation.seller_username, "seller");
   assert.deepEqual(r.body.messages.map((m) => m.body), ["Is this available?", "Yes!"]);
-  const log = await one("SELECT action, target_type, target_id, detail FROM admin_action_log WHERE action = 'report_view_conversation'");
-  assert.deepEqual({ ...log }, { action: "report_view_conversation", target_type: "report", target_id: rep.body.id, detail: `conversation ${conv}` });
+  const log = await one("SELECT action, target_type, target_id, detail FROM admin_action_log WHERE action = 'report_conversation_view'");
+  assert.deepEqual({ ...log }, { action: "report_conversation_view", target_type: "report", target_id: rep.body.id, detail: `conversation ${conv}` });
   const noChat = await call("POST", "/api/reports", { listing_id: l.id, reason: "report_reason_other" }, buyer.token);
   assert.equal((await call("GET", `/api/admin/reports/${noChat.body.id}/conversation`, undefined, admin.token)).status, 404);
 });
@@ -351,26 +351,29 @@ await test("F14", "chat photos go through the picture check too (both versions);
 });
 
 // ═══ Security headers ════════════════════════════════════════════════════════
-await test("F15", "security headers on API answers and item pages; public/_headers has the same values; the theme-script hash matches index.html", async () => {
+await test("F15", "security headers on API answers and item pages; public/_headers has the same values; the theme script in index.html is allowed by its hash", async () => {
   await resetDb();
   const r = await call("GET", "/api/health");
   for (const [k, v] of Object.entries(BASE_HEADERS)) assert.equal(r.headers.get(k), v, k);
-  assert.equal(r.headers.get("Content-Security-Policy"), "default-src 'none'; frame-ancestors 'none'");
+  assert.equal(r.headers.get("Content-Security-Policy"), API_CSP);
   const html = "<!doctype html><html><head><!-- share:start --><title>x</title><!-- share:end --></head><body></body></html>";
   const ASSETS = { fetch: async () => new Response(html, { headers: { "Content-Type": "text/html" } }) };
   const page = await call("GET", "/item/1", undefined, null, { env: { ...baseEnv(), ASSETS } });
   assert.equal(page.status, 404, "no such item: the app page with status 404");
-  assert.equal(page.headers.get("Content-Security-Policy-Report-Only"), SITE_CSP);
+  const csp = page.headers.get("Content-Security-Policy") || "";
+  assert.match(csp, /^default-src 'self'/, "pages get an enforced policy");
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /static\.cloudflareinsights\.com/, "Cloudflare visitor statistics may run");
   assert.equal(page.headers.get("X-Frame-Options"), "DENY");
-  // Static files: public/_headers must say the same.
+  // Static files (/assets, /fonts): public/_headers must say the same.
   const headersFile = fs.readFileSync(path.join(REPO, "public/_headers"), "utf8");
-  for (const [k, v] of Object.entries(BASE_HEADERS)) assert.ok(headersFile.includes(`${k}: ${v}`), `_headers ${k}`);
-  assert.ok(headersFile.includes(`Content-Security-Policy-Report-Only: ${SITE_CSP}`), "_headers CSP");
-  // The inline theme script in index.html is allowed by its hash.
+  for (const k of STATIC_HEADER_NAMES) assert.ok(headersFile.includes(`${k}: ${BASE_HEADERS[k]}`), `_headers ${k}`);
+  // The inline theme script in index.html is allowed by its hash (worked out
+  // from the page itself, with line endings as the browser sees them).
   const index = fs.readFileSync(path.join(REPO, "index.html"), "utf8");
-  const script = index.match(/<script>([\s\S]*?)<\/script>/)[1];
-  const hashes = [script, script.replace(/\r\n/g, "\n")].map((s) => "sha256-" + crypto.createHash("sha256").update(s, "utf8").digest("base64"));
-  assert.deepEqual([...THEME_SCRIPT_HASHES].sort(), [...new Set(hashes)].sort(), "THEME_SCRIPT_HASHES = the script's hash with Windows and with Unix line endings");
+  const script = index.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/\r\n?/g, "\n");
+  const hash = "sha256-" + crypto.createHash("sha256").update(script, "utf8").digest("base64");
+  assert.ok((await pageCsp(index)).includes(`'${hash}'`), "theme script hash in the page policy");
   // robots.txt exists (it used to fall through to the app page).
   assert.match(fs.readFileSync(path.join(REPO, "public/robots.txt"), "utf8"), /User-agent: \*/);
 });

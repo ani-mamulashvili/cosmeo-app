@@ -1,4 +1,5 @@
 import { useParams, Link, useLocation } from "wouter";
+import { cityLabel } from "@/components/CityPicker";
 import {
   ChevronLeft, Share2, Heart, ShieldCheck, MapPin, Eye, Star, MessageCircle, Calendar, Tag, Pencil, ChevronRight,
 } from "lucide-react";
@@ -9,6 +10,7 @@ import { useToast } from "@/hooks/useToast";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
 import { api } from "@/lib/api";
+import { formatDay } from "@/lib/dates";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -251,7 +253,7 @@ export default function ItemDetail() {
         data-testid="btn-boost"
       >
         {listing.is_boosted
-          ? t("boost_extend", { price: payments.products.boost.amount, days: payments.products.boost.days, date: new Date(listing.boosted_until).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short" }) })
+          ? t("boost_extend", { price: payments.products.boost.amount, days: payments.products.boost.days, date: formatDay(listing.boosted_until, i18n.language, { year: false }) })
           : t("boost_btn", { price: payments.products.boost.amount, days: payments.products.boost.days })}
       </Button>
     )}
@@ -294,7 +296,7 @@ export default function ItemDetail() {
     // rate them (the server checks the same rule: can_review_seller).
     user && listing.seller_id !== user.id && listing.can_review_seller ? (
       <motion.button
-        whileTap={{ scale: 0.97 }}
+        whileTap={{ scale: 0.985 }}
         onClick={() => setRateSellerOpen(true)}
         className="w-full h-14 rounded-2xl bg-gold text-on-pastel font-black text-base flex items-center justify-center gap-2 shadow-md hover:brightness-95 transition-opacity"
       >
@@ -350,14 +352,16 @@ export default function ItemDetail() {
       <div className="flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8 lg:py-4">
         <button
           onClick={goBack}
+          aria-label={t("goBack")}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-foreground hover:scale-105 transition-transform"
         >
           <ChevronLeft className="h-6 w-6" />
         </button>
 
         <div className="flex items-center gap-2">
-          <LanguageSwitcher />
-          <button onClick={handleShare} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-foreground hover:scale-105 transition-transform">
+          {/* Phones only: on computers the top bar already has the language switch */}
+          <div className="md:hidden"><LanguageSwitcher /></div>
+          <button onClick={handleShare} aria-label={t("a11y_share")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-foreground hover:scale-105 transition-transform">
             <Share2 className="h-5 w-5" />
           </button>
           {/* Heart + how many members saved it (a number only, never who). */}
@@ -438,7 +442,7 @@ export default function ItemDetail() {
                 {(listing.location || listing.seller_location) && (
                   <span className="flex items-center gap-1.5">
                     <MapPin className="h-3.5 w-3.5 text-primary" />
-                    {listing.location || listing.seller_location}
+                    {cityLabel(listing.location || listing.seller_location, t)}
                   </span>
                 )}
                 {/* The seller sees how their listing is doing: views and hearts. */}
@@ -457,7 +461,7 @@ export default function ItemDetail() {
                 {listing.sold_at && (
                   <span className="flex items-center gap-1.5 text-muted-foreground">
                     <Calendar className="h-3.5 w-3.5" />
-                    {t("id_sold_on", { date: new Date(listing.sold_at).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short", year: "numeric" }) })}
+                    {t("id_sold_on", { date: formatDay(listing.sold_at, i18n.language) })}
                   </span>
                 )}
               </div>

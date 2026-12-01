@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
 import { Link, useLocation } from "wouter";
 import HeaderControls from "@/components/HeaderControls";
+import ListingCardSkeleton from "@/components/ListingCardSkeleton";
 import { useTranslation } from "react-i18next";
 
 export default function Wishlist() {
@@ -87,7 +88,7 @@ export default function Wishlist() {
         {loading ? (
           <div className="grid grid-cols-2 gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="aspect-[3/4] w-full bg-muted rounded-3xl animate-pulse" />
+              <ListingCardSkeleton key={i} />
             ))}
           </div>
         ) : wishlist.length === 0 ? (

@@ -75,7 +75,7 @@ const USERNAME_ERRORS = {
   required: "Username, email and password are required",
   short: "Username must be at least 2 characters",
   long: "Username must be 15 characters or fewer",
-  chars: "Username may only contain letters, numbers, underscores, and dots",
+  chars: "Username may only contain English letters, numbers, underscores, and dots",
   reserved: "That username is reserved. Please choose another one.",
 };
 // Avatars arrive already shrunk to max 512 px by the browser (encodeAvatar in
@@ -326,6 +326,26 @@ export function createAuthRoutes() {
     const userId = c.get("userId");
     await run(c.env.DB, "UPDATE users SET session_version = session_version + 1 WHERE id = ?1", userId);
     await logAdminAuth(c, { event: "logout", userId });
+    return c.json({ success: true });
+  });
+
+  // POST /api/auth/logout — ends THIS login (the token in the request) on the
+  // server, so a copied token stops working too. Other devices stay logged
+  // in. The token is remembered only as its hash, until it would expire.
+  auth.post("/logout", requireAuth, async (c) => {
+    const { tokenHash, exp } = c.get("session");
+    const now = Math.floor(Date.now() / 1000);
+    await c.env.DB.batch([
+      c.env.DB.prepare("DELETE FROM revoked_sessions WHERE expires_at < ?1").bind(now),
+      c.env.DB.prepare("INSERT OR IGNORE INTO revoked_sessions (token_hash, expires_at) VALUES (?1, ?2)").bind(tokenHash, exp),
+    ]);
+    return c.json({ success: true });
+  });
+
+  // POST /api/auth/logout-all — "Log out on all devices": ends every session
+  // of the account, this one included (bumps session_version).
+  auth.post("/logout-all", requireAuth, async (c) => {
+    await run(c.env.DB, "UPDATE users SET session_version = session_version + 1 WHERE id = ?1", c.get("userId"));
     return c.json({ success: true });
   });
 
@@ -587,6 +607,8 @@ export function createAuthRoutes() {
     const user = await first(db, "SELECT email, email_verified FROM users WHERE id = ?1", userId);
     if (!user) return c.json({ error: "User not found" }, 404);
     if (bool(user.email_verified)) return c.json({ error: "Email already verified" }, 400);
+    // Each resend is a real email (cost, and a way to flood an inbox): a few
+    // per account and per network each hour (audit SEC-7).
     const perAccount = await hitLimit(c, `resend-verify:${userId}`, HOUR, RESEND_PER_ACCOUNT_HOUR);
     const perIp = await hitLimit(c, `resend-verify-ip:${clientIp(c)}`, HOUR, RESEND_PER_IP_HOUR);
     if (perAccount.limited || perIp.limited) {
@@ -722,13 +744,6 @@ export function createAuthRoutes() {
     await run(db, "UPDATE auth_tokens SET used_at = ?2 WHERE user_id = ?1 AND type = 'password_reset' AND used_at IS NULL", user.id, nowIso());
     const me = await readMe(db, user.id);
     return c.json({ success: true, user: shapeUser(me), token: await generateToken(c.env, me) });
-  });
-
-  // POST /api/auth/logout-all — signs the account out on EVERY device
-  // (including this one): every existing session stops working.
-  auth.post("/logout-all", requireAuth, async (c) => {
-    await run(c.env.DB, "UPDATE users SET session_version = session_version + 1 WHERE id = ?1", c.get("userId"));
-    return c.json({ success: true });
   });
 
   // GET /api/auth/search-user?q= — username prefix search (wildcards escaped).

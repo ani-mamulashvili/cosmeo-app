@@ -61,6 +61,27 @@ test("T3", "every server message has a Georgian version (src/lib/serverMessages.
   for (const c of PAGE_CODES) assert.equal(translateServerMessage(c, "ka"), c, `${c} must stay a code`);
 });
 
+test("T4", "admin panel: every A(\"…\") text has an English version, and no Georgian is left outside A()", () => {
+  const dictSrc = read("src/pages/admin/adminText.js");
+  const dict = new Set([...dictSrc.matchAll(/^ {2}("(?:[^"\\]|\\.)*"): /gm)].map((m) => JSON.parse(m[1])));
+  const KEY = /\bA\("((?:[^"\\]|\\.)*)"/g;
+  const missing = [], leftover = [];
+  for (const f of walk("src/pages/admin", /\.jsx$/)) {
+    if (f.endsWith("AdminLogin.jsx")) continue; // uses t() like the rest of the site
+    const src = read(f);
+    for (const m of src.matchAll(KEY)) { const k = m[1].replace(/\\"/g, '"'); if (!dict.has(k)) missing.push(`${f}: ${k}`); }
+    src.split(/\r?\n/).forEach((line, i) => {
+      if (/^\s*(\/\/|\{\/\*|\*|\/\*)/.test(line) || line.includes("*/")) return; // comments
+      // Label lists keep plain Georgian strings and pass them through A() where
+      // they render, so a quoted string counts when it has an English entry.
+      const rest = line.replace(KEY, "").replace(/"([^"]*)"/g, (s, inner) => (dict.has(inner) ? '""' : s));
+      if (/[ა-ჿ]/.test(rest)) leftover.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(missing, [], "A() texts without an English entry in adminText.js");
+  assert.deepEqual(leftover, [], "Georgian text not wrapped in A()");
+});
+
 const passed = results.filter(Boolean).length;
 console.log(`\nTranslation tests: ${passed} passed, ${results.length - passed} failed (of ${results.length})`);
 process.exit(passed === results.length ? 0 : 1);

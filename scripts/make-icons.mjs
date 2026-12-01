@@ -16,7 +16,7 @@ const out = (name) => fileURLToPath(new URL(`../public/${name}`, import.meta.url
 // a small periwinkle touch in the middle, light pink).
 // radius: corner rounding of the tile (0 = square); scale: mark size (1 = full).
 function iconSvg({ radius = 15, scale = 1 } = {}) {
-  const { moon, cut, star, spark } = MARK;
+  const { moon, cut, star } = MARK;
   const shift = (64 * (1 - scale)) / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 <defs>
@@ -27,7 +27,6 @@ function iconSvg({ radius = 15, scale = 1 } = {}) {
 <g transform="translate(${shift} ${shift}) scale(${scale})" fill="${PALETTE.navy}">
 <circle cx="${moon.cx}" cy="${moon.cy}" r="${moon.r}" mask="url(#cut)"/>
 <path d="${star}"/>
-<circle cx="${spark.cx}" cy="${spark.cy}" r="${spark.r}"/>
 </g>
 </svg>
 `;

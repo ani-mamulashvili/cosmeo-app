@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
+import { formatClock, formatChatDay } from "@/lib/dates";
 import { prepareImageFile, MAX_CHAT_IMAGE_BYTES, IMAGE_ACCEPT } from "@/lib/imageUtils";
 import ConfirmModal from "@/components/ConfirmModal";
 import MemberSince from "@/components/MemberSince";
@@ -289,12 +290,7 @@ export default function Chat() {
     }
   }
 
-  // Dates and times in the language chosen on Cosmeo (not the browser's).
-  const dateLocale = i18n.language === "en" ? "en-GB" : "ka-GE";
-  const formatTime = (ts) => {
-    if (!ts) return "";
-    return new Date(ts).toLocaleTimeString(dateLocale, { hour: "2-digit", minute: "2-digit" });
-  };
+  const formatTime = (ts) => formatClock(ts);
 
   return (
     <div className="flex flex-col h-full bg-background md:max-w-3xl md:mx-auto md:w-full">
@@ -304,6 +300,7 @@ export default function Chat() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setLocation("/messages")}
+            aria-label={t("goBack")}
             className="h-10 w-10 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors shrink-0"
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
@@ -366,9 +363,7 @@ export default function Chat() {
                 {showDate && (
                   <div className="flex justify-center my-3">
                     <span className="text-[10px] font-bold text-muted-foreground bg-muted px-3 py-1 rounded-full">
-                      {new Date(msg.created_at).toLocaleDateString(dateLocale, {
-                        weekday: "short", month: "short", day: "numeric",
-                      })}
+                      {formatChatDay(msg.created_at, i18n.language)}
                     </span>
                   </div>
                 )}
@@ -509,8 +504,9 @@ export default function Chat() {
             disabled={blocked || sending}
           />
           <motion.button
-            whileTap={{ scale: 0.88 }}
+            whileTap={{ scale: 0.94 }}
             onClick={sendMessage}
+            aria-label={t("a11y_send")}
             disabled={
               blocked ||
               (!text.trim() && !(pendingImage?.status === "done")) ||

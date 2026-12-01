@@ -115,9 +115,9 @@ const ROUTES = [
   ["GET", "/stats"], ["GET", "/waitlist"], ["POST", "/waitlist/1/send-link"], ["POST", "/waitlist/1/send-vip-invite"],
   ["GET", "/listings"], ["POST", "/listings/1/feature"], ["POST", "/listings/1/approve"], ["DELETE", "/listings/1"],
   ["GET", "/users"], ["POST", "/users/1/verify"], ["POST", "/users/1/warn"], ["POST", "/users/1/suspend"], ["POST", "/users/1/ban"], ["POST", "/users/1/unban"],
-  ["GET", "/reports"], ["GET", "/reports/reasons"], ["PATCH", "/reports/1"],
+  ["GET", "/reports"], ["GET", "/reports/reasons"], ["PATCH", "/reports/1"], ["GET", "/reports/1/conversation"],
 ];
-await test("X1", "all 17 admin routes: no token 401; VIP (user-scoped) token 403; nothing changed", async () => {
+await test("X1", "all 18 admin routes: no token 401; VIP (user-scoped) token 403; nothing changed", async () => {
   await setup();
   const before = JSON.stringify(await allRows("SELECT * FROM users ORDER BY id"));
   for (const [m, p] of ROUTES) {
@@ -197,6 +197,12 @@ await test("L1", "listings: deleted hidden; newest first; images ordered by sort
   for (const k of ["is_for_sale", "is_for_rent", "is_active", "is_flagged", "is_featured", "seller_is_banned"]) assert.equal(typeof f[k], "boolean", k);
   assert.equal(f.seller_username, "seller"); assert.deepEqual(r.body.find((l) => l.id === L2).images, []);
   assert.deepEqual((await A("GET", "/listings?filter=reported")).body.map((l) => l.id), [L1]);
+  // A listing with an OPEN member report counts as reported too; a closed report doesn't.
+  const reporter = (await one("INSERT INTO users (username, email) VALUES ('reporter', 'reporter@example.com') RETURNING id")).id;
+  const rep = (await one("INSERT INTO reports (reporter_id, listing_id, reason) VALUES (?1, ?2, 'report_reason_fake') RETURNING id", reporter, L2)).id;
+  assert.deepEqual((await A("GET", "/listings?filter=reported")).body.map((l) => l.id), [L2, L1], "open report → listed");
+  await exec("UPDATE reports SET status = 'resolved' WHERE id = ?1", rep);
+  assert.deepEqual((await A("GET", "/listings?filter=reported")).body.map((l) => l.id), [L1], "resolved report → no longer listed");
   assert.deepEqual((await A("GET", "/listings?filter=pending")).body, []);
   assert.equal((await A("GET", "/listings?filter=everything")).status, 400);
   assert.equal((await A("GET", "/listings?limit=1")).body.length, 1);
@@ -212,6 +218,19 @@ await test("L2", "feature toggles (with log); approve clears the flag (with log)
   assert.equal((await A("POST", `/listings/${L3}/feature`)).status, 404);
   assert.equal((await A("POST", `/listings/${L3}/approve`)).status, 404);
   assert.deepEqual((await logs()).map((l) => l.action), ["listing_feature_toggle", "listing_feature_toggle", "listing_approve"]);
+});
+await test("L2b", "approve closes open reports (listing leaves the queue) and keeps a sold listing sold; delete resolves reports", async () => {
+  await setup(); const { L2 } = await seedListings();
+  const reporter = (await one("INSERT INTO users (username, email) VALUES ('reporter', 'reporter@example.com') RETURNING id")).id;
+  await exec("UPDATE listings SET status = 'sold', is_active = 0 WHERE id = ?1", L2);
+  const rep = (await one("INSERT INTO reports (reporter_id, listing_id, reason) VALUES (?1, ?2, 'report_reason_fake') RETURNING id", reporter, L2)).id;
+  const ap = await A("POST", `/listings/${L2}/approve`);
+  assert.equal(ap.status, 200); assert.equal(ap.body.listing.status, "sold"); assert.equal(ap.body.listing.is_active, false);
+  assert.equal((await one("SELECT status FROM reports WHERE id = ?1", rep)).status, "ignored");
+  assert.ok(!(await A("GET", "/listings?filter=reported")).body.some((l) => l.id === L2), "approved → out of the queue");
+  const rep2 = (await one("INSERT INTO reports (reporter_id, listing_id, reason) VALUES (?1, ?2, 'report_reason_fake') RETURNING id", reporter, L2)).id;
+  assert.equal((await A("DELETE", `/listings/${L2}`)).status, 200);
+  assert.equal((await one("SELECT status FROM reports WHERE id = ?1", rep2)).status, "resolved");
 });
 await test("L3", "delete: soft delete, image rows + R2 files removed, seller notified, logged; conversations kept; second delete → 404 with no extra log/notification", async () => {
   await setup(); const { seller, L1 } = await seedListings();
@@ -298,6 +317,32 @@ await test("R1", "reports: joined names, booleans, status/reason filters (bad st
   assert.equal(p.status, 200); assert.equal(p.body.status, "resolved"); assert.equal(p.body.reviewed_by, ADMIN.id); assert.ok(p.body.reviewed_at);
   assert.deepEqual((await logs()).map((l) => [l.action, l.target_id]), [["report_resolved", r1]]);
   assert.equal((await A("GET", "/stats")).body.openReports, 0);
+});
+await test("R2", "SEC-14: an admin can read (only) a REPORTED conversation, read-only, oldest first with attachments; every look is logged; nothing marked read", async () => {
+  await setup(); const { seller, L1 } = await seedListings();
+  const conv = (await one("INSERT INTO conversations (listing_id, buyer_id, seller_id) VALUES (?1, ?2, ?3) RETURNING id", L1, VIP.id, seller.id)).id;
+  const other = (await one("INSERT INTO conversations (listing_id, buyer_id, seller_id) VALUES (?1, ?2, ?3) RETURNING id", L1, ADMIN.id, seller.id)).id;
+  await exec("INSERT INTO messages (conversation_id, sender_id, recipient_id, body, created_at) VALUES (?1, ?2, ?3, 'hi, is it free?', '2026-01-01T10:00:00.000Z')", conv, VIP.id, seller.id);
+  const m2 = (await one("INSERT INTO messages (conversation_id, sender_id, recipient_id, body, created_at) VALUES (?1, ?2, ?3, 'pay me outside', '2026-01-01T10:01:00.000Z') RETURNING id", conv, seller.id, VIP.id)).id;
+  await exec("INSERT INTO message_attachments (message_id, image_url, thumb_url) VALUES (?1, '/api/media/x.webp', '/api/media/thumb-x.webp')", m2);
+  await exec("INSERT INTO messages (conversation_id, sender_id, recipient_id, body) VALUES (?1, ?2, ?3, 'private, not reported')", other, ADMIN.id, seller.id);
+  const rep = (await one("INSERT INTO reports (reporter_id, reported_user_id, conversation_id, reason) VALUES (?1, ?2, ?3, 'off_platform') RETURNING id", VIP.id, seller.id, conv)).id;
+  const noChat = (await one("INSERT INTO reports (reporter_id, reported_user_id, listing_id, reason) VALUES (?1, ?2, ?3, 'spam') RETURNING id", VIP.id, seller.id, L1)).id;
+
+  assert.equal((await call("GET", `/api/admin/reports/${rep}/conversation`, undefined, VIP_TOK)).status, 403, "the reporter's own session can't use the admin view");
+  const r = await A("GET", `/reports/${rep}/conversation`);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.conversation.id, conv); assert.equal(r.body.conversation.buyer_username, "vipper"); assert.equal(r.body.conversation.seller_username, "seller");
+  assert.deepEqual(r.body.messages.map((m) => m.body), ["hi, is it free?", "pay me outside"]);
+  assert.deepEqual(r.body.messages[1].attachments, [{ id: r.body.messages[1].attachments[0].id, url: "/api/media/x.webp", thumbUrl: "/api/media/thumb-x.webp" }]);
+  assert.ok(!JSON.stringify(r.body).includes("not reported"), "only the reported conversation");
+  assert.equal((await one("SELECT count(*) AS n FROM messages WHERE is_read = 1")).n, 0, "nothing marked as read");
+  assert.deepEqual((await logs()).map((l) => [l.action, l.target_type, l.target_id, l.detail, l.admin_id]), [["report_conversation_view", "report", rep, `conversation ${conv}`, ADMIN.id]]);
+  assert.equal((await A("GET", `/reports/${noChat}/conversation`)).status, 404, "a report without a chat");
+  assert.equal((await A("GET", "/reports/424242/conversation")).status, 404);
+  assert.equal((await A("GET", "/reports/abc/conversation")).status, 400);
+  assert.equal((await logs()).length, 1, "failed looks are not logged");
+  assert.equal((await call("GET", `/api/messages/conversations/${other}`, undefined, ADMIN_TOK)).status, 200, "(the admin's own chats still work normally)");
 });
 await test("Z1", "unknown admin path → JSON 404 for admins (403 for others, so the route map isn't revealed)", async () => {
   await setup();

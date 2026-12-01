@@ -33,10 +33,11 @@ export function isUniqueError(err, column) {
 
 // A member's number of sales, counted from their listings (a listing marked
 // "sold" keeps its sold_at even if it is deleted later; "back on sale"
-// clears it). `alias` is the users table alias in the query, e.g. "u".
+// clears it). Listings sold before sold_at existed have status 'sold' only.
+// `alias` is the users table alias in the query, e.g. "u".
 // users.sales_count (migration 0001) is never updated and is not used.
 export const salesCountSql = (alias) =>
-  `(SELECT count(*) FROM listings sl WHERE sl.seller_id = ${alias}.id AND sl.sold_at IS NOT NULL)`;
+  `(SELECT count(*) FROM listings sl WHERE sl.seller_id = ${alias}.id AND (sl.sold_at IS NOT NULL OR sl.status = 'sold'))`;
 
 // Simple email shape check (same rule as the waitlist).
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

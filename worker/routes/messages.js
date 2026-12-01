@@ -41,6 +41,7 @@ const NEW_CONVERSATIONS_PER_HOUR = 20;
 const HOUR = 60 * 60 * 1000;
 const PHOTO_PREVIEW = "📷 Photo";
 const UNAVAILABLE = "This user is no longer available.";
+const NOT_AVAILABLE = "This item is no longer available.";
 
 const messages = new Hono();
 
@@ -62,7 +63,7 @@ function parseJsonArray(v) {
 }
 
 // D1 row → the shape the frontend expects (booleans, attachments array).
-function shapeMessage(row, attachments) {
+export function shapeMessage(row, attachments) {
   const m = { ...row };
   if ("is_read" in m) m.is_read = bool(m.is_read);
   m.attachments = attachments ?? parseJsonArray(m.attachments);
@@ -144,6 +145,8 @@ messages.get("/conversations", async (c) => {
     rows.map(({ last_body, last_has_photo, ...r }) => ({
       ...r,
       last_message: last_body || (bool(last_has_photo) ? PHOTO_PREVIEW : null),
+      // A photo-only last message: the app shows its own translated label.
+      last_message_is_photo: !last_body && bool(last_has_photo),
       unread_count: Number(r.unread_count) || 0,
       blocked_by_me: bool(r.blocked_by_me),
     }))
@@ -215,12 +218,18 @@ messages.post("/conversations", async (c) => {
 
   const listing = await first(
     db,
-    `SELECT l.id, l.seller_id FROM listings l JOIN users u ON u.id = l.seller_id
+    `SELECT l.id, l.seller_id,
+            (l.status = 'active' AND l.is_active = 1 AND l.is_flagged = 0) AS available,
+            EXISTS (SELECT 1 FROM conversations WHERE listing_id = l.id AND buyer_id = ?2) AS has_chat
+     FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE l.id = ?1 AND l.status <> 'deleted' AND l.awaiting_payment = 0 AND u.is_banned = 0 AND u.deleted_at IS NULL`,
-    listingId
+    listingId, userId
   );
   if (!listing) return c.json({ error: "Listing not found" }, 404);
   if (listing.seller_id === userId) return c.json({ error: "Cannot message yourself" }, 400);
+  // A sold, hidden or flagged listing can't start a new chat; a chat that
+  // already exists about it carries on.
+  if (!bool(listing.available) && !bool(listing.has_chat)) return c.json({ error: NOT_AVAILABLE }, 409);
   const blocked = await blockedBetween(db, userId, listing.seller_id);
   if (blocked) return c.json({ error: blocked }, 403);
 

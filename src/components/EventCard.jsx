@@ -11,7 +11,7 @@ export default function EventCard({ event, compact = false }) {
   const badge = dateBadge(event.starts_on, lang);
   return (
     <Link href={`/events/${event.id}`}
-      className={`group block overflow-hidden rounded-3xl bg-card card-shadow transition-transform active:scale-[0.98] ${compact ? "w-[240px] shrink-0 snap-start" : ""}`}
+      className={`group block overflow-hidden rounded-3xl bg-card card-shadow transition-transform active:scale-[0.985] ${compact ? "w-[240px] shrink-0 snap-start" : ""}`}
       data-testid={`event-card-${event.id}`}>
       <div className={`relative ${compact ? "h-28" : "h-40"} bg-signature`}>
         {event.cover_url && <img src={event.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover" />}

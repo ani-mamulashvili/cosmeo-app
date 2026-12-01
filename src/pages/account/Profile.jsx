@@ -1,6 +1,7 @@
 import {
   Settings, LogOut, Package, Star, Heart, ChevronRight, ShieldCheck, MapPin,
 } from "lucide-react";
+import { cityLabel } from "@/components/CityPicker";
 import HeaderControls from "@/components/HeaderControls";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,7 @@ export default function Profile() {
               <AccountTypeBadge type={user.account_type} />
             </h2>
             {user.location && (
-              <p className="text-sm text-muted-foreground font-medium mt-0.5 flex items-center gap-1 justify-center"><MapPin className="h-3.5 w-3.5 text-primary shrink-0" />{user.location}</p>
+              <p className="text-sm text-muted-foreground font-medium mt-0.5 flex items-center gap-1 justify-center"><MapPin className="h-3.5 w-3.5 text-primary shrink-0" />{cityLabel(user.location, t)}</p>
             )}
             {user.bio && (
               <p className="text-sm font-medium text-center mt-2 max-w-[260px] text-muted-foreground leading-relaxed">{user.bio}</p>
@@ -186,7 +187,7 @@ export default function Profile() {
                 transition={{ delay: 0.14 + idx * 0.05 }}
                 onClick={() => item.href && setLocation(item.href)}
                 className={`flex items-center justify-between p-5 bg-card rounded-3xl card-shadow transition-all ${
-                  item.href ? "cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]" : "opacity-60 cursor-default"
+                  item.href ? "cursor-pointer hover:-translate-y-0.5 active:scale-[0.985]" : "opacity-60 cursor-default"
                 }`}
               >
                 <div className="flex items-center gap-4">

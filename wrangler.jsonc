@@ -40,13 +40,16 @@
   // It only counts and logs unless the setting MEDIA_CLEANUP is "delete".
   "triggers": { "crons": ["17 3 * * *"] },
 
-  // The built frontend (npm run build → dist/). Unknown paths get index.html
-  // (single-page app); /api/* always goes to the Worker first.
+  // The built frontend (npm run build → dist/). Every address except the
+  // built files in /assets/ and the fonts runs the Worker first: the API, and
+  // each page, so it can tell search engines its own title, its official
+  // address or "404 not found" (worker/lib/seo.js). Other files (robots.txt,
+  // icons…) are handed straight back from here by the Worker.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/item/*", "/u/*"]
+    "run_worker_first": ["/*", "!/assets/*", "!/fonts/*"]
   },
 
   // D1 database "cosmeo" (production, region WEUR). Local development uses

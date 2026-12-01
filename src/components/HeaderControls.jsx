@@ -29,7 +29,7 @@ export default function HeaderControls({ variant = "avatar" }) {
       {variant === "plain" ? null : variant === "settings" ? (
         <Link href="/settings">
           <button
-            className="h-[34px] w-[34px] rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
+            className="press-dip h-[34px] w-[34px] rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 shrink-0"
             aria-label={t("settingsLabel") || "Settings"}
           >
             <Settings className="h-4 w-4 text-foreground" />
@@ -38,7 +38,7 @@ export default function HeaderControls({ variant = "avatar" }) {
       ) : user ? (
         <Link href="/profile">
           <motion.div
-            whileTap={{ scale: 0.92 }}
+            whileTap={{ scale: 0.94 }}
             className="h-[34px] w-[34px] rounded-full btn-lavender flex items-center justify-center cursor-pointer shrink-0"
             aria-label={t("profile") || "Profile"}
           >

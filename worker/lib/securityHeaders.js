@@ -1,73 +1,94 @@
-// Security headers for every response the Worker itself produces (the API,
-// the item / member pages with link previews). Static files get the SAME
-// headers from public/_headers (tests/worker/audit-fixes.test.mjs checks
+// Security headers (audit SEC-1).
+//
+// Every response that passes through the Worker gets the basic set (see
+// BASE_HEADERS). Pages (index.html, served by renderPage in seo.js) also get a
+// Content-Security-Policy:
+//   - scripts only from this site, Cloudflare Turnstile (the "I'm human"
+//     check on sign-up) and Cloudflare's visitor statistics, plus the one
+//     small inline theme script in index.html, allowed by its SHA-256
+//     fingerprint, worked out from the page itself, so editing that script
+//     never breaks the policy;
+//   - images, fonts and API calls only from this site (photos come from
+//     /api/media), plus data:/blob: images for photo previews while selling;
+//   - no plugins, no <base> tricks, forms only to this site, and the site
+//     can't be shown inside another site's frame (clickjacking).
+// 'unsafe-eval': the iPhone photo (HEIC) converter, heic2any, builds code from
+// text inside its helper Worker, and a Worker made from a blob follows this
+// page's policy. Injected <script> tags and scripts from other sites stay
+// blocked. Remove it if heic2any is ever replaced.
+// Inline styles stay allowed ('unsafe-inline' for styles only): React style
+// attributes and a few <style> blocks with keyframes need it, and styles
+// can't run code.
+// API answers (JSON) are data, never pages: they get API_CSP, so nothing can
+// load or run from them even if one is opened directly in a browser.
+// Files in /assets/ and /fonts/ are served without the Worker; public/_headers
+// gives them the same basic set (tests/worker/audit-fixes.test.mjs checks
 // that the two lists agree).
-//
-//   - HSTS: browsers use https:// only for a year (plain http:// is refused
-//     after the first visit; switch on "Always Use HTTPS" in Cloudflare too).
-//   - X-Frame-Options / frame-ancestors: Cosmeo can't be shown inside another
-//     site's frame (stops "clickjacking").
-//   - nosniff: files are only ever treated as their declared type.
-//   - Referrer-Policy: other sites learn at most "www.cosmeo.shop", never the
-//     page address (e.g. a password-reset link).
-//   - Permissions-Policy: no camera, microphone, location or payment APIs.
-//   - Content-Security-Policy-Report-Only: the rule list the site should obey
-//     (only our own scripts, Cloudflare's human check and visitor statistics,
-//     Google Fonts). It only
-//     REPORTS for now (in the browser console), so nothing can break; switch
-//     to enforcing (rename the header) after checking the console is clean.
-//
-// THEME_SCRIPT_HASHES: SHA-256 of the small inline script in index.html that
-// picks light/dark before the page paints — once with Windows line endings
-// (how it is built on the home PC) and once with Unix ones (any other
-// computer). Change that script → update both (the test recomputes them).
-export const THEME_SCRIPT_HASHES = [
-  "sha256-Im0B5Dj7H/V2SGxsmfNCk58ISarjI/tQMpGb9EHa9XQ=",
-  "sha256-Hzor7czVgrcI0ibdm9eqIYB7lfXg0sMK4pk5TEvoclQ=",
-];
-
-export const SITE_CSP = [
-  "default-src 'self'",
-  `script-src 'self' ${THEME_SCRIPT_HASHES.map((h) => `'${h}'`).join(" ")} https://challenges.cloudflare.com https://static.cloudflareinsights.com`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
-  "img-src 'self' data: blob:",
-  "connect-src 'self' https://cloudflareinsights.com",
-  "frame-src https://challenges.cloudflare.com",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ");
 
 export const BASE_HEADERS = {
-  "Strict-Transport-Security": "max-age=31536000",
-  "X-Frame-Options": "DENY",
   "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Cross-Origin-Opener-Policy": "same-origin",
 };
 
-// API answers are data, never pages: nothing may load or run from them.
-const API_CSP = "default-src 'none'; frame-ancestors 'none'";
+// The headers public/_headers must also give static files (no COOP there:
+// those files are never opened as pages).
+export const STATIC_HEADER_NAMES = ["X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Strict-Transport-Security"];
 
-// Hono middleware: adds the headers after the route has answered, without
-// overriding a header a route set on purpose (e.g. /api/media's own CSP).
-export async function securityHeaders(c, next) {
-  await next();
-  let res = c.res;
-  const isHtml = (res.headers.get("Content-Type") || "").includes("text/html");
-  const extra = {
-    ...BASE_HEADERS,
-    ...(isHtml ? { "Content-Security-Policy-Report-Only": SITE_CSP } : { "Content-Security-Policy": API_CSP }),
-  };
-  try {
-    for (const [k, v] of Object.entries(extra)) if (!res.headers.has(k)) res.headers.set(k, v);
-  } catch {
-    // Responses passed through from the static-asset layer have read-only
-    // headers: copy the response first.
-    res = new Response(res.body, res);
-    for (const [k, v] of Object.entries(extra)) if (!res.headers.has(k)) res.headers.set(k, v);
-    c.res = res;
+export const API_CSP = "default-src 'none'; frame-ancestors 'none'";
+
+const TURNSTILE = "https://challenges.cloudflare.com";
+// Cloudflare Web Analytics: the beacon script and where it reports to.
+const INSIGHTS_SCRIPT = "https://static.cloudflareinsights.com";
+const INSIGHTS_REPORT = "https://cloudflareinsights.com";
+
+// Inline scripts that run code (not JSON-LD data blocks), in page order.
+const INLINE_SCRIPT_RE = /<script(?![^>]*\bsrc=)(?![^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/gi;
+
+const hashCache = new Map(); // script text → 'sha256-…' (per Worker instance)
+async function sha256(text) {
+  if (hashCache.has(text)) return hashCache.get(text);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const value = `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`;
+  if (hashCache.size < 50) hashCache.set(text, value);
+  return value;
+}
+
+export async function pageCsp(html) {
+  const hashes = [];
+  for (const m of html.matchAll(INLINE_SCRIPT_RE)) {
+    // Browsers hash the script text after the HTML parser has turned CRLF / CR
+    // line endings into LF (a Windows checkout of index.html has CRLF).
+    if (m[1].trim()) hashes.push(await sha256(m[1].replace(/\r\n?/g, "\n")));
   }
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-eval' ${TURNSTILE} ${INSIGHTS_SCRIPT} ${hashes.join(" ")}`.trim(),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    `connect-src 'self' ${INSIGHTS_REPORT}`,
+    `frame-src ${TURNSTILE}`,
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+// Adds the basic set to a Headers object, without replacing a header a route
+// already chose (e.g. /api/media's own sandbox policy). Responses that are not
+// pages and set no policy of their own get API_CSP.
+export function addBaseHeaders(headers) {
+  for (const [name, value] of Object.entries(BASE_HEADERS)) {
+    if (!headers.has(name)) headers.set(name, value);
+  }
+  const isHtml = (headers.get("Content-Type") || "").includes("text/html");
+  if (!isHtml && !headers.has("Content-Security-Policy")) headers.set("Content-Security-Policy", API_CSP);
+  return headers;
 }

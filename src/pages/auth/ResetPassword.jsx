@@ -164,6 +164,7 @@ export default function ResetPassword() {
             <button
               type="button"
               onClick={() => setShowPw(!showPw)}
+              aria-label={showPw ? t("a11y_hide_password") : t("a11y_show_password")}
               className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70 focus:outline-none"
               style={{ color: s.isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
               tabIndex={-1}

@@ -5,6 +5,8 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Ban, Clock } from "lucide-react";
 import ConfirmModal from "@/components/ConfirmModal";
+import { formatDayAndTime } from "@/lib/dates";
+import { A, adminLang } from "@/pages/admin/adminText";
 
 // Promise-based confirmation for destructive moderation actions (delete
 // listing, ban user). Usage:
@@ -35,15 +37,15 @@ export function useConfirm() {
 }
 
 export const confirmDeleteListing = (title) => ({
-  title: "განცხადების წაშლა?",
-  description: `"${title}" წაიშლება მარკეტფლეისიდან და გამყიდველი მიიღებს შეტყობინებას.`,
-  confirmLabel: "წაშლა",
+  title: A("განცხადების წაშლა?"),
+  description: A("\"{title}\" წაიშლება მარკეტფლეისიდან და გამყიდველი მიიღებს შეტყობინებას.", { title }),
+  confirmLabel: A("წაშლა"),
 });
 
 export const confirmBanUser = (username) => ({
-  title: "მომხმარებლის დაბლოკვა?",
-  description: `@${username} ვეღარ შეძლებს პლატფორმის გამოყენებას, სანამ არ განბლოკავთ.`,
-  confirmLabel: "დაბლოკვა",
+  title: A("მომხმარებლის დაბლოკვა?"),
+  description: A("@{username} ვეღარ შეძლებს პლატფორმის გამოყენებას, სანამ არ განბლოკავთ.", { username }),
+  confirmLabel: A("დაბლოკვა"),
   icon: Ban,
 });
 
@@ -62,12 +64,10 @@ export const REASON_LABELS = {
   report_reason_other:        "სხვა",
 };
 
+// Dates in the admin panel follow the site language: "27 ნოე 2026, 14:05" / "27 Nov 2026, 14:05".
 export function formatDate(ts) {
   if (!ts) return "—";
-  return new Date(ts).toLocaleString("en-GB", {
-    day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
+  return formatDayAndTime(ts, adminLang()) || "—";
 }
 
 export function Avatar({ username, avatarUrl, size = "h-9 w-9" }) {
@@ -88,7 +88,7 @@ export function ActionBtn({ icon, label, color, busy, onClick, testId }) {
       onClick={onClick}
       disabled={!!busy}
       data-testid={testId}
-      className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-bold transition-all duration-200 disabled:opacity-50 active:scale-95 ${color}`}
+      className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-bold transition-all duration-200 disabled:opacity-50 active:scale-[0.985] ${color}`}
     >
       {busy ? <span className="h-3.5 w-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" /> : icon}
       {label}
@@ -122,9 +122,9 @@ export function ComingSoon() {
   return (
     <div className="rounded-3xl border border-dashed border-border bg-card/60 px-6 py-12 text-center">
       <Clock size={22} className="mx-auto mb-3 text-muted-foreground" />
-      <p className="text-[15px] font-black text-foreground">მალე</p>
+      <p className="text-[15px] font-black text-foreground">{A("მალე")}</p>
       <p className="mt-1 text-[12.5px] font-medium text-muted-foreground">
-        ეს განყოფილება მალე დაემატება.
+        {A("ეს განყოფილება მალე დაემატება.")}
       </p>
     </div>
   );
@@ -132,8 +132,5 @@ export function ComingSoon() {
 
 export function fmtDate(ts) {
   if (!ts) return null;
-  return new Date(ts).toLocaleString("en-GB", {
-    day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
+  return formatDayAndTime(ts, adminLang()) || null;
 }

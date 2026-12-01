@@ -1,0 +1,16 @@
+-- Cosmeo — D1 migration 0015: usernames are unique in any letter case
+-- (audit DB-12).
+--
+-- Registration and profile edits already refuse "Ani" when "ani" exists, but
+-- only by checking first, so two requests at the same moment could both pass.
+-- This index makes the database itself refuse the second one (the routes turn
+-- that into "username taken"). Usernames are ASCII only
+-- (shared/usernameRules.js), so NOCASE covers every case difference, and the
+-- index also speeds up the "username = ? COLLATE NOCASE" look-ups.
+--
+-- If two existing accounts differ only in letter case this migration fails
+-- and changes nothing; find them with
+--   SELECT lower(username), group_concat(id) FROM users
+--   GROUP BY lower(username) HAVING count(*) > 1;
+-- and rename one before applying it again.
+CREATE UNIQUE INDEX idx_users_username_nocase ON users (username COLLATE NOCASE);

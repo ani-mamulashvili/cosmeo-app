@@ -11,7 +11,8 @@
 // invite-only): an item's title, price, city and first photo; a member's
 // username, avatar and listing count. Nothing else. Hidden, flagged and
 // deleted listings, and banned or deleted members, get the general Cosmeo
-// preview instead. Opening the page itself still needs a member login.
+// preview instead, with a 404 status so search engines drop the address.
+// Opening the page itself still needs a member login.
 import { first } from "./db.js";
 
 const START = "<!-- share:start";
@@ -120,31 +121,4 @@ export async function memberPreview(env, rawName) {
     large: !row.avatar_url,
   };
 }
-
-// Route handler: index.html with the right preview (or the general one).
-export function sharePage(lookup, param) {
-  return async (c) => {
-    const env = c.env;
-    if (!env?.ASSETS) return c.text("Not found", 404);
-    const page = await env.ASSETS.fetch(new Request(new URL("/", c.req.url).toString()));
-    if (!page.ok) return page;
-    let html = await page.text();
-    // An item / member nobody may see (or that doesn't exist) still gets the
-    // app (a signed-in seller may still open their own hidden listing), but
-    // with status 404, so search engines don't list empty pages.
-    let status = 200;
-    try {
-      const preview = await lookup(env, c.req.param(param));
-      if (preview) html = applyPreview(html, previewTags(env, preview));
-      else status = 404;
-    } catch (err) {
-      // A database hiccup must never stop the page from loading.
-      console.error("[share-preview] lookup failed:", err?.message || String(err));
-    }
-    const headers = new Headers(page.headers);
-    for (const h of ["content-length", "etag", "last-modified"]) headers.delete(h);
-    headers.set("Content-Type", "text/html; charset=utf-8");
-    headers.set("Cache-Control", "no-cache");
-    return new Response(html, { status, headers });
-  };
-}
+// The route handler that serves these pages is previewPage in worker/lib/seo.js.

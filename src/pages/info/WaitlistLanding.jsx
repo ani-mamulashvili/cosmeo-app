@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import Logo from "@/components/Logo";
 import BrandMark from "@/components/BrandMark";
+import InstagramLink from "@/components/InstagramLink";
 
 // ── 4-pointed sparkle SVG ────────────────────────────────────────────────────
 function Sparkle({ size = 14, color = "#B9A7F5", opacity = 0.7, style = {} }) {
@@ -228,6 +229,13 @@ export default function WaitlistLanding() {
         ))}
       </div>
 
+      {/* ── Scrollable content ───────────────────────────────────────────
+          The background above stays still; the content scrolls, so on short
+          screens (small phones, 768px-tall laptops) the waitlist button and the
+          "Sign in" link are never cut off. On tall screens it stays centred. */}
+      <div className="absolute inset-0 z-10 overflow-y-auto overscroll-contain no-scrollbar" data-testid="waitlist-scroll">
+      <div className="flex min-h-full flex-col">
+
       {/* ── Top bar ───────────────────────────────────────────────────── */}
       <div className="relative z-10 flex items-center justify-between px-6 pt-6">
         <div className="logo-night"><Logo size="sm" /></div>
@@ -361,7 +369,7 @@ export default function WaitlistLanding() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="relative w-full overflow-hidden rounded-2xl py-4 text-[14px] font-black btn-signature transition-all disabled:opacity-70 active:scale-[0.98]"
+                  className="relative w-full overflow-hidden rounded-2xl py-4 text-[14px] font-black btn-signature transition-all disabled:opacity-70 active:scale-[0.985]"
                 >
                   {!isSubmitting && (
                     <span
@@ -411,12 +419,15 @@ export default function WaitlistLanding() {
 
       {/* ── Bottom wordmark ───────────────────────────────────────────── */}
       <div className="relative z-10 pb-8 text-center">
+        <InstagramLink className="mb-1.5 text-[12.5px]" style={{ color: "rgba(195,180,248,0.9)" }} />
         <p
           className="text-[12px] font-semibold"
           style={{ color: "rgba(255,255,255,0.6)" }}
         >
           {t("brand_tagline")}
         </p>
+      </div>
+      </div>
       </div>
 
       {/* ── Keyframes ─────────────────────────────────────────────────── */}

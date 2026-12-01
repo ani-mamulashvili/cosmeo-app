@@ -7,21 +7,22 @@ import ListingCard from "@/components/ListingCard";
 import CityPicker from "@/components/CityPicker";
 import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 import HeaderControls from "@/components/HeaderControls";
 import Price, { LariAdornment } from "@/components/Price";
 import { BRAND_OPTIONS } from "@/pages/marketplace/sell/sellOptions";
+import ListingCardSkeleton from "@/components/ListingCardSkeleton";
 
 // Standard sizes buyers can filter by (the same as in the Sell form).
 const FILTER_SIZES = ["XS", "S", "M", "L", "XL", "2XL"];
+// Listings loaded per page ("Show more" loads the next page; server max 100).
+const PAGE_SIZE = 24;
 // Catalog order (sorted on the server).
 const SORTS = [
   { id: "newest",     labelKey: "sort_newest" },
   { id: "price_asc",  labelKey: "sort_price_asc" },
   { id: "price_desc", labelKey: "sort_price_desc" },
 ];
-
-// Listings per page; "Show more" loads the next page.
-const PAGE_SIZE = 24;
 
 // The catalog can be opened with ?search=… or ?category=… (e.g. from Home).
 function readUrlParams() {
@@ -48,6 +49,7 @@ export default function Browse() {
   const requestRef = useRef(0);
 
   const [filterOpen, setFilterOpen] = useState(false);
+  useEscapeKey(filterOpen, () => setFilterOpen(false));
   const [cityFilter, setCityFilter] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [appliedCity, setAppliedCity] = useState("");
@@ -245,7 +247,7 @@ export default function Browse() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 pb-12">
           {loading ? (
             Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="aspect-[3/4] w-full bg-muted rounded-3xl animate-pulse" />
+              <ListingCardSkeleton key={i} />
             ))
           ) : displayed.length > 0 ? (
             displayed.map((listing, i) => (
@@ -363,6 +365,7 @@ export default function Browse() {
                     value={cityFilter}
                     onChange={setCityFilter}
                     showAny
+                    allowOther={false}
                   />
                 </div>
 

@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/api";
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { SETTLE } from "@/lib/motion";
 
 // The unread-messages badge refreshes once a minute, only while this tab is
 // visible, and only on phones (on computers this bar is hidden). Every check
@@ -61,7 +62,8 @@ export default function BottomNav() {
     { href: "/home",     icon: Home,          labelKey: "home",     testId: "nav-home"     },
     { href: "/browse",   icon: Compass,       labelKey: "browse",   testId: "nav-browse"   },
     { href: "/sell",     icon: PlusCircle,    labelKey: "sell",     testId: "nav-sell",    highlight: true },
-    { href: "/messages", icon: MessageCircle, labelKey: "messages", testId: "nav-messages", badge: unreadCount },
+    // Short label: "შეტყობინებები" is too wide for a phone tab (and also means "notifications").
+    { href: "/messages", icon: MessageCircle, labelKey: "nav_messages_short", testId: "nav-messages", badge: unreadCount },
     { href: "/profile",  icon: User,          labelKey: "profile",  testId: "nav-profile"  },
   ];
 
@@ -69,6 +71,7 @@ export default function BottomNav() {
 
   return (
     <nav
+      data-lang-fade
       className="md:hidden absolute bottom-0 left-0 right-0 z-50 flex h-20 items-center justify-around bg-card/95 px-2 pb-4 backdrop-blur-xl"
       style={{ boxShadow: "0 -4px 24px rgba(93,77,186,0.08)" }}
     >
@@ -81,7 +84,7 @@ export default function BottomNav() {
             <Link
               key={item.href}
               href={item.href}
-              className="group relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full btn-signature transition-transform hover:scale-105 active:scale-95 -translate-y-4"
+              className="group relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full btn-signature -top-4"
               data-testid={item.testId}
             >
               <Icon className="h-6 w-6" />
@@ -94,17 +97,23 @@ export default function BottomNav() {
             key={item.href}
             href={item.href}
             className={cn(
-              "flex cursor-pointer flex-col items-center justify-center gap-1 w-14 transition-colors relative",
+              "group flex cursor-pointer flex-col items-center justify-center gap-1 flex-1 min-w-0 max-w-[72px] transition-colors relative",
               isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
             )}
             data-testid={item.testId}
           >
+            {/* One highlight that slides to the active tab. */}
             {isActive && (
-              <div className="absolute inset-0 bg-primary/10 rounded-xl -z-10 scale-[1.15]" />
+              <motion.div
+                layoutId="bottom-nav-active"
+                transition={SETTLE}
+                className="absolute inset-0 bg-primary/10 rounded-xl -z-10 scale-[1.15]"
+                aria-hidden="true"
+              />
             )}
 
             {/* Icon + optional badge */}
-            <div className="relative">
+            <div className="relative transition-transform duration-200 ease-out group-active:scale-[0.94] group-active:duration-75">
               <Icon className={cn("h-6 w-6 transition-transform", isActive && "scale-110")} />
 
               <AnimatePresence>
@@ -123,7 +132,7 @@ export default function BottomNav() {
               </AnimatePresence>
             </div>
 
-            <span className={cn("text-[10px] font-bold transition-opacity", isActive ? "opacity-100" : "opacity-70")}>
+            <span className={cn("max-w-full truncate text-[10px] font-bold transition-opacity", isActive ? "opacity-100" : "opacity-70")}>
               {t(item.labelKey)}
             </span>
           </Link>

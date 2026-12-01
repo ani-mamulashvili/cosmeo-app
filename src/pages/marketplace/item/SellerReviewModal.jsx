@@ -7,10 +7,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 
 // ── Seller Review Modal — buyer rates the seller from a sold listing ──────────
 export function SellerReviewModal({ listing, onClose, onSubmitted }) {
   const { t } = useTranslation();
+  useEscapeKey(true, onClose);
   const [rating, setRating] = useState(0);
   const [hovered, setHovered] = useState(0);
   const [comment, setComment] = useState("");
@@ -38,7 +40,7 @@ export function SellerReviewModal({ listing, onClose, onSubmitted }) {
     }
   }
 
-  const labels = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
+  const labels = ["", t("review_word_1"), t("review_word_2"), t("review_word_3"), t("review_word_4"), t("review_word_5")];
 
   return (
     <>
@@ -83,7 +85,8 @@ export function SellerReviewModal({ listing, onClose, onSubmitted }) {
                 <div className="flex flex-col items-center mb-6">
                   <div className="flex gap-3 mb-2">
                     {[1, 2, 3, 4, 5].map((s) => (
-                      <motion.button key={s} whileTap={{ scale: 0.85 }}
+                      <motion.button key={s} type="button" whileTap={{ scale: 0.94 }}
+                        aria-label={t("a11y_rate_stars", { count: s })} aria-pressed={s <= rating}
                         onClick={() => setRating(s)}
                         onMouseEnter={() => setHovered(s)}
                         onMouseLeave={() => setHovered(0)}>

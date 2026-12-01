@@ -37,7 +37,7 @@ export default function BrandMark({ className = "h-10 w-10", title = "Cosmeo", v
     );
   }
 
-  const { moon, cut, star, spark } = MARK;
+  const { moon, cut, star } = MARK;
   return (
     <svg viewBox={MARK.viewBox} className={className} {...a11y}>
       <defs>
@@ -50,7 +50,6 @@ export default function BrandMark({ className = "h-10 w-10", title = "Cosmeo", v
       <g fill={`url(#bm-g-${id})`}>
         <circle cx={moon.cx} cy={moon.cy} r={moon.r} mask={`url(#bm-m-${id})`} />
         <path d={star} />
-        <circle cx={spark.cx} cy={spark.cy} r={spark.r} />
       </g>
     </svg>
   );

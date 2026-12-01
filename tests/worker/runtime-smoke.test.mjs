@@ -50,17 +50,55 @@ if (up) {
     const r = await fetch(BASE + "/"); assert.equal(r.status, 200);
     assert.match(r.headers.get("content-type") || "", /text\/html/); assert.match(await r.text(), /<div id="root">|<!doctype html>/i);
   });
-  await test("GET /secret-admin-gate → SPA fallback to index.html (200)", async () => {
+  await test("GET /secret-admin-gate → index.html (200) marked noindex", async () => {
     const r = await fetch(BASE + "/secret-admin-gate"); assert.equal(r.status, 200); assert.match(r.headers.get("content-type") || "", /text\/html/);
+    assert.match(await r.text(), /<meta name="robots" content="noindex" \/>/);
   });
-  await test("GET /item/:id and /u/:name → the Worker serves index.html with link-preview tags (general preview and status 404 for unknown ones)", async () => {
+  await test("GET /item/:id and /u/:name → the Worker serves index.html with link-preview tags (general preview + 404 for unknown ones)", async () => {
     for (const p of ["/item/424242", "/u/nobody-here"]) {
-      // Still the app page, but with status 404 so search engines skip it.
       const r = await fetch(BASE + p); assert.equal(r.status, 404, p); assert.match(r.headers.get("content-type") || "", /text\/html/);
       const html = await r.text();
       assert.match(html, /<div id="root">/); assert.match(html, /property="og:image" content="https:\/\/www\.cosmeo\.shop\/share-card\.jpg"/);
     }
     const img = await fetch(BASE + "/share-card.jpg"); assert.equal(img.status, 200); assert.match(img.headers.get("content-type") || "", /image\/jpeg/);
+  });
+  await test("search engines: / has canonical + structured data, /terms its own title, unknown addresses 404, robots.txt and sitemap.xml served", async () => {
+    const home = await (await fetch(BASE + "/")).text();
+    assert.match(home, /<link rel="canonical" href="http:\/\/localhost\/" \/>/); assert.match(home, /application\/ld\+json/);
+    const terms = await fetch(BASE + "/terms"); assert.equal(terms.status, 200); assert.match(await terms.text(), /<title>უსაფრთხოება და პირობები — Cosmeo<\/title>/);
+    const nope = await fetch(BASE + "/this-page-does-not-exist"); assert.equal(nope.status, 404); assert.match(await nope.text(), /<div id="root">/);
+    const robots = await fetch(BASE + "/robots.txt"); assert.equal(robots.status, 200); assert.match(robots.headers.get("content-type") || "", /text\/plain/);
+    assert.match(await robots.text(), /^Sitemap: https:\/\/www\.cosmeo\.shop\/sitemap\.xml$/m);
+    const sm = await fetch(BASE + "/sitemap.xml"); assert.equal(sm.status, 200); assert.match(sm.headers.get("content-type") || "", /xml/);
+    assert.match(await sm.text(), /<loc>http:\/\/localhost\/terms<\/loc>/);
+    const icon = await fetch(BASE + "/favicon.ico"); assert.equal(icon.status, 200); assert.doesNotMatch(icon.headers.get("content-type") || "", /text\/html/);
+    const font = fs.readdirSync(path.join(REPO, "dist", "fonts")).find((f) => f.endsWith(".woff2"));
+    const fr = await fetch(BASE + "/fonts/" + font); assert.equal(fr.status, 200);
+  });
+  await test("security headers (SEC-1): pages get a CSP that allows the inline theme script by hash and Turnstile; pages, API and files get nosniff / no framing", async () => {
+    const { createHash } = await import("node:crypto");
+    for (const p of ["/", "/terms", "/item/424242", "/this-page-does-not-exist"]) {
+      const r = await fetch(BASE + p); const html = await r.text();
+      const csp = r.headers.get("content-security-policy") || "";
+      assert.match(csp, /default-src 'self'/, p); assert.match(csp, /frame-ancestors 'none'/, p); assert.match(csp, /object-src 'none'/, p);
+      assert.match(csp, /script-src 'self' 'unsafe-eval' https:\/\/challenges\.cloudflare\.com/, p); assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com/, p);
+      assert.doesNotMatch(csp, /script-src[^;]*'unsafe-inline'/, p);
+      // every inline (non-JSON-LD) script on the page is allowed by its hash
+      const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).filter((s) => s.trim());
+      assert.ok(inline.length >= 1, "index.html has its inline theme script");
+      // (hashed as the browser sees it: line endings normalised to LF)
+      for (const s of inline) assert.ok(csp.includes(`'sha256-${createHash("sha256").update(s.replace(/\r\n?/g, "\n")).digest("base64")}'`), p + ": inline script hash in CSP");
+      assert.equal(r.headers.get("x-content-type-options"), "nosniff", p); assert.equal(r.headers.get("x-frame-options"), "DENY", p);
+      assert.match(r.headers.get("strict-transport-security") || "", /max-age=31536000/, p);
+    }
+    for (const p of ["/api/health", "/api/nope", "/robots.txt", "/favicon.ico"]) {
+      const r = await fetch(BASE + p); await r.arrayBuffer();
+      assert.equal(r.headers.get("x-content-type-options"), "nosniff", p); assert.equal(r.headers.get("referrer-policy"), "strict-origin-when-cross-origin", p);
+    }
+    // A header a route chose itself (e.g. /api/media's sandbox CSP) is kept.
+    const { addBaseHeaders } = await import(pathToFileURL(path.join(REPO, "worker", "lib", "securityHeaders.js")).href);
+    const h = addBaseHeaders(new Headers({ "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "default-src 'none'; sandbox" }));
+    assert.equal(h.get("x-frame-options"), "SAMEORIGIN"); assert.equal(h.get("content-security-policy"), "default-src 'none'; sandbox"); assert.equal(h.get("x-content-type-options"), "nosniff");
   });
   await test(`GET /assets/${assetName} → JavaScript asset (200)`, async () => {
     const r = await fetch(BASE + "/assets/" + assetName); assert.equal(r.status, 200); assert.match(r.headers.get("content-type") || "", /javascript/);

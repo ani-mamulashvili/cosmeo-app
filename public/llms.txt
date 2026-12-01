@@ -1,0 +1,20 @@
+# Cosmeo
+
+> Cosmeo (cosmeo.shop) is Georgia's first cosplay marketplace. Cosplayers in Georgia buy, sell and rent costumes, wigs, props and accessories, mostly in Tbilisi and Batumi. Georgian: Cosmeo — საქართველოს ქოსფლეის მარკეტფლეისი.
+
+Key facts:
+
+- What: an online marketplace for cosplay items (costumes, wigs, props, shoes, accessories, materials, collectibles).
+- Where: Georgia (the country), mainly Tbilisi and Batumi. Prices are in Georgian lari (₾).
+- How it works: sellers list items with real photos of the actual item; buyers chat with the seller on the site, then meet in person or arrange shipping. Items can be bought or rented by the day, usually with a deposit.
+- Status: invite-only for now, with a public waitlist on the home page. Public launch is planned.
+- Languages: Georgian (default) and English.
+- Name: "Cosmeo" (not related to the cosmetics brands Kosmeo or Cossmeo).
+- In Georgian: ქოსფლეი (cosplay), ქოსფლეიერი (cosplayer), ქოსფლეის კოსტიუმი (cosplay costume), პარიკი (wig).
+- Contact: hello@cosmeo.shop
+- Instagram: [@cosmeo.shop](https://www.instagram.com/cosmeo.shop/)
+
+## Pages
+
+- [Home and waitlist](https://www.cosmeo.shop/): what Cosmeo is, and the waitlist sign-up
+- [Safety and terms](https://www.cosmeo.shop/terms): safe meetup tips, rental and deposit rules, terms of use
