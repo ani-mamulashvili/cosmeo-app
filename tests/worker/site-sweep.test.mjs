@@ -127,6 +127,16 @@ test("S6", "new texts exist in both languages", () => {
   assert.match(ka.gallery_photo_n, /\{\{n\}\}/);
 });
 
+test("S7", "the website code has no debug logging (console.log / console.debug) (B10)", () => {
+  // Debug lines reach every visitor's browser console; B10 found the sell
+  // form printing upload addresses. Real problems use console.error/warn.
+  const walk = (dir) => fs.readdirSync(path.join(REPO, dir), { withFileTypes: true }).flatMap((d) =>
+    d.isDirectory() ? walk(path.join(dir, d.name)) : /\.(jsx?)$/.test(d.name) ? [path.join(dir, d.name)] : []);
+  const found = walk("src").flatMap((f) => read(f).split(/\r?\n/)
+    .map((line, i) => (/\bconsole\.(log|debug)\s*\(/.test(line) ? `${f}:${i + 1}` : null)).filter(Boolean));
+  assert.deepEqual(found, []);
+});
+
 const failed = results.filter((r) => !r).length;
 console.log(`\n${results.length - failed} of ${results.length} site-sweep checks passed.`);
 process.exit(failed ? 1 : 0);

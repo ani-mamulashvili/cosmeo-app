@@ -61,6 +61,7 @@ Full-site audit fixes (1 Dec 2026, `docs/BUG_LIST_2026-12-01.md`):
 | B1 | Settings → Change password did nothing: the password form was nested inside the profile form, so "Save password" reloaded the page | e2e `profile-admin.spec` "change password in Settings (erin)" (proven to fail on the old code) + "profile Save button still saves"; the other Settings sections were re-checked once by hand-run scripts (avatar + Save, Enter to save, username error, cover, look, email switch, unblock, delete dialog, sign out everywhere) |
 | B2 | A boost paid for a listing that was sold or deleted during payment was recorded as applied (money taken, no refund notice) | `payments.test.mjs` Y5 (failed before, passes after); Y1–Y4 unchanged |
 | B6 | Admin toast said "…ღია საჩივრები დაიხურა" (wording rule: რეპორტი) | `site-sweep` S4 now scans every .js/.jsx/.mjs file in `src/`, `worker/` and `shared/` (it used to scan only the translation files, which is how the admin text slipped through); `translations` T4 keeps the admin text and its English entry identical |
+| B10 | The sell form printed debug lines (with upload addresses) in every visitor's browser console | `site-sweep` S7: no `console.log`/`console.debug` anywhere in `src/` (failed on the 4 lines, passes after); the sell flow (publish, edit, sold/available, delete, back a step) re-checked on desktop and phone with an empty console |
 
 ## Known open issues (not fixed yet)
 
