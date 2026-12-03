@@ -29,7 +29,7 @@ export default function EventDetail() {
   const [event, setEvent] = useState(null);
   const [state, setState] = useState("loading");
   const [listings, setListings] = useState([]);
-  usePageTitle(event ? event.title : null);
+  usePageTitle(state === "missing" ? t("event_not_found_title") : event ? event.title : null);
 
   useEffect(() => {
     let alive = true;

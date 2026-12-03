@@ -62,6 +62,7 @@ Full-site audit fixes (1 Dec 2026, `docs/BUG_LIST_2026-12-01.md`):
 | B2 | A boost paid for a listing that was sold or deleted during payment was recorded as applied (money taken, no refund notice) | `payments.test.mjs` Y5 (failed before, passes after); Y1–Y4 unchanged |
 | B6 | Admin toast said "…ღია საჩივრები დაიხურა" (wording rule: რეპორტი) | `site-sweep` S4 now scans every .js/.jsx/.mjs file in `src/`, `worker/` and `shared/` (it used to scan only the translation files, which is how the admin text slipped through); `translations` T4 keeps the admin text and its English entry identical |
 | B10 | The sell form printed debug lines (with upload addresses) in every visitor's browser console | `site-sweep` S7: no `console.log`/`console.debug` anywhere in `src/` (failed on the 4 lines, passes after); the sell flow (publish, edit, sold/available, delete, back a step) re-checked on desktop and phone with an empty console |
+| B8 | In English mode 11 pages kept the Georgian home title (landing, forgot/reset password, verify email, admin sign-in, onboarding, the item/member/event not-found pages, unknown addresses); editing a listing was titled "List an Item" | e2e `titles.spec.mjs` (desktop + phone): every page's English title, the Georgian home title still identical to `index.html` (search engines), Georgian "page not found", a visitor on an unknown address still sent to the landing page; proven to fail on the old code |
 
 ## Known open issues (not fixed yet)
 

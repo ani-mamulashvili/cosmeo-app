@@ -38,9 +38,9 @@ export default function ItemDetail() {
   const [, setLocation] = useLocation();
 
   const [listing, setListing] = useState(null);
-  usePageTitle(listing?.title ?? null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  usePageTitle(listing?.title ?? (error ? t(error === "not_found" ? "itemNotFound" : "err_page_title") : null));
   const [isLiked, setIsLiked] = useState(false);
 
   const [rateSellerOpen, setRateSellerOpen] = useState(false);

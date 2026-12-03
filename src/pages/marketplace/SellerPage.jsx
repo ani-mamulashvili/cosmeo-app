@@ -76,7 +76,7 @@ export default function SellerPage() {
   const [following, setFollowing] = useState(false);
   const [followers, setFollowers] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
-  usePageTitle(profile ? `@${profile.username}` : null);
+  usePageTitle(state === "missing" ? t("sp_not_found_title") : profile ? `@${profile.username}` : null);
 
   useEffect(() => {
     let alive = true;

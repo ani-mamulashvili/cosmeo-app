@@ -48,6 +48,7 @@ explicitly. A report with screenshots of failures is written to
 | `marketplace.spec.mjs` | catalog with filters and search, item page, hearts and wishlist, toast on screen |
 | `chat.spec.mjs` | quick chat history, inbox, chat page, no duplicate messages, chat that isn't yours |
 | `profile-admin.spec.mjs` | profile listings row, settings, admin panel closed to members, admin dashboard |
+| `titles.spec.mjs` | browser-tab titles in English and Georgian, including not-found pages and editing a listing (B8) |
 
 Each fixed screen bug gets a test here (see `docs/REGRESSION_CHECKLIST.md`).
 Tests run one after another on one shared database, and every test must pass

@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/toaster";
 import BottomNav from "@/components/BottomNav";
 import WaitlistLanding from "@/pages/info/WaitlistLanding";
 import { INVITE_CODE_KEY } from "@/lib/inviteSession";
-import { setPageTitle } from "@/hooks/usePageTitle";
+import { setPageTitle, setHomeTitle, usePageTitle } from "@/hooks/usePageTitle";
 import { AuthProvider } from "@/context/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -126,7 +126,13 @@ const PAGE_TITLE_KEYS = [
   ["/home", "home"], ["/browse", "browse"], ["/sell", "listAnItem"], ["/messages", "nav_messages_short"],
   ["/chat", "nav_messages_short"], ["/profile", "profile"], ["/wishlist", "wl_title"], ["/settings", "editProfile"],
   ["/terms", "tos_pageTitle"], ["/login", "signIn"], ["/register", "createAccountBtn"], ["/admin", "adminPanel"], ["/events", "events_title"],
+  ["/forgot-password", "passwordResetBadge"], ["/reset-password", "passwordResetBadge"], ["/verify-email", "ve_loading_badge"],
+  [ADMIN_LOGIN_PATH, "al_badge"], ["/onboarding", "getStarted"],
 ];
+// Pages that set their own title once they know what they show (the item's
+// title, @name, the event; or "not found"). The unknown-address page
+// (NotFound) sets its own too.
+const OWN_TITLE_PREFIXES = ["/item/", "/u/", "/events/", "/payment/"];
 
 const HIDE_BOTTOM_NAV_EXTRA = ["/chat/", "/terms", "/item/", "/admin", "/"];
 
@@ -237,6 +243,7 @@ function RootRoute() {
 // Unknown address: a friendly "page not found" with a way back.
 function NotFound() {
   const { t } = useTranslation();
+  usePageTitle(t("nf_page_title"));
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
       <p className="text-5xl font-black text-primary/30">404</p>
@@ -332,7 +339,7 @@ function AppShell() {
   usePrefetchPages();
   const [location] = useLocation();
   const { user } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   // Auth routes hide everything (desktop nav, bottom nav, floating lang switcher).
   const isAuthRoute = AUTH_ROUTES.some(r => location.startsWith(r));
@@ -344,13 +351,17 @@ function AppShell() {
   // exactly: every address starts with "/", so a prefix match hid the bar everywhere.
   const hideBottomNav = isAuthRoute || isOnboardingRoute || HIDE_BOTTOM_NAV_EXTRA.some(r => (r === "/" ? location === "/" : location.startsWith(r)));
 
-  // Browser-tab title for each page. Item and member pages set their own
-  // (the item's title / @name) once their data has loaded.
+  // Browser-tab title for each page, in the chosen language (B8).
   useEffect(() => {
-    if (location.startsWith("/item/") || location.startsWith("/u/") || location.startsWith("/events/")) return;
-    const key = PAGE_TITLE_KEYS.find(([prefix]) => location === prefix || location.startsWith(prefix + "/"))?.[1];
-    setPageTitle(key ? t(key) : null);
-  }, [location, t]);
+    if (OWN_TITLE_PREFIXES.some((p) => location.startsWith(p))) return;
+    if (location === "/" || location.startsWith("/invite/")) { setHomeTitle(i18n.language); return; }
+    // Editing a listing (/sell/12) is not "List an Item".
+    const key = location.startsWith("/sell/")
+      ? "sl_edit_title"
+      : PAGE_TITLE_KEYS.find(([prefix]) => location === prefix || location.startsWith(prefix + "/"))?.[1];
+    // No key = an unknown address: NotFound sets "Page not found" itself.
+    if (key) setPageTitle(t(key));
+  }, [location, t, i18n.language]);
 
   // Show the floating mobile LanguageSwitcher only when the current page does
   // NOT provide its own (and we're not on an auth/onboarding page).
