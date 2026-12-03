@@ -21,6 +21,7 @@ const SUITES = [
   "community.test.mjs",
   "media-cleanup.test.mjs",
   "translations.test.mjs",
+  "site-sweep.test.mjs",
   "bug-review.test.mjs",
   "audit-fixes.test.mjs",
   "batch2.test.mjs",

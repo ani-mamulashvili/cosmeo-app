@@ -238,6 +238,22 @@ await test("Y4", "rejected, refunded, unknown orders and a bank that is down", a
   assert.equal((await call("POST", "/api/payments/start", { product: "boost", listing_id: a })).status, 401, "login needed");
 });
 
+await test("Y5", "a boost paid for a listing that was sold or deleted meanwhile is not applied: the member is told and a refund is flagged (as for an extra listing)", async () => {
+  await resetDb(); envExtra = ON; bank.orders = [];
+  const s = await userWithToken("seller");
+  const refundNotes = async () => (await one("SELECT count(*) AS n FROM notifications WHERE user_id = ?1 AND type = 'system'", s.id)).n;
+  for (const [i, goAway] of [["sold", (id) => call("PATCH", `/api/listings/${id}/sold`, undefined, s.token)], ["deleted", (id) => call("DELETE", `/api/listings/${id}`, undefined, s.token)]].entries()) {
+    const id = (await call("POST", "/api/listings", validListing(await uploadPhotos(s.token, 1), { title: `Boost then ${goAway[0]}` }), s.token)).body.id;
+    const r = await call("POST", "/api/payments/start", { product: "boost", listing_id: id }, s.token);
+    assert.equal(r.status, 201, r.text);
+    assert.equal((await goAway[1](id)).status, 200, `the listing is ${goAway[0]} while the member is on the bank's page`);
+    assert.equal(await callback(bank.orders[i].id, "completed", 2), 200);
+    assert.equal((await listingRow(id)).boosted_until, null, `a ${goAway[0]} listing is not boosted`);
+    assert.equal((await call("GET", `/api/payments/${r.body.payment_id}`, undefined, s.token)).body.status, "paid", "the money did arrive");
+    assert.equal(await refundNotes(), i + 1, `the member is told a refund is coming (${goAway[0]})`);
+  }
+});
+
 envExtra = {};
 globalThis.fetch = realFetch;
 await proxy.dispose();

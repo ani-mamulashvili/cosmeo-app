@@ -122,8 +122,9 @@ const ONBOARDING_ROUTES = ["/onboarding"];
 // "/" is the waitlist landing — it's a standalone pre-auth page, no bottom nav.
 // Browser-tab titles: address prefix → text key ("Messages — Cosmeo").
 const PAGE_TITLE_KEYS = [
-  ["/home", "home"], ["/browse", "browse"], ["/sell", "listAnItem"], ["/messages", "messages"],
-  ["/chat", "messages"], ["/profile", "profile"], ["/wishlist", "wishlistLabel"], ["/settings", "editProfile"],
+  // Messages: "nav_messages_short" (in Georgian "messages" is the same word as Notifications).
+  ["/home", "home"], ["/browse", "browse"], ["/sell", "listAnItem"], ["/messages", "nav_messages_short"],
+  ["/chat", "nav_messages_short"], ["/profile", "profile"], ["/wishlist", "wl_title"], ["/settings", "editProfile"],
   ["/terms", "tos_pageTitle"], ["/login", "signIn"], ["/register", "createAccountBtn"], ["/admin", "adminPanel"], ["/events", "events_title"],
 ];
 

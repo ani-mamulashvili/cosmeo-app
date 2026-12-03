@@ -1,0 +1,71 @@
+# Regression checklist
+
+Every bug that has been fixed in Cosmeo, and what stops it from coming back.
+Required by CLAUDE.md §8. The goal: **a fix must never create a new bug, and an
+old bug must never return.** No loops of fixing bugs.
+
+## Rules for every fix (short form of CLAUDE.md / AGENTS.md)
+
+1. Reproduce the bug first. Write a test that **fails** because of it: server
+   and logic bugs in `npm run test:worker` (`tests/worker/run-all.mjs`), screen
+   bugs in `npm run test:e2e` (`tests/e2e/`, real browser on the local test
+   site). Prove the test catches the bug: run it against the old code and
+   watch it fail for the right reason.
+2. Find the root cause and everything that uses the code you change (pages,
+   API routes, phone/desktop, Georgian/English, light/dark).
+3. Make the smallest change. No unrelated refactoring.
+4. Before calling it done, all of these must pass: the new test,
+   `npm run lint`, `npm run build`, then **all** of `npm run test:worker` and
+   `npm run test:e2e` (CI runs the same on every push).
+   Then check the affected pages and their neighbours in the browser, and
+   read the whole `git diff`.
+5. If anything else breaks: **stop**, find out why the fix caused it, and fix
+   the root cause. Never stack patches. If the same bug returns twice,
+   rethink the design.
+6. Add the bug to the table below in the same change.
+7. Never weaken or delete an existing test to make a change pass.
+
+## Fixed bugs and their guards
+
+Earlier rounds are guarded by whole suites (see `tests/worker/README.md`):
+
+| Round | Guarded by |
+|---|---|
+| Phase 1–5 backend port (schema, auth, marketplace, chat, community, media clean-up) | `d1-schema`, `auth`, `marketplace`, `messages`, `community`, `media-cleanup`, `runtime-smoke` |
+| Bug review, 24 Nov 2026 (double submits, races, odd inputs) | `bug-review.test.mjs` |
+| Audit fixes, 26 Nov 2026, batches 1 and 2 | `audit-fixes.test.mjs`, `batch2.test.mjs` |
+| Admin routes and moderation rules | `admin-routes.test.mjs` |
+| Payments, events, catalog sorting | `payments.test.mjs`, `events.test.mjs` |
+| Missing translations, untranslated server messages | `translations.test.mjs` |
+| First-admin script | `bootstrap-admin.test.mjs` |
+
+Site-wide bug sweep, 1 Dec 2026 (branch `bugfix/site-sweep`):
+
+| # | Bug | Guard |
+|---|---|---|
+| SW1 | Item page quick chat hid an existing conversation and replaced it after sending | `site-sweep` S1, S2; e2e `chat.spec` quick chat (proven to fail on the old code) |
+| SW2 | Toasts cut off past the left edge on phones | e2e `marketplace.spec` heart/toast at 360px (proven to fail on the old code) |
+| SW3 | `/chat/<bad id>` showed a fake empty chat and polled every 5 s | e2e `chat.spec` "isn't yours" (one request in 6 s) |
+| SW4 | Sent message could appear twice (send vs. refresh race) | `site-sweep` S2; e2e `chat.spec` (count stays 1 after a refresh) |
+| SW5 | Button inside a button on Profile (console error) | e2e `profile-admin.spec` (no `button button`; row opens; "+ New" → /sell) |
+| SW6 | Georgian Messages tab titled with the Notifications word; Wishlist title ≠ heading | `site-sweep` S5; e2e tab titles |
+| SW7 | "საჩივარი" used for report | `site-sweep` S4 (all Georgian wording rules) |
+| SW8 | Deleted accounts shown as English "Deleted User", linked to a missing profile | `site-sweep` S3 + browser check (no e2e: needs a deleted account in the test data) |
+| SW9 | Photo buttons labelled in English only | `site-sweep` S6; e2e `marketplace.spec` item page |
+| SW10 | Quick chat close/send buttons without labels | e2e `chat.spec` (finds them by their Georgian labels) |
+
+Full-site audit fixes (1 Dec 2026, `docs/BUG_LIST_2026-12-01.md`):
+
+| # | Bug | Guard |
+|---|---|---|
+| B1 | Settings → Change password did nothing: the password form was nested inside the profile form, so "Save password" reloaded the page | e2e `profile-admin.spec` "change password in Settings (erin)" (proven to fail on the old code) + "profile Save button still saves"; the other Settings sections were re-checked once by hand-run scripts (avatar + Save, Enter to save, username error, cover, look, email switch, unblock, delete dialog, sign out everywhere) |
+| B2 | A boost paid for a listing that was sold or deleted during payment was recorded as applied (money taken, no refund notice) | `payments.test.mjs` Y5 (failed before, passes after); Y1–Y4 unchanged |
+| B6 | Admin toast said "…ღია საჩივრები დაიხურა" (wording rule: რეპორტი) | `site-sweep` S4 now scans every .js/.jsx/.mjs file in `src/`, `worker/` and `shared/` (it used to scan only the translation files, which is how the admin text slipped through); `translations` T4 keeps the admin text and its English entry identical |
+| B10 | The sell form printed debug lines (with upload addresses) in every visitor's browser console | `site-sweep` S7: no `console.log`/`console.debug` anywhere in `src/` (failed on the 4 lines, passes after); the sell flow (publish, edit, sold/available, delete, back a step) re-checked on desktop and phone with an empty console |
+
+## Known open issues (not fixed yet)
+
+| # | Issue | Why not fixed | Test |
+|---|---|---|---|
+| K3 | A suspended member can still get a session through a password-reset link (reset issues a new token without the suspension check that sign-in has). Every marketplace API refuses suspended accounts and the app shows the suspension screen, so the session can only change the member's own profile. | Auth code: owner approval first; low impact. Proposed: reset (and email verification) return the same suspension answer as sign-in, without a token. | none yet |
+| K1 | A signed-out visitor who opens `/home` or `/item/<id>` (seen; `/browse` likely the same) sees that page for a moment, and it asks the API once (refused with 401) before the redirect to the landing page. No data is shown; the server refuses correctly. | The fix changes which pages are shown before launch (access logic): owner decision first (CLAUDE.md §12). Proposed: show those pages only once access is known (signed in with access, or after the public launch). | e2e `public.spec` allows those 401s explicitly; remove the allowance when K1 is fixed |

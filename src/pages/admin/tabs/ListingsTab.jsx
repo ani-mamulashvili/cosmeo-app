@@ -60,7 +60,7 @@ export function ListingsTab({ toast }) {
       await api.admin.approveListing(listing.id);
       // Only the moderation flag changes; the listing keeps its own status.
       setListings(prev => prev.map(l => l.id === listing.id ? { ...l, is_flagged: false } : l));
-      toast({ title: A("განცხადება ისევ ჩანს; მისი ღია საჩივრები დაიხურა") });
+      toast({ title: A("განცხადება ისევ ჩანს; მისი ღია რეპორტები დაიხურა") });
     } catch (err) {
       toast({ title: A("შეცდომა"), description: err.message, variant: "destructive" });
     } finally {

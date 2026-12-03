@@ -829,5 +829,9 @@
   "login_suspended_until": "{{date}}-მდე.",
   "seller_buyer_rating": "როგორც მყიდველი: ★ {{rating}} ({{count}})",
   "profile_following": "გამოწერილები",
-  "profile_following_empty": "ჯერ არავის გამოიწერ. წევრის გვერდზე დააჭირე „გამოწერას“, რომ მისი ახალი განცხადებები გაიგო."
+  "profile_following_empty": "ჯერ არავის გამოიწერ. წევრის გვერდზე დააჭირე „გამოწერას“, რომ მისი ახალი განცხადებები გაიგო.",
+  "deleted_member": "წაშლილი ანგარიში",
+  "chat_not_found_title": "საუბარი ვერ მოიძებნა",
+  "chat_not_found_body": "შესაძლოა წაიშალა, ან სხვა ანგარიშს ეკუთვნის.",
+  "gallery_photo_n": "{{title}}, ფოტო {{n}}"
 }

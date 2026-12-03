@@ -341,14 +341,12 @@ export default function Home() {
 
           <div className="flex flex-col items-center justify-center text-center max-w-4xl mx-auto mb-8 w-full">
             <div className="mb-4"><Logo size="md" /></div>
-            {/* Same height in both languages, so switching language never
-                resizes the banner or moves the moon behind it: the Georgian
-                title needs 2 lines below 1024px and the Georgian tagline
-                always needs 2, so that room is kept for English too and the
-                shorter English text sits centred in it. */}
-            <h1 className="type-display text-foreground mb-4 md:max-lg:min-h-[2lh] md:max-lg:grid md:max-lg:place-items-center">
-              {t("heroHeadline")}
-            </h1>
+            {/* The big title was removed from view (owner, 2026-12-01: too
+                much next to the logo). It stays for screen readers as the
+                page's main heading. The Georgian tagline always needs 2
+                lines, so that room is kept for English too: switching
+                language never resizes the banner. */}
+            <h1 className="sr-only">{t("heroHeadline")}</h1>
             <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-lg mb-7 min-h-[2lh] grid place-items-center">
               {t("heroTagline")}
             </p>

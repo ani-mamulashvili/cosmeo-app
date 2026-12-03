@@ -15,6 +15,8 @@ import ConfirmModal from "@/components/ConfirmModal";
 import MemberSince from "@/components/MemberSince";
 import ReportSheet from "@/components/ReportSheet";
 import MemberMenu from "@/components/MemberMenu";
+import { appendNewMessages } from "@/lib/chatMessages";
+import { memberName, isDeletedMember } from "@/lib/memberName";
 
 // ─── Keyword → warning key map ────────────────────────────────────────────────
 const KEYWORD_RULES = [
@@ -103,6 +105,9 @@ export default function Chat() {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [convMeta, setConvMeta] = useState(null);
+  // The address points at no conversation of this account (wrong link, or
+  // someone else's chat): say so instead of showing an empty chat to type in.
+  const [notFound, setNotFound] = useState(false);
   const endRef = useRef(null);
   const inputRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -135,7 +140,7 @@ export default function Chat() {
   const messagesRef = useRef(messages);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => {
-    if (loading) return undefined;
+    if (loading || notFound) return undefined;
     let busy = false;
     async function poll() {
       if (busy || document.visibilityState !== "visible") return;
@@ -143,13 +148,7 @@ export default function Chat() {
       try {
         const lastId = messagesRef.current.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0);
         const fresh = await api.messages.getMessages(id, lastId || undefined);
-        if (fresh?.length) {
-          setMessages((prev) => {
-            const seen = new Set(prev.map((m) => m.id));
-            const added = fresh.filter((m) => !seen.has(m.id));
-            return added.length ? [...prev, ...added] : prev;
-          });
-        }
+        if (fresh?.length) setMessages((prev) => appendNewMessages(prev, fresh));
       } catch {
         // A missed refresh is fine; the next one catches up.
       } finally {
@@ -160,11 +159,12 @@ export default function Chat() {
     const onVisible = () => { if (document.visibilityState === "visible") poll(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
-  }, [id, loading]);
+  }, [id, loading, notFound]);
 
   async function loadMessages() {
     try {
       setLoading(true);
+      setNotFound(false);
       const msgs = await api.messages.getMessages(id);
       setMessages(msgs || []);
       const convs = await api.messages.conversations();
@@ -172,7 +172,10 @@ export default function Chat() {
       setConvMeta(meta || null);
       setBlocked(Boolean(meta?.blocked_by_me));
     } catch (err) {
-      console.error(err);
+      // 404 = not a conversation of this account. Other errors (offline, server
+      // trouble) keep the chat as it was; the regular refresh tries again.
+      if (err?.status === 404) setNotFound(true);
+      else console.error(err);
     } finally {
       setLoading(false);
     }
@@ -251,7 +254,8 @@ export default function Chat() {
         trimmed,
         hasImage ? { url: pendingImage.url, thumbUrl: pendingImage.thumbUrl } : undefined
       );
-      setMessages((prev) => [...prev, msg]);
+      // The refresh may already have brought this message: never show it twice.
+      setMessages((prev) => appendNewMessages(prev, [msg]));
       setText("");
       setActiveWarn(null);
       if (pendingImage?.previewUrl) URL.revokeObjectURL(pendingImage.previewUrl);
@@ -267,7 +271,10 @@ export default function Chat() {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   }
 
-  const otherName    = convMeta?.other_username || t("seller");
+  // A deleted account has no profile page to open and a translated label.
+  const otherName    = memberName(convMeta?.other_username, t);
+  const profileHref  = convMeta?.other_username && !isDeletedMember(convMeta.other_username)
+    ? `/u/${encodeURIComponent(convMeta.other_username)}` : null;
   const otherAvatar  = convMeta?.other_avatar   || null;
   const otherInitial = otherName.slice(0, 2).toUpperCase();
   const listingTitle = convMeta?.listing_title  || "";
@@ -292,6 +299,19 @@ export default function Chat() {
 
   const formatTime = (ts) => formatClock(ts);
 
+  if (notFound) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-8 text-center" data-testid="chat-not-found">
+        <p className="text-lg font-black text-foreground">{t("chat_not_found_title")}</p>
+        <p className="max-w-sm text-sm font-medium text-muted-foreground">{t("chat_not_found_body")}</p>
+        <button type="button" onClick={() => setLocation("/messages")}
+          className="mt-2 rounded-2xl bg-primary/10 px-5 py-2.5 text-sm font-bold text-primary hover:bg-primary/20">
+          {t("msg_inbox")}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full bg-background md:max-w-3xl md:mx-auto md:w-full">
 
@@ -307,7 +327,8 @@ export default function Chat() {
           </button>
 
           <Link
-            href={convMeta?.other_username ? `/u/${encodeURIComponent(convMeta.other_username)}` : "#"}
+            href={profileHref || "#"}
+            onClick={(e) => { if (!profileHref) e.preventDefault(); }}
             className="flex flex-1 min-w-0 items-center gap-3"
             data-testid="chat-member-link"
           >
@@ -377,7 +398,7 @@ export default function Chat() {
                     <Avatar className="h-7 w-7 border border-border/50 shrink-0 mb-1">
                       <AvatarImage src={msg.avatar_url} />
                       <AvatarFallback className="bg-primary/10 text-primary font-black text-[10px]">
-                        {(msg.username || "U").slice(0, 2).toUpperCase()}
+                        {memberName(msg.username, t).slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                   )}
@@ -396,7 +417,7 @@ export default function Chat() {
                         {/* The small version in the bubble; tapping opens the full photo. */}
                         <img
                           src={att.thumbUrl || att.url}
-                          alt={t("chat_photo_alt", { name: msg.username || "" })}
+                          alt={t("chat_photo_alt", { name: msg.username ? memberName(msg.username, t) : "" })}
                           loading="lazy"
                           className="w-full h-auto max-h-[260px] object-cover bg-muted"
                         />

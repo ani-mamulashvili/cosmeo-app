@@ -21,6 +21,7 @@ import { formatDay } from "@/lib/dates";
 import { useToast } from "@/hooks/useToast";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import ProfileCover from "@/components/ProfileCover";
+import { memberName } from "@/lib/memberName";
 
 function Stars({ value }) {
   return (
@@ -34,7 +35,7 @@ function Stars({ value }) {
 
 function ReviewRow({ review }) {
   const { t, i18n } = useTranslation();
-  const name = review.reviewer_username || t("seller");
+  const name = memberName(review.reviewer_username, t);
   const date = review.created_at
     ? formatDay(review.created_at, i18n.language)
     : "";

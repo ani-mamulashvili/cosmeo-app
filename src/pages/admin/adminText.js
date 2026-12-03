@@ -97,7 +97,7 @@ export const ADMIN_EN = {
   "დამალული": "Hidden",
   "დამალვა": "Hide",
   "ისევ ჩვენება": "Show again",
-  "განცხადება ისევ ჩანს; მისი ღია საჩივრები დაიხურა": "The listing is visible again; its open reports were closed",
+  "განცხადება ისევ ჩანს; მისი ღია რეპორტები დაიხურა": "The listing is visible again; its open reports were closed",
   "განცხადება დამალულია; გამყიდველს მიზეზი ეცნობა": "Listing hidden; the seller has been told why",
   "გამყიდველს ეცნობება მიზეზი:": "Reason told to the seller:",
   "თაღლითობა / შეცდომაში შემყვანი": "Scam / misleading offer",

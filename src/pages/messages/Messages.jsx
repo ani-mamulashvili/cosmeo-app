@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
 import { formatInboxTime } from "@/lib/dates";
+import { memberName } from "@/lib/memberName";
 
 export default function Messages() {
   const { t, i18n } = useTranslation();
@@ -33,7 +34,7 @@ export default function Messages() {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
-      (c.other_username || "").toLowerCase().includes(q) ||
+      memberName(c.other_username, t).toLowerCase().includes(q) ||
       (c.listing_title || "").toLowerCase().includes(q) ||
       (c.last_message || "").toLowerCase().includes(q)
     );
@@ -110,7 +111,7 @@ export default function Messages() {
                       <Avatar className="h-16 w-16 border-2 border-primary/15 shadow-sm">
                         <AvatarImage src={chat.other_avatar} />
                         <AvatarFallback className="bg-primary/10 text-primary font-black text-lg">
-                          {chat.other_username ? chat.other_username.slice(0, 2).toUpperCase() : "U"}
+                          {memberName(chat.other_username, t).slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                       {chat.unread_count > 0 && (
@@ -124,7 +125,7 @@ export default function Messages() {
                     <div className="flex-1 min-w-0">
                       <div className="flex justify-between items-start mb-1">
                         <h3 className={`font-extrabold text-foreground text-base truncate ${chat.unread_count ? "text-foreground" : ""}`}>
-                          {chat.other_username}
+                          {memberName(chat.other_username, t)}
                         </h3>
                         <span className="text-[11px] font-bold text-muted-foreground shrink-0 ml-2">
                           {formatTime(chat.last_message_at)}

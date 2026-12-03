@@ -13,6 +13,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:worker": "node tests/worker/run-all.mjs",
+    "test-site": "node scripts/test-site.mjs",
+    "test:e2e": "playwright test",
     "lint": "eslint ."
   },
   "dependencies": {
@@ -37,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.1",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.5.2",
     "eslint": "^9.39.5",

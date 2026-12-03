@@ -39,3 +39,9 @@ replit.nix
 .local/
 zipFile.zip
 .neon
+
+# Browser tests (Playwright): reports, failure screenshots/traces and the
+# test site's login tokens of the last run
+playwright-report/
+test-results/
+tests/e2e/.auth/

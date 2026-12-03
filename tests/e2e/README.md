@@ -1,0 +1,54 @@
+# Test site and browser tests
+
+## Local test site
+
+```powershell
+npm.cmd run test-site
+```
+
+This builds Cosmeo and starts a complete copy of it at http://localhost:8790,
+with its own fresh database (`.wrangler/test-site-8790/`, git-ignored) and test
+data: four accounts, five listings with photos, an event and a chat. Stop it
+with Ctrl+C.
+
+| Account | Password | What it has |
+|---|---|---|
+| alice@test.local | TestSite-2026-local | 2 listings, a chat with bob |
+| bob@test.local | TestSite-2026-local | 2 listings (one rental), the chat with alice |
+| carol@test.local | TestSite-2026-local | 1 listing |
+| owner@test.local | TestSite-Admin-2026-local | admin, sign in at `/secret-admin-gate` |
+
+These are **test passwords for this local site only** (`scripts/test-site-data.mjs`).
+
+- `--keep`: keep the data from the last run (otherwise each start is fresh).
+- `--no-build`: skip the build.
+- `--port 8795`: use another port.
+
+Email links (verification, password reset) are printed in the terminal
+instead of being sent. Nothing talks to Cloudflare, and no secret or real data
+is used.
+
+## Browser tests (Playwright)
+
+```powershell
+npm.cmd run test:e2e
+```
+
+These start their own fresh test site on port 8791, then open real pages in a
+browser at desktop size (1280×800) and phone size (360×780). Locally they use
+the Microsoft Edge already on Windows; CI downloads Chromium on the CI machine.
+Any error in the browser console fails a test unless the test allows it
+explicitly. A report with screenshots of failures is written to
+`playwright-report/` (open it with `npx playwright show-report`).
+
+| File | Covers |
+|---|---|
+| `public.spec.mjs` | landing page, members-only pages closed to visitors, sign-in and terms pages |
+| `auth.spec.mjs` | wrong password, sign in through the form, sign out (desktop only: sign-ins are rate-limited) |
+| `marketplace.spec.mjs` | catalog with filters and search, item page, hearts and wishlist, toast on screen |
+| `chat.spec.mjs` | quick chat history, inbox, chat page, no duplicate messages, chat that isn't yours |
+| `profile-admin.spec.mjs` | profile listings row, settings, admin panel closed to members, admin dashboard |
+
+Each fixed screen bug gets a test here (see `docs/REGRESSION_CHECKLIST.md`).
+Tests run one after another on one shared database, and every test must pass
+when run again (put changed data back, use unique message texts).

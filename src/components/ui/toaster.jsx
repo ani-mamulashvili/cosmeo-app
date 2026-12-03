@@ -5,7 +5,9 @@ export function Toaster() {
   const { toasts, dismiss } = useToast();
 
   return (
-    <div className="fixed bottom-4 right-4 z-[200] flex flex-col gap-2 w-full max-w-sm">
+    // Phones: 1rem from both edges (w-full + right-4 alone pushed the card
+    // 1rem past the left edge of the screen). Wider screens: bottom right.
+    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:w-full z-[200] flex flex-col gap-2 max-w-sm" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div
           key={t.id}
