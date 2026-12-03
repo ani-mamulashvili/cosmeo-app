@@ -9,7 +9,9 @@ import reactHooks from "eslint-plugin-react-hooks";
 const unusedVars = ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none", ignoreRestSiblings: true }];
 
 export default [
-  { ignores: ["dist/", "node_modules/", ".wrangler/"] },
+  // .claude/ (the safety guard) and the archived guard copies are checked by the
+  // guard audit itself (docs/PROJECT_HANDOVER.md → "How to verify"), not here.
+  { ignores: ["dist/", "node_modules/", ".wrangler/", ".claude/", "tests/guard/handoff/"] },
   js.configs.recommended,
 
   // Website (React, runs in the browser)
