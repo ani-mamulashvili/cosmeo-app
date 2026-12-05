@@ -150,6 +150,27 @@ await test("F4", "waitlisted accounts can't upload a profile picture or cover or
   assert.equal((await call("GET", "/api/auth/me", undefined, w.token)).status, 200);
 });
 
+// N1: username search is a "starts with" search; long input (over D1's 50-byte
+// LIKE limit) used to fail with 500.
+await test("F4b", "member search: starts-with, case-insensitive, _ and % literal, long input → empty list (not an error)", async () => {
+  await resetDb();
+  const v = await userWithToken("vipuser");
+  await userWithToken("cosplayer_ani"); await userWithToken("anime.fan");
+  const q = async (text) => {
+    const r = await call("GET", "/api/auth/search-user?q=" + encodeURIComponent(text), undefined, v.token);
+    assert.equal(r.status, 200, `"${text.slice(0, 20)}": status`);
+    return r.body.map((x) => x.username).sort();
+  };
+  assert.deepEqual(await q("an"), ["anime.fan"], "starts with");
+  assert.deepEqual(await q("COSPLAYER_"), ["cosplayer_ani"], "upper case, _ as a letter");
+  assert.deepEqual(await q("ani"), ["anime.fan"], "only names that START with it");
+  assert.deepEqual(await q("c_s"), [], "_ is not a wildcard");
+  assert.deepEqual(await q("%"), [], "% is not a wildcard");
+  assert.deepEqual(await q("vipuser"), [], "never yourself");
+  assert.deepEqual(await q("x".repeat(60)), [], "long input");
+  assert.deepEqual(await q("ქ".repeat(20)), [], "long Georgian input");
+});
+
 await test("F5", "waitlist: over the daily cap of confirmation emails the sign-up still succeeds, but no email is sent", async () => {
   await resetDb();
   const sent = [];

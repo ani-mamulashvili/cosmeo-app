@@ -16,7 +16,7 @@ import { z } from "zod";
 import { validateListingTitle } from "../../shared/titleValidation.js";
 import { bool, salesCountSql } from "../lib/db.js";
 import { viewerIsAdmin } from "../middleware/auth.js";
-import { IMAGES_SQL, FAVORITED_COUNT_SQL, shapeListing, likePattern, UPLOAD_KEY_RE } from "../lib/listings.js";
+import { IMAGES_SQL, FAVORITED_COUNT_SQL, shapeListing, containsSql, UPLOAD_KEY_RE } from "../lib/listings.js";
 import { mediaKeyFromUrl, deleteMediaUrl } from "../lib/media.js";
 import { MAX_IMAGES_PER_LISTING } from "./upload.js";
 import { notBlockedBy } from "../lib/blocks.js";
@@ -131,9 +131,9 @@ listings.get("/", async (c) => {
   const where = ["l.is_active = 1", "l.status = 'active'", "l.is_flagged = 0", SELLER_VISIBLE];
   const params = [];
   if (search) {
-    params.push(likePattern(search));
+    params.push(search);
     const p = `?${params.length}`;
-    where.push(`(l.title LIKE ${p} ESCAPE '\\' OR l.fandom LIKE ${p} ESCAPE '\\' OR l.description LIKE ${p} ESCAPE '\\')`);
+    where.push(`(${containsSql("l.title", p)} OR ${containsSql("l.fandom", p)} OR ${containsSql("l.description", p)})`);
   }
   if (category) { params.push(category.slice(0, 50)); where.push(`l.category = ?${params.length}`); }
   // Listings of members the viewer blocked are hidden from them.

@@ -25,7 +25,7 @@ import { requireAdmin } from "../middleware/auth.js";
 import { bool, shapeUser, salesCountSql } from "../lib/db.js";
 import { isDev } from "../lib/env.js";
 import { deleteMediaUrl } from "../lib/media.js";
-import { shapeListing, likePattern, IMAGES_SQL } from "../lib/listings.js";
+import { shapeListing, containsSql, IMAGES_SQL } from "../lib/listings.js";
 import { sendWaitlistLinkEmail, sendWaitlistVipInvite } from "../lib/email.js";
 import { linkedAccounts } from "../lib/accountSignals.js";
 import adminEvents from "./adminEvents.js";
@@ -449,8 +449,8 @@ admin.get("/users", async (c) => {
   const where = ["u.deleted_at IS NULL"];
   const params = [];
   if (search) {
-    params.push(likePattern(search));
-    where.push(`(u.username LIKE ?${params.length} ESCAPE '\\' OR u.email LIKE ?${params.length} ESCAPE '\\')`);
+    params.push(search);
+    where.push(`(${containsSql("u.username", `?${params.length}`)} OR ${containsSql("u.email", `?${params.length}`)})`);
   }
   params.push(limit, offset);
   const { results } = await c.env.DB.prepare(

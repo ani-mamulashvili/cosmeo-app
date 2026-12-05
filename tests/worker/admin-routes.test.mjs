@@ -266,6 +266,18 @@ await test("U1", "users: deleted hidden; search by username/email; wildcards lit
   assert.deepEqual((await A("GET", "/users?search=%25")).body.map((u) => u.username), ["per%cent"], "% is literal");
   assert.deepEqual((await A("GET", "/users?search=_")).body.map((u) => u.username), [], "_ is literal");
 });
+// N1: a long search (over D1's 50-byte LIKE limit) used to fail with 500.
+await test("U1b", "users: a long email search works; case-insensitive; no match → empty list", async () => {
+  await setup();
+  const long = "a.very.long.email.address.for.testing.search@example-company.com"; // 64 characters
+  await newUser({ username: "longmail", email: long });
+  const s = await A("GET", "/users?search=" + encodeURIComponent(long));
+  assert.equal(s.status, 200);
+  assert.deepEqual(s.body.map((u) => u.username), ["longmail"]);
+  assert.deepEqual((await A("GET", "/users?search=" + encodeURIComponent("LONG.EMAIL.ADDRESS.FOR.TESTING.SEARCH"))).body.map((u) => u.username), ["longmail"]);
+  const none = await A("GET", "/users?search=" + "ქ".repeat(40));
+  assert.equal(none.status, 200); assert.deepEqual(none.body, []);
+});
 await test("U2", "warn (+1, notification, log); suspend revokes the user's session immediately; unban; ban; verify toggles the badge", async () => {
   await setup();
   const w = await A("POST", `/users/${VIP.id}/warn`);

@@ -361,6 +361,30 @@ await test("B1", "list: only active listings of visible sellers; featured first 
   assert.deepEqual((await call("GET", "/api/listings?limit=2&offset=1", undefined, a.token)).body.map((l) => l.id), [ids.cheap, ids.wig]);
   assert.equal((await call("GET", "/api/listings?limit=99999", undefined, a.token)).status, 200);
 });
+// N1 (docs/BUG_LIST_2026-12-06.md): D1 refuses LIKE patterns over 50 bytes and
+// a Georgian letter is 3 bytes, so a normal two-word Georgian search failed (500).
+await test("B1b", "search: long Georgian and long English searches work; case-insensitive; % and _ literal; title, fandom and description", async () => {
+  await resetDb(); const { a, ids } = await seedMarket();
+  const geo = (await one(
+    `INSERT INTO listings (seller_id, title, description, category, is_for_sale, price)
+     VALUES (?1, 'ჯენშინის რაიდენ შოგუნის სრული კოსტიუმი', 'ძალიან კარგ მდგომარეობაში, ერთხელ ჩაცმული', 'outfit', 1, 250) RETURNING id`, a.id)).id;
+  const search = (q) => call("GET", "/api/listings?search=" + encodeURIComponent(q), undefined, a.token);
+  const ok = async (q, expected, msg) => {
+    const r = await search(q);
+    assert.equal(r.status, 200, `${msg}: status`);
+    assert.deepEqual(r.body.map((l) => l.id), expected, msg);
+  };
+  await ok("რაიდენ შოგუნის სრული", [geo], "20 Georgian letters (58 bytes) in the title");
+  await ok("კარგ მდგომარეობაში, ერთხელ", [geo], "Georgian words in the description");
+  await ok("რაიდენ შოგუნის სრული კოსტიუმი და პარიკი ერთად", [], "long Georgian search with no match");
+  await ok("a".repeat(100), [], "100 letters (the longest search kept)");
+  await ok("NARUTO", [ids.wig], "fandom, upper case");
+  await ok("blue WIG 100%", [ids.wig], "title, mixed case, % literal");
+  await ok("desc of red", [ids.cape], "description");
+  await ok("_", [], "_ is a plain character");
+  await ok("Sold Hat", [], "sold listings stay out of search");
+  await ok("Banned Seller", [], "suspended sellers stay out of search");
+});
 await test("B2", "me (all but deleted), user/:id (banned seller hidden from others, visible to self); WAITLIST and anonymous refused by the gate", async () => {
   await resetDb(); const { a, banned, ids } = await seedMarket();
   assert.deepEqual((await call("GET", "/api/listings/me", undefined, a.token)).body.map((l) => l.id).sort((x, y) => x - y), [ids.cape, ids.cheap, ids.sold].sort((x, y) => x - y));

@@ -31,8 +31,12 @@ export function shapeListing(row) {
   return l;
 }
 
-// "%text%" for LIKE … ESCAPE '\' with the user's wildcards made literal.
-export const likePattern = (s) => "%" + String(s).replace(/[\\%_]/g, (ch) => "\\" + ch) + "%";
+// "Does column `col` contain the search text in parameter `param`?", ignoring
+// the case of English letters (like LIKE did). The text is taken literally,
+// so % and _ need no escaping. Not LIKE: D1 refuses LIKE patterns over 50
+// bytes, and a Georgian letter is 3 bytes, so a two-word Georgian search
+// failed (N1, docs/BUG_LIST_2026-12-06.md).
+export const containsSql = (col, param) => `instr(lower(${col}), lower(${param})) > 0`;
 
 // Keys created by POST /api/upload*: "<13-digit ms>-<24 hex>.webp|jpg".
 export const UPLOAD_KEY_RE = /^\d{13}-[0-9a-f]{24}\.(webp|jpg)$/;
