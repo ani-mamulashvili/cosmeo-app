@@ -67,7 +67,7 @@ export function AccountSecurity() {
       <h2 className="type-heading text-foreground">{t("sec_title")}</h2>
 
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2 text-sm font-bold text-primary hover:opacity-80 self-start" data-testid="btn-change-password">
+        <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2 py-2 -my-2 text-sm font-bold text-primary hover:opacity-80 self-start" data-testid="btn-change-password">
           <KeyRound className="h-4 w-4" /> {t("sec_change_pw")}
         </button>
       ) : (
@@ -97,7 +97,7 @@ export function AccountSecurity() {
         </form>
       )}
 
-      <button type="button" onClick={() => setConfirmAll(true)} className="flex items-center gap-2 text-sm font-bold text-foreground hover:opacity-80 self-start" data-testid="btn-logout-all">
+      <button type="button" onClick={() => setConfirmAll(true)} className="flex items-center gap-2 py-2 -my-2 text-sm font-bold text-foreground hover:opacity-80 self-start" data-testid="btn-logout-all">
         <LogOut className="h-4 w-4" /> {t("sec_logout_all")}
       </button>
       <p className="text-[12px] text-muted-foreground -mt-1">{t("sec_logout_all_note")}</p>

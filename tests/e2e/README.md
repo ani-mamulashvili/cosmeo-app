@@ -50,6 +50,7 @@ explicitly. A report with screenshots of failures is written to
 | `profile-admin.spec.mjs` | profile listings row, settings, admin panel closed to members, admin dashboard |
 | `titles.spec.mjs` | browser-tab titles in English and Georgian, including not-found pages and editing a listing (B8) |
 | `labels.spec.mjs` | names for icon-only buttons and the sell form's on/off switches (B7) |
+| `tap-targets.spec.mjs` | phone only: small controls are at least 24×24 px to tap (B9) |
 
 Each fixed screen bug gets a test here (see `docs/REGRESSION_CHECKLIST.md`).
 Tests run one after another on one shared database, and every test must pass

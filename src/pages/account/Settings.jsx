@@ -352,7 +352,7 @@ export default function Settings() {
         <button
           type="button"
           onClick={() => setDeleteModalOpen(true)}
-          className="mx-auto mt-4 text-xs font-bold text-red-500/80 hover:text-red-600 hover:underline"
+          className="mx-auto mt-1 -mb-3 px-2 py-3 text-xs font-bold text-red-500/80 hover:text-red-600 hover:underline"
           data-testid="button-delete-account"
         >
           {t("deleteMyAccount", "Delete my account")}

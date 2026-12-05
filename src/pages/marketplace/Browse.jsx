@@ -239,7 +239,7 @@ export default function Browse() {
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="appearance-none bg-transparent outline-none cursor-pointer pr-0.5"
+              className="appearance-none bg-transparent outline-none cursor-pointer pr-0.5 self-stretch"
               data-testid="browse-sort"
             >
               {SORTS.map((o) => <option key={o.id} value={o.id}>{t(o.labelKey)}</option>)}

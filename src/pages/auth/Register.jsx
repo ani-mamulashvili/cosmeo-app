@@ -268,7 +268,7 @@ export default function Register() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               aria-label={showPassword ? t("a11y_hide_password") : t("a11y_show_password")}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70 focus:outline-none"
+              className="absolute right-0.5 top-1/2 -translate-y-1/2 h-10 w-10 flex items-center justify-center transition-opacity hover:opacity-70 focus:outline-none"
               style={{ color: s.isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
               tabIndex={-1}
             >
@@ -282,14 +282,17 @@ export default function Register() {
 
         {/* Age confirmation */}
         <div className="flex items-start gap-3 rounded-2xl p-2" style={s.checkboxBoxStyle(ageError)}>
-          <input
-            id="age-confirm"
-            type="checkbox"
-            checked={ageConfirmed}
-            onChange={(e) => { setAgeConfirmed(e.target.checked); if (e.target.checked) setAgeError(false); }}
-            disabled={loading}
-            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-purple-500"
-          />
+          {/* The padding makes the box easier to tap (B9); the negative margin keeps the layout. */}
+          <label className="-m-1.5 p-1.5 shrink-0 cursor-pointer" data-testid="age-confirm-target">
+            <input
+              id="age-confirm"
+              type="checkbox"
+              checked={ageConfirmed}
+              onChange={(e) => { setAgeConfirmed(e.target.checked); if (e.target.checked) setAgeError(false); }}
+              disabled={loading}
+              className="mt-0.5 block h-4 w-4 cursor-pointer accent-purple-500"
+            />
+          </label>
           <label
             htmlFor="age-confirm"
             className="text-[12px] leading-snug cursor-pointer select-none font-medium"
