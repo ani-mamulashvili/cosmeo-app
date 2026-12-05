@@ -146,7 +146,9 @@ export default function AuthLayout({
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.25 }}
-                className={`font-black leading-tight text-center ${compact ? "mb-1 text-lg" : "mb-1.5 text-2xl"}`}
+                // Compact with no subtitle (the sign-up form): the heading needs
+                // its own gap above the first field, which the subtitle gave before.
+                className={`font-black leading-tight text-center ${compact ? `${subtitle ? "mb-1" : "mb-4"} text-lg` : "mb-1.5 text-2xl"}`}
                 style={{
                   color: isDark ? "#ffffff" : "#221E3A",
                   textShadow: isDark ? "0 0 40px rgba(185,167,245,0.3)" : "none",

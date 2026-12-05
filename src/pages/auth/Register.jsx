@@ -174,8 +174,6 @@ export default function Register() {
   return (
     <AuthLayout
       title={t("authTitle")}
-      subtitle={t("authSubtitleRegister", "Join the Georgian cosplay community")}
-      badge={t("joinBadge", "Join Cosmeo")}
       compact
       seamlessCard
       footer={

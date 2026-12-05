@@ -104,6 +104,10 @@ async function seed() {
   // bob asks alice about her costume; she answers.
   const conv = await api("/messages/conversations", { method: "POST", token: tokens.bob, body: { listing_id: ids[0], body: TEST_CHAT[0] } });
   await api(`/messages/conversations/${conv.conversation_id}`, { method: "POST", token: tokens.alice, body: { body: TEST_CHAT[1] } });
+  // Seeding used up the sign-up limit (5 per hour from one address) creating
+  // the test accounts. Reset this local database's counters so the site starts
+  // like a fresh one and a sign-up through the form works (browser tests).
+  sql("DELETE FROM rate_limits");
   return { listingIds: ids, conversationId: conv.conversation_id };
 }
 
