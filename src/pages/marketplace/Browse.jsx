@@ -188,6 +188,8 @@ export default function Browse() {
               hasActiveAdvFilters ? "text-primary-foreground bg-primary shadow-[0_4px_16px_hsl(var(--lavender)/0.45)]" : "text-primary"
             }`}
             data-testid="btn-filters"
+            aria-label={t("filterTitle")}
+            aria-expanded={filterOpen}
           >
             <SlidersHorizontal className="h-6 w-6" />
             {hasActiveAdvFilters && (

@@ -40,6 +40,9 @@ export function PriceStep({ form }) {
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={isForSale}
+            aria-label={t("forSale")}
             onClick={() => { setIsForSale(v => !v); setListingTypeError(false); }}
             className={`w-12 h-6 rounded-full transition-colors relative ${isForSale ? "bg-primary" : "bg-muted"}`}
           >
@@ -87,6 +90,9 @@ export function PriceStep({ form }) {
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={isForRent}
+            aria-label={t("forRent")}
             onClick={() => { setIsForRent(v => !v); setListingTypeError(false); }}
             className={`w-12 h-6 rounded-full transition-colors relative ${isForRent ? "bg-secondary" : "bg-muted"}`}
           >

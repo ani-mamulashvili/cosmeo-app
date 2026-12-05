@@ -143,6 +143,7 @@ export default function Settings() {
           <button
             type="button"
             onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/profile")}
+            aria-label={t("goBack")}
             className="h-11 w-11 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />

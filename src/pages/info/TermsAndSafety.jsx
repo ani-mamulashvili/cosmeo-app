@@ -127,6 +127,7 @@ export default function TermsAndSafety() {
        <div className="mx-auto max-w-6xl px-4 md:px-8 py-3 flex items-center gap-3">
         <button
           onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/")}
+          aria-label={t("goBack")}
           className="h-11 w-11 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
         >
           <ChevronLeft className="h-5 w-5 text-foreground" />

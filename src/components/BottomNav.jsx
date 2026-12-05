@@ -86,8 +86,9 @@ export default function BottomNav() {
               href={item.href}
               className="group relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full btn-signature -top-4"
               data-testid={item.testId}
+              aria-label={t(item.labelKey)}
             >
-              <Icon className="h-6 w-6" />
+              <Icon className="h-6 w-6" aria-hidden="true" />
             </Link>
           );
         }
