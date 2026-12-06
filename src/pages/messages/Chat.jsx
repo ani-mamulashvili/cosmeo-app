@@ -425,7 +425,9 @@ export default function Chat() {
                     ))}
                     {msg.body && (
                       <div
-                        className={`px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug ${
+                        // [overflow-wrap:anywhere]: a long link or word breaks inside the bubble
+                        // instead of pushing it off the screen (N4).
+                        className={`px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug [overflow-wrap:anywhere] ${
  isMine
  ?"btn-lavender rounded-br-sm"
  :"bg-muted text-foreground rounded-bl-sm"

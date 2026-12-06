@@ -177,7 +177,8 @@ export function QuickChat({ listing, open, onClose }) {
                   return (
                     <div key={msg.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
                       <div
-                        className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug ${
+                        // [overflow-wrap:anywhere]: a long link or word breaks inside the bubble (N4).
+                        className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug [overflow-wrap:anywhere] ${
  isMine
  ?"btn-lavender rounded-br-md"
  :"bg-muted text-foreground rounded-bl-md"
