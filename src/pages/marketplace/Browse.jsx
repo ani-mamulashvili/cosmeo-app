@@ -44,6 +44,10 @@ export default function Browse() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
+  // The first page couldn't be loaded: say so instead of keeping the previous
+  // results on screen (N2). "Try again" bumps reloadKey to load it again.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   // Only the newest request may fill the list (an older, slower answer for a
   // previous search must not overwrite it).
   const requestRef = useRef(0);
@@ -105,8 +109,13 @@ export default function Browse() {
         if (req !== requestRef.current) return;
         setListings(data || []);
         setHasMore((data || []).length === PAGE_SIZE);
+        setLoadFailed(false);
       } catch (err) {
-        if (req === requestRef.current) console.error("Failed to fetch listings", err);
+        if (req !== requestRef.current) return;
+        console.error("Failed to fetch listings", err);
+        setListings([]);
+        setHasMore(false);
+        setLoadFailed(true);
       } finally {
         if (req === requestRef.current) setLoading(false);
       }
@@ -114,7 +123,7 @@ export default function Browse() {
     fetchFirstPage();
     window.addEventListener("kosmeo:listingChanged", fetchFirstPage);
     return () => window.removeEventListener("kosmeo:listingChanged", fetchFirstPage);
-  }, [queryParams]);
+  }, [queryParams, reloadKey]);
 
   async function loadMore() {
     if (loadingMore || !hasMore) return;
@@ -229,9 +238,11 @@ export default function Browse() {
       {/* ── Grid ──────────────────────────────────────────────────── */}
       <div className="flex-1 p-4 pt-6 md:max-w-6xl md:mx-auto md:w-full">
         <div className="flex items-center justify-between gap-3 mb-4 px-1">
-          <p className="text-sm text-muted-foreground font-bold">
-            {displayed.length}{hasMore ? "+" : ""} {displayed.length === 1 && !hasMore ? t("result") : t("results")}
-          </p>
+          {loadFailed && !loading ? <span /> : (
+            <p className="text-sm text-muted-foreground font-bold">
+              {displayed.length}{hasMore ? "+" : ""} {displayed.length === 1 && !hasMore ? t("result") : t("results")}
+            </p>
+          )}
           {/* Sort: a plain native picker — easy on phones */}
           <label className="relative flex items-center gap-1.5 h-9 pl-3 pr-3 rounded-full bg-card border border-border/70 text-[13px] font-bold text-foreground">
             <ArrowUpDown className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
@@ -251,6 +262,14 @@ export default function Browse() {
             Array.from({ length: 6 }).map((_, i) => (
               <ListingCardSkeleton key={i} />
             ))
+          ) : loadFailed ? (
+            <div className="col-span-2 sm:col-span-3 lg:col-span-4 py-20 flex flex-col items-center gap-3 text-center" role="alert">
+              <p className="text-lg font-black text-foreground">{t("browse_load_failed")}</p>
+              <p className="max-w-sm text-sm font-medium text-muted-foreground">{t("item_load_failed_body")}</p>
+              <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="mt-2 rounded-2xl btn-lavender px-5 py-2.5 text-sm font-bold">
+                {t("item_retry")}
+              </button>
+            </div>
           ) : displayed.length > 0 ? (
             displayed.map((listing, i) => (
               <ListingCard key={listing.id} listing={listing} index={i} />

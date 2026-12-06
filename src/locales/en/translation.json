@@ -798,6 +798,7 @@
   "browse_show_more": "Show more",
   "browse_loading": "Loading…",
   "browse_clear_filters": "Clear filters",
+  "browse_load_failed": "Couldn't load the listings",
   "home_search_all": "Search the whole catalog",
   "item_load_failed": "Couldn't load this item",
   "item_load_failed_body": "Check your internet connection and try again.",

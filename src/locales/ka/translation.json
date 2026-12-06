@@ -798,6 +798,7 @@
   "browse_show_more": "მეტის ნახვა",
   "browse_loading": "იტვირთება…",
   "browse_clear_filters": "ფილტრების გასუფთავება",
+  "browse_load_failed": "განცხადებები ვერ ჩაიტვირთა",
   "home_search_all": "მთელ კატალოგში ძებნა",
   "item_load_failed": "განცხადება ვერ ჩაიტვირთა",
   "item_load_failed_body": "შეამოწმე ინტერნეტი და სცადე თავიდან.",
