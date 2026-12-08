@@ -45,3 +45,6 @@ zipFile.zip
 playwright-report/
 test-results/
 tests/e2e/.auth/
+
+# Test coverage reports (tests/worker/run-all.mjs)
+/coverage/

@@ -1,6 +1,10 @@
-# Continuous integration: every push and pull request runs lint, the build
-# and all Worker test suites (local D1/R2 through wrangler/miniflare; nothing
-# here talks to Cloudflare or needs any secret). Nothing is deployed from here.
+# Continuous integration: every push and pull request runs the quality gate
+# (docs/ENGINEERING.md). Local only: D1/R2 through wrangler/miniflare, a local
+# test site for the browser tests; nothing here talks to Cloudflare or needs a
+# secret, and nothing is deployed from here.
+#
+# For branch protection, require ONE status check: "CI result". It passes only
+# when every job below passed; a failed, cancelled or skipped job fails it.
 name: CI
 
 on:
@@ -14,12 +18,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  WRANGLER_SEND_METRICS: "false"
+
 jobs:
+  # Lint, build, every Worker suite (incl. migration safety, authorization
+  # matrix, regression registry) and the endpoint/line coverage gate.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
 
@@ -37,11 +44,35 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Worker tests
+      - name: Worker tests, migration safety and coverage gate
         run: npm run test:worker
 
-      # Browser tests (Playwright) against the local test site (scripts/test-site.mjs),
-      # on a desktop and a 360px phone screen. Chromium is downloaded on the CI machine only.
+      - name: Keep the coverage summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-coverage
+          path: coverage/worker/summary.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Browser tests (Playwright) against the local test site
+  # (scripts/test-site.mjs), on a desktop and a 360px phone screen.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # Chromium is downloaded on the CI machine only.
       - name: Install test browser
         run: npx playwright install --with-deps chromium
 
@@ -55,3 +86,43 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # Known vulnerabilities in the packages that ship to the live site
+  # (scripts/audit-check.mjs, accepted risks in docs/security/audit-allowlist.json).
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Dependency security gate
+        run: npm run audit
+
+  # The one check to require on main. "always()" makes it run even when a job
+  # failed, so it can report that failure instead of being skipped (a skipped
+  # required check would not block a merge).
+  result:
+    name: CI result
+    if: always()
+    needs: [check, e2e, dependencies]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          node -e '
+            const needs = JSON.parse(process.env.RESULTS);
+            let bad = 0;
+            for (const [job, r] of Object.entries(needs)) {
+              console.log(`${r.result === "success" ? "PASS" : "FAIL"}  ${job}: ${r.result}`);
+              if (r.result !== "success") bad++;
+            }
+            if (!Object.keys(needs).length) { console.log("no jobs reported"); bad++; }
+            process.exit(bad ? 1 : 0);
+          '

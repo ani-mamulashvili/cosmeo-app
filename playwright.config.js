@@ -6,8 +6,11 @@
 // no browser download is needed. CI (Linux) installs Playwright's Chromium.
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 8791;       // not 8790, so a test site you opened by hand can stay running
-const READY_PORT = 8792; // answers once the test data has been added
+// Not 8790, so a test site you opened by hand can stay running. E2E_PORT
+// moves a run to another port (and its own database and login file), so two
+// runs at the same time don't collide: E2E_PORT=8801 npm run test:e2e
+const PORT = Number(process.env.E2E_PORT) || 8791;
+const READY_PORT = PORT + 1; // answers once the test data has been added
 const inCI = Boolean(process.env.CI);
 const browser = inCI ? {} : { channel: "msedge" };
 

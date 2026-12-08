@@ -1,0 +1,4 @@
+{
+ "_comment": "Floor for line coverage of worker/ + shared/ measured by npm run test:worker (97.6% on 2026-12-08). Raise it when coverage rises; lower it only with a written reason in docs/ENGINEERING.md.",
+ "minLinePct": 95
+}

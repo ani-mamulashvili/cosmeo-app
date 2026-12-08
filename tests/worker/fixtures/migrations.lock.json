@@ -1,0 +1,26 @@
+{
+  "_comment": "Migration lock: see tests/worker/migrations.test.mjs and docs/ENGINEERING.md. productionApplied = the last migration applied to the production database (update it only after applying migrations there). reviewedDataChanges = migrations checked by hand for statements that remove or rewrite data. files = SHA-256 of each migration (line endings normalised); a locked file must never be edited.",
+  "productionApplied": "0012",
+  "reviewedDataChanges": [
+    "0003_auth_hardening.sql",
+    "0005_signup_protection.sql",
+    "0012_events.sql"
+  ],
+  "files": {
+    "0001_init.sql": "ae61660fee172cb96aace8a15a8693483b610e739efff221a85e97353e64e4c6",
+    "0002_rate_limits.sql": "33b3e1ca76189331916ea7fb3f1af17ed6ae98cee54ed0389437999844784eec",
+    "0003_auth_hardening.sql": "56728cfc57328137afa3486401aa9f43f6f1d66a93aabc7e577a73056106855e",
+    "0004_admin_action_log.sql": "6d1471c477e2d9ebfabd6286905903be7d3c116a6ec20fb711ad88292670b313",
+    "0005_signup_protection.sql": "56f8e363614b45faf8142942e9bc217952343c9730fa0be4ee4431958bc2ec51",
+    "0006_account_type.sql": "4cc80fc4e6ea160cae1189934a63ba07183b05e609389c4c7b12034ff7eabd93",
+    "0007_blocks.sql": "de53b41b0e68df542b8ac0fbc5e22d0c7bcd945cf423307fc0cde55b018b9177",
+    "0008_message_emails.sql": "f5761d0ef68298da93192874d85de81e74d9e239370ea44fa709c17838fc55e3",
+    "0009_payments.sql": "17b010f306d266de72270079069f6e8bb3e59f2fa14c752f27b8d6777fd72750",
+    "0010_profile_cover.sql": "7db44a73f94c9dc097ced1abb2615e58d30298fed90e3d8a3253d2809e527c8a",
+    "0011_follows.sql": "86e30b087cbd783b9b4bebeae7eed6f24c7451b907e748a6740b53284c5a2ca8",
+    "0012_events.sql": "f5c5aa4d2b36798333e2b5ae568245fd8baf47ccae93081de7f2255ba803b385",
+    "0013_invites_bans_indexes.sql": "546a25b5be68f13b750faa08d195252cc1c423d9afdea9ab28569e8b14b23526",
+    "0014_revoked_sessions.sql": "2231de5fb7871cd3b6a40566fe6d3b70ce417ed90e392e74f90cd78f0fbb93b8",
+    "0015_username_nocase.sql": "00509589f724f23763f6da98c909ab5c019914644417136f4b96eb71a42c1e40"
+  }
+}

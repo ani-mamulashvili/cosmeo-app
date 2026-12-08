@@ -1,0 +1,12 @@
+{
+  "_comment": "Accepted HIGH/CRITICAL advisories in production dependencies (scripts/audit-check.mjs). Every entry needs a reason and an expiry date (YYYY-MM-DD); after it, CI fails again until the advisory is fixed or decided again. Add entries only with the owner's agreement.",
+  "accepted": [
+    {
+      "package": "zod",
+      "advisory": "GHSA-mrhx-c7xc-m3w5",
+      "reason": "Fix is zod 4 (breaking change across worker/ and src/ schemas). Planned as its own branch with a full test run (docs/ROADMAP.md phase 1). Exposure: Worker request bodies are small JSON; array fields are bounded (e.g. images max 5).",
+      "expires": "2027-01-15",
+      "accepted_on": "2026-12-08"
+    }
+  ]
+}

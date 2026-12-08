@@ -3,5 +3,7 @@ import { fileURLToPath } from "node:url";
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // Login tokens of this run's test site (git-ignored; useless after the run,
-// because every run starts a fresh test database).
-export const TOKENS_FILE = path.join(REPO, "tests", "e2e", ".auth", "tokens.json");
+// because every run starts a fresh test database). One file per port, so two
+// runs at the same time (E2E_PORT, playwright.config.js) keep their own.
+const PORT = process.env.E2E_PORT || "8791";
+export const TOKENS_FILE = path.join(REPO, "tests", "e2e", ".auth", PORT === "8791" ? "tokens.json" : `tokens-${PORT}.json`);
