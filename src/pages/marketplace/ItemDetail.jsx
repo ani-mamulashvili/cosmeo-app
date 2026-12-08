@@ -268,10 +268,12 @@ export default function ItemDetail() {
         {t("sl_edit_btn")}
       </Button>
     )}
-    <div className="flex gap-3">
+    {/* N3: long (Georgian) labels may wrap to two lines, and the buttons stack
+        when they can't fit side by side (small phones); same look otherwise. */}
+    <div className="flex flex-wrap gap-3">
       <Button
         variant="outline"
-        className={`flex-1 h-14 rounded-2xl border-2 font-bold transition-colors ${
+        className={`flex-1 h-auto min-h-14 whitespace-normal text-center rounded-2xl border-2 font-bold transition-colors ${
           isSold
             ? "border-muted-foreground/40 bg-muted/50 text-muted-foreground hover:bg-muted hover:border-muted-foreground/60"
             : "border-secondary bg-secondary/10 text-secondary hover:bg-secondary/20 hover:text-secondary"
@@ -284,7 +286,7 @@ export default function ItemDetail() {
         </span>
       </Button>
       <Button
-        className="flex-1 h-14 rounded-2xl bg-red-500 hover:bg-red-600 text-white font-black text-sm shadow-[0_8px_20px_rgba(239,68,68,0.25)] transition-colors"
+        className="flex-1 h-auto min-h-14 whitespace-normal text-center leading-tight rounded-2xl bg-red-500 hover:bg-red-600 text-white font-black text-sm shadow-[0_8px_20px_rgba(239,68,68,0.25)] transition-colors"
         onClick={handleDelete}
       >
         {t("deleteListing")}
@@ -310,7 +312,8 @@ export default function ItemDetail() {
       </div>
     )
   ) : (
-    <div className="flex gap-3">
+    // N3: as above — labels may wrap, buttons stack when they can't fit.
+    <div className="flex flex-wrap gap-3">
       {listing.is_for_rent && listing.rent_price && (
         <Button
           className="flex-1 h-14 rounded-2xl bg-secondary/10 border-2 border-secondary text-secondary hover:bg-secondary/20 hover:text-secondary"
@@ -325,7 +328,7 @@ export default function ItemDetail() {
       )}
       {listing.is_for_sale && listing.price && (
         <Button
-          className="flex-[2] h-14 rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
+          className="flex-[2] h-auto min-h-14 whitespace-normal text-center leading-tight rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
           onClick={openChat}
         >
           <MessageCircle className="h-5 w-5 mr-1.5" />
@@ -334,7 +337,7 @@ export default function ItemDetail() {
       )}
       {!listing.is_for_sale && listing.is_for_rent && !listing.rent_price && (
         <Button
-          className="flex-1 h-14 rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
+          className="flex-1 h-auto min-h-14 whitespace-normal text-center leading-tight rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
           onClick={openChat}
         >
           <MessageCircle className="h-5 w-5 mr-1.5" />
