@@ -12,6 +12,9 @@ npm.cmd run test:worker
 
 | Suite | What it covers |
 |---|---|
+| `migrations.test.mjs` | Migration safety: numbering, locked migrations never edited (`fixtures/migrations.lock.json`), data-changing statements only in reviewed files, upgrade from the production state (0012) with data in every table (no row lost, members still sign in), 0015 refusing case-duplicate usernames without changing anything |
+| `authz.test.mjs` | Authorization matrix: every endpoint's access level (public / session / full / admin) checked against visitors, forged tokens, waitlisted, suspended and ordinary members; member A versus member B on every route with an id (data must be unchanged) |
+| `regression-registry.test.mjs` | Every row of `docs/REGRESSION_CHECKLIST.md` names a guard test that still exists (down to the test ID); the change-impact map (`scripts/impact-map.mjs`) covers every tracked source file and names only existing tests |
 | `d1-schema.test.mjs` | Migrations apply cleanly and idempotently; schema matches the old PostgreSQL schema plus the intentional D1 changes (0002–0004); constraints, cascades, timestamps |
 | `auth.test.mjs` | Register/login, admin gate (`/api/auth/admin/login`), session versions and revocation, hashed one-time tokens, rate limits, API gate, profile, avatar, account deletion, email |
 | `admin-routes.test.mjs` | Public `POST /api/waitlist`; all 17 `/api/admin` routes, the admin action log, and the moderation safety rules |
@@ -27,7 +30,9 @@ npm.cmd run test:worker
 | `bootstrap-admin.test.mjs` | `scripts/bootstrap-admin.mjs` (first admin only, never promotes, refuses squatted emails) |
 | `runtime-smoke.test.mjs` | `wrangler dev` on the real Workers runtime: static assets, SPA fallback, register → login → `/me`, D1/R2 behaviour |
 
-Run a single suite with `node tests/worker/<suite>`. Test passwords and
+`run-all.mjs` refuses to run when a `*.test.mjs` file is not in its list, and after a full run applies the coverage gate (`coverage/report.mjs`: every endpoint called with a successful answer, line coverage of `worker/` + `shared/` not below `coverage/thresholds.json`). See `docs/ENGINEERING.md`.
+
+Run some suites with `node tests/worker/run-all.mjs auth authz` (no coverage gate), a single suite with `node tests/worker/<suite>`. Test passwords and
 secrets in these files are fixed test values, never real credentials.
 `d1-schema.test.mjs` compares the D1 schema with the old PostgreSQL schema, kept
 as `tests/worker/fixtures/postgres-schema.sql` (the old Express `server/` was removed in Phase 5).

@@ -22,8 +22,13 @@ old bug must never return.** No loops of fixing bugs.
 5. If anything else breaks: **stop**, find out why the fix caused it, and fix
    the root cause. Never stack patches. If the same bug returns twice,
    rethink the design.
-6. Add the bug to the table below in the same change.
+6. Add the bug to the table below in the same change. Write the guard as the
+   test file in backticks, then the test IDs, e.g. `` `payments.test.mjs` Y5 ``:
+   `tests/worker/regression-registry.test.mjs` fails if a named guard or ID
+   disappears.
 7. Never weaken or delete an existing test to make a change pass.
+
+The full process, with commands, is in `docs/ENGINEERING.md` (section 3).
 
 ## Fixed bugs and their guards
 

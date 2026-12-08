@@ -52,6 +52,10 @@ explicitly. A report with screenshots of failures is written to
 | `labels.spec.mjs` | names for icon-only buttons and the sell form's on/off switches (B7) |
 | `tap-targets.spec.mjs` | phone only: small controls are at least 24×24 px to tap (B9) |
 | `register.spec.mjs` | the simpler sign-up page, the required age box and a full sign-up through the form |
+| `journeys.spec.mjs` | desktop: complete journeys: list an item with a photo through the 3-step sell form → catalog → a follower is notified → edit → sold → back on sale → delete; follow / unfollow a member; report a member → the admin resolves it. Shared data is put back even when a step fails |
+| `item-buttons.spec.mjs` | item page action buttons fit inside their card on phones, in both languages (N3) |
+
+Two runs at the same time (e.g. two sessions in one folder) must not share port 8791: start the second with `$env:E2E_PORT = "8801"` (its own port, database and login file).
 
 Each fixed screen bug gets a test here (see `docs/REGRESSION_CHECKLIST.md`).
 Tests run one after another on one shared database, and every test must pass

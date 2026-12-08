@@ -127,13 +127,13 @@ the database and photo storage — never production.
 ## Tests
 
 ```powershell
-npm.cmd run lint
-npm.cmd run build
-npm.cmd run test:worker
+npm.cmd run verify        # lint, build, Worker tests + gates, browser tests
+npm.cmd run impact        # what your change can affect, and what to test
 ```
 
-The code checker must report no problems and all suites must pass before
-merging into `main`. See `tests/worker/README.md`.
+Everything must pass before merging into `main`; CI runs the same checks.
+How to add tests and verify a fix: `docs/ENGINEERING.md`. Test lists:
+`tests/worker/README.md`, `tests/e2e/README.md`.
 
 ## Settings and secrets (names only — never put values in files or chat)
 

@@ -92,7 +92,14 @@ Commands in this repository (see package.json):
 - Lint: `npm run lint`
 - Build: `npm run build`
 - Tests: `npm run test:worker` (needs a fresh `npm run build` first; the runtime smoke test serves `dist/`)
+- Browser tests: `npm run test:e2e` (use `E2E_PORT=<port>` when another run may be active)
+- Everything above in order, stopping at the first failure: `npm run verify`
+- What a change can affect, and which tests to run first: `npm run impact`
+- Migration safety: `npm run test:migrations`; dependency gate: `npm run audit`
 - Type checking: not applicable. The project is plain JavaScript with no TypeScript or `tsc` setup.
+
+How to add regression tests, the gates and what they prove, migrations, and
+undoing a bad change: `docs/ENGINEERING.md`.
 
 ## 6. Dependency and impact analysis
 
