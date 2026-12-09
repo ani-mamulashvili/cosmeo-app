@@ -19,7 +19,11 @@
     "verify": "node scripts/verify.mjs",
     "test:migrations": "node tests/worker/migrations.test.mjs",
     "audit": "node scripts/audit-check.mjs",
-    "impact": "node scripts/impact.mjs"
+    "impact": "node scripts/impact.mjs",
+    "protection": "node tests/protection/check.mjs",
+    "secrets": "node scripts/secret-scan.mjs",
+    "faults": "node tests/faults/fault-check.mjs",
+    "hooks:install": "git config core.hooksPath scripts/hooks"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

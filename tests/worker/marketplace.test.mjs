@@ -165,7 +165,10 @@ await test("U5", "listing photos go through the automatic picture check (full si
   for (let i = 0; i < 3; i++) { f.append("images", fileOf(await img(800, 600)), "p"); f.append("thumbs", fileOf(await img(300, 225)), "t"); }
   const r = await call("POST", "/api/upload/multiple", f, u.token, { env: { ...baseEnv(), AI } });
   assert.equal(r.status, 400); assert.match(r.body.error, /can't be used on Cosmeo/);
-  assert.ok(sizes.length <= 4, "stops after the two photos checked together with the refused one");
+  // 3 photos, checked two at a time (full + small each): the refusal is in the
+  // first batch, so exactly photos 1 and 2 are checked (4 checks) and photo 3
+  // never is. Exact, not "<= 4": fewer would mean a photo skipped its check.
+  assert.equal(sizes.length, 4, "the first two photos (full + small) are checked, the third never is");
   assert.equal(new Set(sizes).size, 2, "both the full photo and its small version are checked");
   assert.equal((await MEDIA.list()).objects.length, 0, "nothing stored");
   const g = new FormData(); g.append("images", fileOf(await img(800, 600)), "p"); g.append("thumbs", fileOf(await img(300, 225)), "t");

@@ -247,13 +247,21 @@ await test("A7 an admin token stops working for admin routes the moment the acco
 async function bobCannot(method, p, body, check) {
   const before = await snapshot();
   const r = await call(method, p, body, T.bob);
-  assert.ok(refused(r.status) || r.status === 400, `${method} ${p} by bob → ${r.status} ${r.text.slice(0, 120)}`);
+  // 401/403/404 only: a 400 would mean the request was refused for its
+  // content, which proves nothing about ownership (found by fault injection:
+  // an incomplete edit hid a removed seller check).
+  assert.ok(refused(r.status), `${method} ${p} by bob → ${r.status} ${r.text.slice(0, 120)}`);
   if (check) await check(r);
   assert.deepEqual(await snapshot(), before, `${method} ${p} by bob changed alice's data`);
 }
 
 await test("B1 bob can't edit, delete, sell or revive alice's listing", async () => {
-  await bobCannot("PATCH", `/api/listings/${L}`, { title: "Bob was here", price: 1 });
+  // A complete, valid edit: only ownership can refuse it (alice's own photos,
+  // which are already on the listing, so no photo check applies).
+  const edit = { title: "Bob was here", description: "Full costume, worn once, very good condition.", category: "outfit", is_for_sale: true, is_for_rent: false, price: 1, images: photos, delivery_method: "pickup" };
+  await bobCannot("PATCH", `/api/listings/${L}`, edit);
+  const own = await call("PATCH", `/api/listings/${L}`, { ...edit, title: "Alice's Raiden costume", price: 120 }, T.alice);
+  assert.equal(own.status, 200, "the same edit is valid for the seller: " + own.text);
   await bobCannot("PATCH", `/api/listings/${L}/sold`);
   await bobCannot("DELETE", `/api/listings/${L}`);
   await call("PATCH", `/api/listings/${L}/sold`, undefined, T.alice);

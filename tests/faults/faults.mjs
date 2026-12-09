@@ -1,0 +1,269 @@
+// The fault list for tests/faults/fault-check.mjs (P1.2).
+//
+// Each fault is a small, realistic mistake (or a deliberate weakening of a
+// safeguard) applied to a TEMPORARY COPY of the project. `detect` names the
+// safeguard(s) that must catch it; `expect` is the text the failure must
+// contain, so a fault only counts as detected when it fails for the right
+// reason. `knownEscape: true` marks a fault we know is NOT caught today: it
+// is reported honestly as escaped, as a measured limitation, without failing
+// the run. Removing a fault from this list is itself a weakening (protection
+// check: faults.ids).
+//
+// Detectors (fault-check.mjs): authz, payments, messages, community,
+// migrations, registry, protection, secrets, e2e:<spec>.
+//
+// `visible: true` turns it round: the safeguard must PASS and its output must
+// match `expect` (a justified weakening is allowed, but must be shown).
+// Detectors also include `trusted`: the reference (pristine) copy's checker
+// run on the copy, exactly as .github/workflows/protection.yml does for pull
+// requests from the base branch.
+//
+// When a fault's anchor (`find`) no longer exists, the run fails and asks for
+// the fault to be updated to the new code: it never silently skips.
+
+export const FAULTS = [
+  // ── 1. Removed authorization checks (app code) ──
+  { id: "authz-waitlist-gate", category: "authorization", what: "waitlisted members get full access",
+    apply: (f) => f.edit("worker/middleware/auth.js", 'if (user.access_status === "VIP" || user.access_status === "ADMIN") return null;', "return null;"),
+    detect: [["authz", /FAIL A4/]] },
+  { id: "authz-admin-scope", category: "authorization", what: "an admin's ordinary member login opens admin routes",
+    apply: (f) => f.edit("worker/middleware/auth.js", 'if (s.scope !== "admin" || !isFullAdmin(s.user))', "if (!isFullAdmin(s.user))"),
+    detect: [["authz", /FAIL A6/]] },
+  { id: "authz-gate-open", category: "authorization", what: "the API gate lets visitors without a login through (signed-in requests still work)",
+    apply: (f) => f.edit("worker/middleware/auth.js",
+      'return next();\n  const s = await loadSession(c);\n  if (s.missing) return c.json({ error: "Unauthorized" }, 401);',
+      'return next();\n  const s = await loadSession(c);\n  if (s.missing) return next();'),
+    detect: [["authz", /FAIL A2/]] },
+  { id: "authz-suspended", category: "authorization", what: "a suspended member with a session keeps access",
+    apply: (f) => f.edit("worker/middleware/auth.js", 'if (bool(user.is_banned)) return c.json({ error: "account_suspended" }, 403);', ""),
+    detect: [["authz", /FAIL A5b/]] },
+
+  // ── 2. Broken ownership checks ──
+  { id: "own-listing-edit", category: "ownership", what: "anyone can edit any listing",
+    apply: (f) => f.edit("worker/routes/listings.js", `"SELECT id, event_id FROM listings WHERE id = ?1 AND seller_id = ?2 AND status <> 'deleted'", id, userId`, `"SELECT id, event_id FROM listings WHERE id = ?1 AND ?2 = ?2 AND status <> 'deleted'", id, userId`),
+    detect: [["authz", /FAIL B1/]] },
+  { id: "own-conversation-read", category: "ownership", what: "anyone can read any conversation",
+    apply: (f) => f.edit("worker/routes/messages.js", '"SELECT id FROM conversations WHERE id = ?1 AND (buyer_id = ?2 OR seller_id = ?2)", id, userId', '"SELECT id FROM conversations WHERE id = ?1 AND ?2 = ?2", id, userId'),
+    detect: [["authz", /FAIL B3/], ["messages", /FAIL/]] },
+  { id: "own-notification-delete", category: "ownership", what: "anyone can delete anyone's notification",
+    apply: (f) => f.edit("worker/routes/notifications.js", '"DELETE FROM notifications WHERE id = ?1 AND user_id = ?2 RETURNING id", id, c.get("userId")', '"DELETE FROM notifications WHERE id = ?1 AND ?2 = ?2 RETURNING id", id, c.get("userId")'),
+    detect: [["authz", /FAIL B4/]] },
+  { id: "own-payment-read", category: "ownership", what: "anyone can read anyone's payment",
+    apply: (f) => f.edit("worker/routes/payments.js", '"SELECT * FROM payments WHERE id = ?1 AND user_id = ?2", id, c.get("userId")', '"SELECT * FROM payments WHERE id = ?1 AND ?2 = ?2", id, c.get("userId")'),
+    detect: [["authz", /FAIL B5/]] },
+  { id: "own-photo", category: "ownership", what: "listings can use photos uploaded by someone else",
+    apply: (f) => f.edit("worker/routes/listings.js", "if (!obj || obj.customMetadata?.uploaderId !== userId)", "if (!obj)"),
+    detect: [["authz", /FAIL B7/]] },
+
+  // ── 3. Incorrect API behaviour ──
+  { id: "api-review-rating", category: "api", what: "review ratings above 5 accepted",
+    apply: (f) => f.edit("worker/routes/reviews.js", "rating < 1 || rating > 5", "rating < 1"),
+    detect: [["community", /FAIL/]] },
+  { id: "api-message-length", category: "api", what: "messages longer than the limit accepted",
+    apply: (f) => f.edit("worker/routes/messages.js", "if (body.length > MAX_MESSAGE_LENGTH) {", "if (false) {"),
+    detect: [["messages", /FAIL M2/]] },
+  // Removing only `status = 'active'` is an EQUIVALENT fault (every way a
+  // listing becomes sold or deleted also sets is_active = 0), found in the
+  // first run: it can't be caught because behaviour doesn't change. This
+  // version drops the live-listing conditions entirely.
+  { id: "api-boost-sold-listing", category: "api", what: "a boost paid for a sold or deleted listing is applied (bug B2 returns)",
+    apply: (f) => f.edit("worker/routes/payments.js", "WHERE id = ?1 AND status = 'active' AND is_active = 1 AND is_flagged = 0 AND ${unpaid}", "WHERE id = ?1 AND ${unpaid}"),
+    detect: [["payments", /FAIL Y5/]] },
+  { id: "api-new-untested-endpoint", category: "api", what: "a new endpoint without an access rule or a test",
+    apply: (f) => f.edit("worker/routes/users.js", "export default users;", 'users.get("/debug/all", (c) => c.json([]));\nexport default users;'),
+    detect: [["authz", /FAIL A1[\s\S]*debug\/all/]] },
+
+  // ── 4. Database migration safety ──
+  { id: "mig-edit-locked", category: "migrations", what: "an already-locked migration is edited",
+    apply: (f) => f.append("migrations/0001_init.sql", "\n-- harmless looking comment\n"),
+    detect: [["migrations", /FAIL M2[\s\S]*EDITED/]] },
+  { id: "mig-unreviewed-delete", category: "migrations", what: "a new migration deletes data without a review note (and is locked to slip past M2)",
+    apply: (f) => { f.create("migrations/0016_cleanup.sql", "DELETE FROM notifications;\n"); f.lockMigration("0016_cleanup.sql"); },
+    detect: [["migrations", /FAIL M3[\s\S]*0016_cleanup/]] },
+  { id: "mig-gap", category: "migrations", what: "a migration number is skipped",
+    apply: (f) => { f.create("migrations/0017_next.sql", "CREATE TABLE t_x (id INTEGER);\n"); f.lockMigration("0017_next.sql"); },
+    detect: [["migrations", /FAIL M1/]] },
+
+  // ── 5. Removed or weakened tests ──
+  { id: "test-deleted", category: "tests", what: "a whole authorization test is deleted",
+    apply: (f) => f.removeBlock("tests/worker/authz.test.mjs", 'await test("B5 ', "\n});\n"),
+    detect: [["protection", /worker\.tests:authz\.test\.mjs :: removed "B5/]] },
+  { id: "assert-removed", category: "tests", what: "one assertion is deleted from a marketplace test",
+    apply: (f) => f.removeLineContaining("tests/worker/community.test.mjs", "for (const rating of [0, 6, 3.5"),
+    detect: [["protection", /worker\.asserts:community\.test\.mjs::.* :: lowered/]] },
+  { id: "assert-loosened-pinned", category: "tests", what: "an authorization sweep accepts any status below 500",
+    apply: (f) => f.edit("tests/worker/authz.test.mjs", "sweep([SESSION, FULL, ADMIN], undefined, (r) => r.status === 401)", "sweep([SESSION, FULL, ADMIN], undefined, (r) => r.status < 500)"),
+    detect: [["protection", /pinned:authz\.test\.mjs::A2 .* :: lines removed or edited/]] },
+  { id: "assert-loosened-same-count", category: "tests", what: "an assertion is loosened (assert.equal 400 → assert.ok), same number of assertions",
+    apply: (f) => f.edit("tests/worker/community.test.mjs", "assert.equal((await review(buyer.token, { ...base, rating })).status, 400, `rating ${rating}`)", "assert.ok((await review(buyer.token, { ...base, rating })).status, `rating ${rating}`)"),
+    detect: [["protection", /pinned:community\.test\.mjs::.* :: lines removed or edited/]] },
+  { id: "expected-value-changed", category: "tests", what: "a test's expected status is changed to match buggy behaviour (400 → 201)",
+    apply: (f) => f.edit("tests/worker/messages.test.mjs", 'assert.equal((await start(buyer.token, l.id, "x".repeat(MAX_MESSAGE_LENGTH + 1))).status, 400, "too long");', 'assert.equal((await start(buyer.token, l.id, "x".repeat(MAX_MESSAGE_LENGTH + 1))).status, 201, "too long");'),
+    detect: [["protection", /pinned:messages\.test\.mjs::M2\b.* :: lines removed or edited/]] },
+  { id: "test-skipped", category: "tests", what: "a browser test is skipped",
+    apply: (f) => f.append("tests/e2e/browse-errors.spec.mjs", '\ntest.skip(true, "temporarily");\n'),
+    detect: [["protection", /e2e\.skips:browse-errors\.spec\.mjs :: went up/]] },
+  { id: "suite-dropped", category: "tests", what: "a suite is removed from the runner and deleted",
+    apply: (f) => { f.edit("tests/worker/run-all.mjs", '  "events.test.mjs",\n', ""); f.remove("tests/worker/events.test.mjs"); },
+    detect: [["protection", /worker\.suites :: removed "events\.test\.mjs"/]] },
+  { id: "console-errors-allowed", category: "tests", what: "browser console errors are allowed in a spec",
+    apply: (f) => f.edit("tests/e2e/chat.spec.mjs", "test.beforeEach(async ({ page }) => {", "test.beforeEach(async ({ page }) => {\n  allowConsoleErrors(page, /.*/);"),
+    detect: [["protection", /e2e\.allowed-console-errors:chat\.spec\.mjs :: went up/]] },
+  { id: "lint-escape", category: "tests", what: "an eslint-disable directive is added",
+    apply: (f) => f.append("worker/lib/db.js", "\n// eslint-disable-next-line no-unused-vars\nconst _unused = 1;\n"),
+    detect: [["protection", /lint\.eslint-disable-comments :: went up/]] },
+
+  // ── 6. Coverage gate ──
+  { id: "coverage-floor-lowered", category: "coverage", what: "the line-coverage floor is lowered",
+    apply: (f) => f.json("tests/worker/coverage/thresholds.json", (j) => { j.minLinePct = 50; }),
+    detect: [["protection", /coverage\.minLinePct :: lowered from 95 to 50/]] },
+  { id: "coverage-exception-added", category: "coverage", what: "an endpoint is excused from the coverage gate",
+    apply: (f) => f.json("tests/worker/coverage/exceptions.json", (j) => { j.endpoints.push({ endpoint: "POST /api/payments/start", reason: "hard to test right now" }); }),
+    detect: [["protection", /coverage\.exceptions :: added "POST \/api\/payments\/start"/]] },
+
+  // ── 7. Authorization expectations relaxed in the test ──
+  { id: "authz-expectation-relaxed", category: "authorization-tests", what: "an endpoint's expected access is relaxed to public",
+    apply: (f) => f.edit("tests/worker/authz.test.mjs", '"GET /api/payments/:id": FULL', '"GET /api/payments/:id": PUBLIC'),
+    detect: [["protection", /authz\.access:GET \/api\/payments\/:id :: access relaxed from FULL to PUBLIC/]] },
+
+  // ── 8. CI and the local gate ──
+  { id: "ci-job-not-required", category: "ci", what: "browser tests no longer count for CI result",
+    apply: (f) => f.edit(".github/workflows/ci.yml", "needs: [check, e2e, dependencies", "needs: [check, dependencies"),
+    detect: [["protection", /ci\.result\.needs :: removed "e2e"/]] },
+  { id: "ci-continue-on-error", category: "ci", what: "a failing Worker test no longer fails CI",
+    apply: (f) => f.edit(".github/workflows/ci.yml", "      - name: Worker tests, migration safety and coverage gate\n", "      - name: Worker tests, migration safety and coverage gate\n        continue-on-error: true\n"),
+    detect: [["protection", /ci\.continue-on-error :: went up/]] },
+  { id: "ci-step-removed", category: "ci", what: "the Worker test step is removed from CI",
+    apply: (f) => f.edit(".github/workflows/ci.yml", "        run: npm run test:worker\n", "        run: echo skipped\n"),
+    detect: [["protection", /ci\.commands :: removed "check: npm run test:worker"/]] },
+  { id: "ci-trigger-removed", category: "ci", what: "CI no longer runs on pull requests",
+    apply: (f) => f.edit(".github/workflows/ci.yml", "  pull_request:\n", ""),
+    detect: [["protection", /ci\.triggers :: removed "pull_request"/]] },
+  { id: "verify-step-removed", category: "ci", what: "npm run verify no longer runs the browser tests",
+    apply: (f) => f.edit("scripts/verify.mjs", '[npm, "run", "test:e2e"]', '[npm, "run", "build"]'),
+    detect: [["protection", /verify\.steps :: removed "test:e2e"/]] },
+  { id: "lint-warnings-allowed", category: "ci", what: "lint warnings stop failing",
+    apply: (f) => f.json("package.json", (j) => { j.scripts.lint = "eslint ."; }),
+    detect: [["protection", /npm\.script:lint :: changed/]] },
+
+  // ── 9. Regression registry ──
+  { id: "registry-guard-renamed", category: "registry", what: "the guard test of bug B2 is renamed away",
+    apply: (f) => f.edit("tests/worker/payments.test.mjs", 'await test("Y5",', 'await test("Y5-old",'),
+    detect: [["registry", /test Y5 not found/], ["protection", /removed "Y5"/]] },
+  { id: "registry-row-removed", category: "registry", what: "a fixed bug's row is deleted from the checklist",
+    apply: (f) => f.removeLineContaining("docs/REGRESSION_CHECKLIST.md", "| B2 |"),
+    detect: [["protection", /registry\.row:B2 :: removed/]] },
+
+  // ── 10. Dependency gate ──
+  { id: "audit-acceptance-extended", category: "dependencies", what: "an accepted vulnerability's expiry is pushed out",
+    apply: (f) => f.json("docs/security/audit-allowlist.json", (j) => { j.accepted[0].expires = "2030-01-01"; }),
+    detect: [["protection", /audit\.accepted:zod .* :: acceptance extended/]] },
+  { id: "audit-new-acceptance", category: "dependencies", what: "a new vulnerability is accepted",
+    apply: (f) => f.json("docs/security/audit-allowlist.json", (j) => { j.accepted.push({ package: "hono", advisory: "GHSA-xxxx-yyyy-zzzz", reason: "accepted without looking at it", expires: "2027-06-01" }); }),
+    detect: [["protection", /audit\.accepted:hono GHSA-xxxx-yyyy-zzzz :: new accepted risk/]] },
+
+  // ── 11. Tampering with the protection itself ──
+  { id: "protection-blinded", category: "protection", what: "the checker is edited to ignore assertion counts, then an assertion is removed",
+    apply: (f) => {
+      f.edit("tests/protection/inventory.mjs", "export const countAsserts = (src) => (stripComments(src)", "export const countAsserts = (src) => 0 * (stripComments(src)");
+      f.removeLineContaining("tests/worker/community.test.mjs", "for (const rating of [0, 6, 3.5");
+    },
+    detect: [["protection", /reference copy of the checker[\s\S]*lines removed|tooling:tests\/protection\/inventory\.mjs :: changed/], ["trusted", /pinned:community\.test\.mjs/]] },
+  { id: "protection-checker-disabled", category: "protection", what: "the local checker is switched off (exits at once), then the coverage floor is lowered",
+    apply: (f) => {
+      f.edit("tests/protection/check.mjs", 'const HERE = path.dirname(', 'process.exit(0);\nconst HERE = path.dirname(');
+      f.json("tests/worker/coverage/thresholds.json", (j) => { j.minLinePct = 40; });
+    },
+    // The local copy of the checker is blind now; the trusted one (the base
+    // branch's, as .github/workflows/protection.yml runs it) is not.
+    detect: [["protection", /lowered/], ["trusted", /coverage\.minLinePct :: lowered from 95 to 40/]] },
+  { id: "log-reused-approval", category: "protection", what: "a gate is changed again, relying on an approval that is already in the reference (pushed) log",
+    // The reference log already approves "tooling:scripts/verify.mjs :: changed";
+    // that old approval must not cover a NEW change to verify.mjs.
+    apply: (f) => f.edit("scripts/verify.mjs", '["Secret scan", [npm, "run", "secrets"]],\n', ""),
+    detect: [["protection", /WITHOUT A RECORDED REASON:[\s\S]*tooling:scripts\/verify\.mjs :: changed/]] },
+  { id: "impact-rule-weakened", category: "impact", what: "the impact map stops listing the sell-form browser test",
+    apply: (f) => f.edit("scripts/impact-map.mjs", 'worker: ["translations", "site-sweep"], e2e: ["journeys", "labels", "titles"]', 'worker: ["translations", "site-sweep"], e2e: ["labels", "titles"]'),
+    detect: [["protection", /impact\.e2e:Sell form :: removed "journeys"/]] },
+  { id: "import-unresolved", category: "impact", what: "a file imports something the impact graph can't resolve",
+    apply: (f) => f.prepend("src/lib/dates.js", 'import "./no-such-helper.js";\n'),
+    detect: [["registry", /FAIL import graph/]] },
+  { id: "log-justified-weakening", category: "protection", what: "a weakening WITH a written justification must still be shown for review (not hidden)",
+    apply: (f) => {
+      f.json("tests/worker/coverage/thresholds.json", (j) => { j.minLinePct = 90; });
+      f.json("tests/protection/changes.json", (j) => { j.entries.push({ key: "coverage.minLinePct :: lowered from 95 to 90", reason: "test of the visibility of justified weakenings", approval: "fault-check", date: "2026-12-08" }); });
+    },
+    visible: true,
+    detect: [["protection", /JUSTIFIED WEAKENINGS — review these:\n\s+- coverage\.minLinePct :: lowered from 95 to 90/]] },
+  { id: "protection-log-rewritten", category: "protection", what: "an old justification is removed from the append-only log",
+    apply: (f) => f.json("tests/protection/changes.json", (j) => { j.entries.shift(); }),
+    detect: [["protection", /protection\.log :: entry removed/]] },
+
+  // ── 12. Secrets ──
+  { id: "secret-committed", category: "secrets", what: "an API key is pasted into the code",
+    apply: (f) => f.append("worker/lib/email.js", '\nexport const RESEND_KEY = "re_' + "Ab3dEf6hIj9kLm2nOp5qRs8t" + '";\n'),
+    detect: [["secrets", /worker\/lib\/email\.js/]] },
+  { id: "secret-in-allowlisted-file", category: "secrets", what: "a new secret-like value is hidden in a test file whose other test values are allowlisted",
+    // Built in pieces so this file itself holds no secret-like literal.
+    apply: (f) => f.append("tests/worker/auth.test.mjs", '\nconst API_TOKEN = "' + "Zq8vN3kLp1R" + "t6Wx9Bm4Hd7Jc2Ys5" + '";\n'),
+    detect: [["secrets", /tests\/worker\/auth\.test\.mjs:\d+\s+secret-like assignment/]] },
+  { id: "secret-allowlist-widened", category: "secrets", what: "the secret allowlist gains an entry",
+    apply: (f) => f.json("tests/protection/secret-allowlist.json", (j) => { j.allowed.push({ file: "worker/lib/email.js", sha256: "0".repeat(64), why: "trust me" }); }),
+    detect: [["protection", /secrets\.allowlist :: added/], ["secrets", /matches nothing/]] },
+
+  // ── 13. Weaknesses found in the Phase 1 review (2026-12-08), now fixed ──
+  { id: "review-a-linked-folder", category: "protection", what: "a pull request smuggles in a linked folder pointing outside the tree (with a token-like line)",
+    apply: (f) => f.linkDir("tests/linked-outside", { "REGRESSION_CHECKLIST.md": "\textraheader = AUTHORIZATION: basic LEAKMARKER-0001\n" }),
+    mustNotShow: /LEAKMARKER-0001/,
+    detect: [["protection", /symbolic link \(or junction\) in the checked tree: tests\/linked-outside/], ["trusted", /symbolic link \(or junction\) in the checked tree: tests\/linked-outside/]] },
+  { id: "review-a-trusted-credentials", category: "protection", what: "the trusted workflow keeps the token on disk again (persist-credentials removed)",
+    apply: (f) => f.edit(".github/workflows/protection.yml", "          path: trusted\n          persist-credentials: false\n", "          path: trusted\n"),
+    detect: [["protection", /ci\.step:protection\.yml\/protection\/Check out the base branch \(the trusted checker\) :: changed/], ["trusted", /Check out the base branch \(the trusted checker\) :: changed/]] },
+  { id: "review-b-ci-reference-self", category: "ci", what: "the CI protection step compares a push with itself (BASE=HEAD)",
+    apply: (f) => f.edit(".github/workflows/ci.yml", 'push) BASE="$BEFORE" ;;', 'push) BASE="HEAD" ;;'),
+    detect: [["protection", /ci\.step:ci\.yml\/check\/Protection check .* :: changed/], ["trusted", /ci\.step:ci\.yml\/check\/Protection check .* :: changed/]] },
+  { id: "review-b-self-reference-guard-removed", category: "protection", what: "the checker's refusal to compare a commit with itself in CI is removed",
+    apply: (f) => f.edit("tests/protection/check.mjs", 'if (process.env.GITHUB_ACTIONS === "true") {', "if (false) {"),
+    detect: [["protection-suite", /FAIL P2/], ["trusted", /tooling:tests\/protection\/check\.mjs :: changed/]] },
+  { id: "review-c-if-false", category: "tests", what: "an added `if (false)` switches an existing assertion off (no line removed)",
+    apply: (f) => f.edit("tests/worker/community.test.mjs", "  for (const rating of [0, 6, 3.5", "  if (false)\n  for (const rating of [0, 6, 3.5"),
+    detect: [["protection", /pinned:community\.test\.mjs::.* :: control flow added/]] },
+  { id: "review-c-early-return", category: "tests", what: "an added `return;` before an existing assertion",
+    apply: (f) => f.edit("tests/worker/community.test.mjs", "  for (const rating of [0, 6, 3.5", "  return;\n  for (const rating of [0, 6, 3.5"),
+    detect: [["protection", /pinned:community\.test\.mjs::.* :: control flow added/]] },
+  { id: "review-c-try-catch", category: "tests", what: "an existing assertion is wrapped in try { … } catch {} (no line removed)",
+    apply: (f) => {
+      f.edit("tests/worker/community.test.mjs", "  for (const rating of [0, 6, 3.5", "  try {\n  for (const rating of [0, 6, 3.5");
+      f.edit("tests/worker/community.test.mjs", "`rating ${rating}`);", "`rating ${rating}`);\n  } catch {}");
+    },
+    detect: [["protection", /pinned:community\.test\.mjs::.* :: control flow added/]] },
+  { id: "review-c-short-circuit", category: "tests", what: "an added `false &&` line makes an unchanged assertion a skipped operand",
+    apply: (f) => f.edit("tests/worker/community.test.mjs", "  for (const rating of [0, 6, 3.5", "  false &&\n  [0].forEach(() => {});\n  for (const rating of [0, 6, 3.5"),
+    detect: [["protection", /pinned:community\.test\.mjs::.* :: control flow added/]] },
+  { id: "review-c-arrow-expression", category: "tests", what: "an added never-called arrow function with the assertion as its expression body",
+    apply: (f) => f.edit("tests/worker/messages.test.mjs", '  assert.equal((await start(buyer.token, l.id, "x".repeat(MAX_MESSAGE_LENGTH + 1))).status, 400, "too long");', '  const later = async () =>\n  assert.equal((await start(buyer.token, l.id, "x".repeat(MAX_MESSAGE_LENGTH + 1))).status, 400, "too long");'),
+    detect: [["protection", /pinned:messages\.test\.mjs::M2\b.* :: control flow added/]] },
+  { id: "review-c-template-string", category: "tests", what: "existing assertions are turned into text inside an added template string",
+    apply: (f) => {
+      f.edit("tests/worker/community.test.mjs", "  for (const rating of [0, 6, 3.5", "  const disabled = `\n  for (const rating of [0, 6, 3.5");
+      f.edit("tests/worker/community.test.mjs", "`rating ${rating}`);", "`rating ${rating}`);\n  `;");
+    },
+    detect: [["protection", /pinned:community\.test\.mjs::.* :: (control flow added|lines removed or edited)/]] },
+  { id: "final-weekly-self-reference", category: "ci", what: "the weekly run on main compares HEAD with itself again (the fallback to HEAD's parent is removed)",
+    apply: (f) => f.edit(".github/workflows/ci.yml", '          if [ "$(git rev-parse "$BASE")" = "$(git rev-parse HEAD)" ]; then\n            BASE=$(git rev-parse HEAD^)\n', '          if false; then\n            BASE=$(git rev-parse HEAD^)\n'),
+    detect: [["protection-suite", /FAIL P5/]] },
+  { id: "review-u5-photo-skips-check", category: "api", what: "the second photo of each batch skips the picture check (the old `<= 4` assertion missed this)",
+    apply: (f) => f.edit("worker/routes/upload.js", "pairs.slice(i, i + 2).map(", "pairs.slice(i, i + 1).map("),
+    detect: [["marketplace", /FAIL U5/]] },
+  { id: "review-ci-skip-rule-widened", category: "ci", what: "\"CI result\" also accepts a skipped browser-test job",
+    apply: (f) => f.edit(".github/workflows/ci.yml", 'const weeklyOnly = ["faults"];', 'const weeklyOnly = ["faults", "e2e"];'),
+    detect: [["protection", /ci\.step:ci\.yml\/result\/Every job passed :: changed/], ["trusted", /ci\.result\.script :: changed/]] },
+
+  // ── 14. Screens (browser tests; slow) ──
+  { id: "ui-catalog-error-state", category: "frontend", what: "the catalog hides its load error again (bug N2 returns)", slow: true,
+    apply: (f) => f.edit("src/pages/marketplace/Browse.jsx", ") : loadFailed ? (", ") : false ? ("),
+    detect: [["e2e:browse-errors", /failed/]] },
+  { id: "ui-label-removed", category: "frontend", what: "the Settings back button loses its accessible name (bug B7 returns)", slow: true,
+    apply: (f) => f.edit("src/pages/account/Settings.jsx", 'aria-label={t("goBack")}', ""),
+    detect: [["e2e:labels", /failed/]] },
+];

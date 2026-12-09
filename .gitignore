@@ -48,3 +48,6 @@ tests/e2e/.auth/
 
 # Test coverage reports (tests/worker/run-all.mjs)
 /coverage/
+
+# Verified-tree stamp of the last passing npm run verify (scripts/verified-tree.mjs)
+.verify-stamp.json

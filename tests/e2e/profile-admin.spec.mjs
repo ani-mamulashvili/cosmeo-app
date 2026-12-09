@@ -2,6 +2,8 @@
 import { test, expect, ka, signInAs, allowConsoleErrors } from "./helpers.mjs";
 import { TEST_ACCOUNTS, TEST_LISTINGS, ADMIN_GATE_PATH } from "../../scripts/test-site-data.mjs";
 import { translateServerMessage } from "../../src/lib/serverMessages.js";
+import fs from "node:fs";
+import { TOKENS_FILE } from "./paths.mjs";
 
 test.describe("profile (alice)", () => {
   test.beforeEach(async ({ page }) => { await signInAs(page, "alice"); });
@@ -83,6 +85,13 @@ test.describe("change password in Settings (erin)", () => {
       data: { current_password: next, new_password: pw },
     });
     expect(back.status(), "the new password is the current one").toBe(200);
+    // Changing the password ended erin's saved test sign-in. Save the new
+    // one, so later tests and repeat runs (--repeat-each, the weekly flaky
+    // check) start signed in, as the first run did.
+    const tokens = JSON.parse(fs.readFileSync(TOKENS_FILE, "utf8"));
+    tokens.erin = (await back.json()).token;
+    expect(tokens.erin, "change-password returns this device's new session").toBeTruthy();
+    fs.writeFileSync(TOKENS_FILE, JSON.stringify(tokens));
   });
 });
 

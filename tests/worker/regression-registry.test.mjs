@@ -93,10 +93,29 @@ test("impact map: every test it names exists", () => {
   }
   assert.deepEqual(missing, []);
 });
-test("impact map: every tracked file in worker/, shared/, src/, migrations/, scripts/, tests/, .github/ has an impact rule", () => {
-  const tracked = execFileSync("git", ["ls-files"], { cwd: REPO, encoding: "utf8" }).split("\n").filter((f) => MUST_MAP.some((p) => f.startsWith(p)));
-  assert.ok(tracked.length > 100, `only ${tracked.length} tracked files found`);
+test("impact map: every file (tracked or new) in worker/, shared/, src/, migrations/, scripts/, tests/, .github/ has an impact rule", () => {
+  const tracked = execFileSync("git", ["ls-files", "-co", "--exclude-standard"], { cwd: REPO, encoding: "utf8" }).split("\n").filter((f) => MUST_MAP.some((p) => f.startsWith(p)));
+  assert.ok(tracked.length > 100, `only ${tracked.length} files found`);
   assert.deepEqual(tracked.filter((f) => !matchRules(f).length), [], "add a rule for these to scripts/impact-map.mjs");
+});
+
+// ── the real import graph (scripts/import-graph.mjs) ─────────────────────────
+const { buildGraph, dependents } = await import(pathToFileURL(path.join(REPO, "scripts/import-graph.mjs")).href);
+const { computeImpact } = await import(pathToFileURL(path.join(REPO, "scripts/impact.mjs")).href);
+const graph = buildGraph(REPO);
+test("import graph: every local import in src/, worker/, shared/ resolves to a file (so the impact report misses nothing)", () => {
+  assert.ok(graph.files.length > 100, `only ${graph.files.length} files in the graph`);
+  assert.deepEqual(graph.unresolved, []);
+});
+test("impact report follows imports: a shared component reaches every page that uses it, with that page's tests", () => {
+  // Self-check on real code: ListingCard is used by the event page, which the
+  // hand-written map's "shared components" rule doesn't list.
+  assert.ok(dependents(graph, "src/components/ListingCard.jsx").includes("src/pages/events/EventDetail.jsx"));
+  const imp = computeImpact(["src/components/ListingCard.jsx"], graph);
+  assert.ok([...imp.areas.keys()].includes("Events and info pages"), "the event page's area is included");
+  assert.ok(imp.worker.has("events"), "and its Worker suite");
+  // Every file reached through imports contributes all of its own rules.
+  for (const [dep] of imp.reached) for (const r of matchRules(dep)) for (const e of r.e2e) assert.ok(imp.e2e.has(e), `${dep}: ${e}`);
 });
 
 const passed = results.filter(Boolean).length;

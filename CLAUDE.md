@@ -96,6 +96,8 @@ Commands in this repository (see package.json):
 - Everything above in order, stopping at the first failure: `npm run verify`
 - What a change can affect, and which tests to run first: `npm run impact`
 - Migration safety: `npm run test:migrations`; dependency gate: `npm run audit`
+- Protection check (no safeguard weakened without a recorded reason): `npm run protection`; secret scan: `npm run secrets`
+- Fault injection (do the safeguards still catch faults? ~30 min, temporary copy): `npm run faults`
 - Type checking: not applicable. The project is plain JavaScript with no TypeScript or `tsc` setup.
 
 How to add regression tests, the gates and what they prove, migrations, and

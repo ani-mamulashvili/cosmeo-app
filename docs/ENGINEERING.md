@@ -18,6 +18,8 @@ It runs these steps in order and stops at the first failure:
 
 | Step | Command | What fails it |
 |---|---|---|
+| Protection check | `npm run protection` | a safeguard is weaker than in the pushed reference commit, without a recorded reason (section 1a) |
+| Secret scan | `npm run secrets` | a credential-like value in a tracked or new file (section 7) |
 | Lint | `npm run lint` | any ESLint error **or warning** (`--max-warnings 0`) |
 | Build | `npm run build` | the Vite build fails |
 | Worker tests | `npm run test:worker` | any of the 19 suites fails, a `*.test.mjs` file is not registered in `tests/worker/run-all.mjs`, or the coverage gate fails (below) |
@@ -26,10 +28,153 @@ It runs these steps in order and stops at the first failure:
 `npm.cmd run verify -- --quick` skips the browser tests. It says
 "NOT fully verified" because a quick run is not a verification.
 
+A full pass records exactly which files it checked (`.verify-stamp.json`,
+`scripts/verified-tree.mjs`), but only if nothing changed while it ran. Two
+optional uses:
+
+- **Check it:** `node scripts/verified-tree.mjs --status`.
+- **Enforce it (owner's choice, once per clone):** `npm.cmd run
+  hooks:install`. A commit is then refused if:
+  - the last full verify didn't pass;
+  - anything changed since that verify;
+  - any change is left unstaged;
+  - a new code file is left out of the commit.
+
+  `git commit --no-verify` skips the hook, visibly.
+
 CI (`.github/workflows/ci.yml`) runs the same steps on every push and pull
 request. It also runs the dependency gate (`npm run audit`, section 7). The
 job **"CI result"** passes only when every job passed; a failed, cancelled or
-skipped job fails it. It is the one check to require on `main` (section 10).
+skipped job fails it. The weekly-only job may be skipped on pushes and pull
+requests, nowhere else.
+
+For pull requests, a second workflow, **"Protection (trusted checker)"**
+(`.github/workflows/protection.yml`), runs the **base branch's** copy of the
+protection check on the pull request's files. Require both checks on `main`
+(section 10).
+
+**Weekly** (Monday 04:17 UTC, and on demand under Actions → CI → Run workflow),
+CI also runs:
+
+- the fault-injection check (section 1b);
+- the most stateful browser specs three times each (flaky-test detection);
+- the dependency gate again, so an expiring accepted risk or a new advisory
+  fails even without a push.
+
+GitHub only runs scheduled workflows from the default branch, so the weekly
+run starts once `ci.yml` is on `main`.
+
+### 1a. The protection check: safeguards can't be weakened silently
+
+`npm run protection` (`tests/protection/check.mjs`) extracts about 940
+"safeguard facts" from the files themselves (`tests/protection/inventory.mjs`):
+
+- every Worker suite and test name;
+- the assertions in each test;
+- every existing test body, line by line;
+- skipped tests and allowed console errors;
+- the coverage floor and exceptions;
+- every endpoint's expected access level;
+- every regression-checklist row and its guards;
+- the migration lock;
+- the impact rules;
+- the CI triggers, jobs and the commands that run on every push;
+- the "CI result" logic;
+- the `verify` steps and the npm scripts;
+- accepted vulnerabilities;
+- `eslint-disable` directives;
+- the secret allowlist;
+- the fault list;
+- the code of the gates themselves.
+
+It compares them with a **trusted reference**: a commit already on GitHub (the
+pushed upstream branch locally; the pull request's base or the previous push
+in CI). Only the owner can push, so a local session can't change it.
+
+- **Refused references:**
+  - a commit that isn't on any remote branch (e.g. `--base HEAD` after a local
+    commit);
+  - in CI, the commit being checked itself (comparing it with itself would
+    check nothing).
+- **Limit:** a deliberately faked remote-tracking ref can still fool the local
+  check. CI and the trusted pull-request check are the authoritative ones.
+- **Symbolic links and junctions** in the checked tree are refused, never
+  followed. A link could otherwise make the trusted checker read, and print,
+  files outside the pull request.
+
+**Weaker means any of these**:
+
+- a test, assertion or suite removed;
+- an existing test line removed or edited;
+- a line **added** to an existing test that could stop its checks from
+  running. That covers:
+  - `if`, `return`, `try`/`catch`, a loop, `throw`, `process.exit`;
+  - a new function wrapper (with a block or an expression body);
+  - a line ending in `&&`, `||`, `??` or `?`;
+  - a line opening a template string, or ending in a backslash;
+  - redefining `assert`/`expect`/`test`.
+
+  Adding plain lines, such as new assertions, is free.
+- a floor lowered;
+- an exception, accepted vulnerability or secret allowlist entry added;
+- an access level relaxed;
+- a checklist row removed;
+- a locked migration edited;
+- an impact rule narrowed;
+- a CI command removed or made conditional;
+- `continue-on-error` added;
+- **any change to how a CI step or job runs**: its script, inputs (e.g.
+  `fetch-depth`, `persist-credentials`), environment or conditions;
+- a gate's code changed.
+
+The checker's own regression tests are in `tests/worker/protection.test.mjs`.
+
+Any of these fails the check unless `tests/protection/changes.json` has a
+**new** entry with the exact key the check printed, a reason, the approval and
+a date. The log is append-only: editing or removing an entry is itself
+reported. An entry that is already pushed can't cover a later weakening.
+Every justified weakening is printed under "JUSTIFIED WEAKENINGS — review
+these" in every run and in the GitHub job summary. The check **makes a
+weakening explicit and reviewable**; it can't make it impossible.
+
+**How exact a justification is:** a key covers one test ("lines removed or
+edited", "control flow added") or one gate file or CI step ("changed"). It
+also covers any further edits to that same test or file until the next push.
+The printed lines are the review evidence.
+
+A session could also edit the checker itself. Two things limit that:
+
+- Locally and on pushes, the reference commit's own copy of the checker runs
+  too.
+- For pull requests, `protection.yml` runs the base branch's checker, which
+  the pull request can't change. This is the one fully independent judge.
+
+### 1b. Fault injection: do the safeguards still catch faults?
+
+`npm run faults` (`tests/faults/fault-check.mjs`, about 30 minutes) copies the
+project into a temporary folder; your working tree is only read. It first runs
+every safeguard on the unchanged copy (control run). Then it applies each
+fault in `tests/faults/faults.mjs`, one at a time, and checks that the right
+safeguard fails **for the right reason**. Afterwards it restores the copy and
+checks it is byte-identical again.
+
+The faults cover:
+
+- removed authorization and ownership checks;
+- wrong API behaviour;
+- migration violations;
+- deleted, skipped or loosened tests;
+- lowered coverage;
+- relaxed access expectations;
+- weakened CI and `verify`;
+- registry, impact map and dependency-gate bypasses;
+- tampering with the checker and the justification log;
+- secrets;
+- two screen bugs.
+
+Results go to `coverage/faults/results.md`. When you fix a bug, add its fault
+to the list. The count of faults caught says those faults are caught; it
+**doesn't** say what share of all possible bugs the tests would catch.
 
 Type checking does not apply: the project is plain JavaScript.
 
@@ -75,6 +220,10 @@ The coverage report of the last full run is in `coverage/worker/summary.json`
 | Some browser tests | `npx playwright test journeys chat --project=desktop` | |
 | Dependency gate | `npm.cmd run audit` (asks the npm registry) | |
 | What a change can affect | `npm.cmd run impact` | seconds |
+| Protection check (vs the pushed reference) | `npm.cmd run protection` | ~5 s |
+| Secret scan | `npm.cmd run secrets` | ~1 s |
+| Fault injection (all / no browser faults / some) | `npm.cmd run faults`, `… -- --fast`, `… -- --only id1,id2` | ~30 min / ~25 min / varies |
+| Is the tree still the verified one? | `node scripts/verified-tree.mjs --status` | seconds |
 
 Everything runs locally. Workers tests use local D1 and R2 in a temporary
 folder. Browser tests start their own test site with fresh test data
@@ -130,21 +279,28 @@ npm.cmd run impact -- main       # everything on this branch that differs from m
 npm.cmd run impact -- src/components/ListingCard.jsx
 ```
 
-It prints, from `scripts/impact-map.mjs`:
+It prints:
 
-- which features the changed files belong to;
-- the Worker suites and browser specs to run first;
+- which features the changed files belong to (`scripts/impact-map.mjs`);
+- **which other files are reached through the real imports**
+  (`scripts/import-graph.mjs`). A changed file affects every file that imports
+  it, directly or through others. For example, `ListingCard` reaches the
+  catalog, home, member, wishlist **and event** pages. The router and entry
+  files are left out, because they import everything.
+- the Worker suites and browser specs of all those files, to run first;
 - what to look at by hand (pages, languages, sizes, themes).
 
-The map is checked: every tracked file in `worker/`, `shared/`, `src/`,
-`migrations/`, `scripts/`, `tests/` and `.github/` must match a rule, and
-every test the map names must exist. A new file without a rule fails the
-registry suite. Add the rule in the same change.
+Both parts are checked by the registry suite:
 
-The map is a starting point, not the whole picture. For shared code, also
-search for importers (`git grep -n "ListingCard" src`) and answer the
-CLAUDE.md §6 questions in the pull request. The pull-request template asks
-for this.
+- every file in `worker/`, `shared/`, `src/`, `migrations/`, `scripts/`,
+  `tests/` and `.github/` (tracked or new) must match a rule;
+- every test the map names must exist;
+- every local import must resolve, so the graph misses nothing.
+
+A new file without a rule fails. Add the rule in the same change.
+
+The report is a starting point, not the whole picture. Answer the CLAUDE.md §6
+questions in the pull request; the pull-request template asks for this.
 
 ## 5. Adding a feature without breaking others
 
@@ -230,6 +386,18 @@ Time Travel.
     `npm run verify`.
 - Do not add dependencies without need (CLAUDE.md §4). Never commit secrets,
   and never print environment values or database contents (AGENTS.md).
+- **`npm run secrets`** (`scripts/secret-scan.mjs`, in `verify` and CI) checks
+  tracked and new files. It never prints a value.
+  - **Real key formats** (GitHub, Resend, AWS, Stripe, Slack, Google, private
+    keys, JWTs) are refused everywhere, with no allowlist.
+  - **Generic assignments** (`*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `*API_KEY*`
+    = a long value) are refused unless that exact value in that exact file is
+    listed in `tests/protection/secret-allowlist.json`. An entry is the file,
+    the SHA-256 of the value, and why it is a test value. Today that's 29
+    fixed test values in the Worker suites and the local test site.
+  - A new value needs its own entry (`node scripts/secret-scan.mjs --suggest`
+    prints the hashes). Adding one is reported by the protection check.
+  - An entry that matches nothing fails the scan.
 
 ## 8. Investigating a failure
 
@@ -268,13 +436,22 @@ Time Travel.
 
 ## 10. GitHub settings to enable for `main` (owner)
 
-None of this was changed by an agent. Not checked yet: the repository is
-private and the agent had no signed-in GitHub access. Under Settings →
-Branches → add a rule (or a ruleset) for `main`:
+None of this was changed by an agent. Checked read-only on 2026-12-08:
+
+- `main` has no branch protection and no rulesets.
+- GitHub's Rulesets page says rules "won't be enforced on this private
+  repository" on the current plan. According to GitHub's documentation, GitHub
+  Pro (personal account) allows classic branch protection on private
+  repositories; this was not tried.
+- Dependabot and the dependency graph are off.
+
+Once the plan allows it, under Settings → Branches add a rule (or a ruleset)
+for `main`:
 
 1. **Require a pull request before merging** (no direct pushes to `main`).
-2. **Require status checks to pass**, with the check **`CI result`**. Also
-   tick "Require branches to be up to date before merging".
+2. **Require status checks to pass**, with the checks **`CI result`** and
+   **`Protection (trusted checker)`**. Also tick "Require branches to be up to
+   date before merging".
 3. **Do not allow bypassing the above settings** (also for administrators).
 4. **Block force pushes** and **block deletion** of `main`.
 5. Optional: **require conversation resolution** before merging; at least 1
@@ -293,7 +470,16 @@ Also (Settings → Code security): turn on **Dependabot alerts** and
 - Follow section 3 for bugs and section 5 for features. A fix is done only
   when `npm run verify` passes, the page was looked at, and the checklist row
   exists. Anything not verified is reported as **unverified**.
-- When you add a gate or a test, prove it fails on purpose first, in a
-  throw-away copy (as done for every gate on 8 Dec 2026; see the handover).
+- When you add a gate or a test, prove it fails on purpose first: add a fault
+  for it to `tests/faults/faults.mjs` and run
+  `npm run faults -- --only <id>` (throw-away copy, never your folder).
+- **Never weaken a safeguard to get a green run.** If `npm run protection`
+  flags a change you made on purpose (e.g. a test updated for an intended
+  behaviour change):
+  - add one entry per flagged line to `tests/protection/changes.json`, with
+    the honest reason;
+  - say so in your report, so the owner reviews it;
+  - never edit or remove old entries;
+  - never pick a different reference to make the check pass.
 - Never push, deploy, run `--remote` database commands, or change GitHub or
   Cloudflare settings without the owner's explicit OK.

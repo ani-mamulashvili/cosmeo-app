@@ -1,0 +1,62 @@
+# Protection check by a TRUSTED checker (P1.1, docs/BUG_PREVENTION_ROADMAP.md).
+#
+# For a pull request, GitHub runs this file as it is on the BASE branch
+# (pull_request_target), not as the pull request has it. So the checker that
+# judges a pull request comes from the base branch: a pull request can't
+# weaken a safeguard and, in the same change, weaken or switch off the check.
+#
+# Safety: the pull request's files are only READ by the base branch's checker
+# (tests/protection/inventory.mjs reads text, it imports nothing from the pull
+# request, and refuses symbolic links). Nothing from the pull request is
+# installed or executed, no secret is used, the token is read-only, and
+# neither checkout keeps the token on disk (persist-credentials: false).
+#
+# For branch protection on main, require this check ("Protection (trusted
+# checker)") as well as "CI result" (ci.yml).
+name: Protection (trusted)
+
+on:
+  pull_request_target:
+
+permissions:
+  contents: read
+
+jobs:
+  protection:
+    name: Protection (trusted checker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # No credentials are stored in either checkout: even if something in the
+      # pull request made the checker read a file outside it, there is no
+      # token on disk to read. (The checker also refuses symbolic links.)
+      - name: Check out the base branch (the trusted checker)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+
+      - name: Check out the pull request (read only, never run)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the trusted copy's dependencies (no install scripts)
+        working-directory: trusted
+        run: npm ci --ignore-scripts
+
+      - name: Run the base branch's checker on the pull request
+        working-directory: trusted
+        run: |
+          if [ ! -f tests/protection/check.mjs ]; then
+            echo "The base branch has no protection checker yet: nothing to compare with."
+            exit 0
+          fi
+          node tests/protection/check.mjs --base-dir . --current-dir ../pr --nested
