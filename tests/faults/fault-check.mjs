@@ -129,6 +129,9 @@ const DETECTORS = {
   messages: () => worker("messages.test.mjs"),
   marketplace: () => worker("marketplace.test.mjs"),
   "protection-suite": () => worker("protection.test.mjs"),
+  "frontend-lib": () => worker("frontend-lib.test.mjs"),
+  "frontend-app": () => worker("frontend-app.test.mjs"),
+  leaks: () => worker("leaks.test.mjs"),
   community: () => worker("community.test.mjs"),
   migrations: () => worker("migrations.test.mjs"),
   registry: () => worker("regression-registry.test.mjs"),
@@ -141,7 +144,9 @@ function runDetector(name) {
   let cmd, cmdArgs, timeout, env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "" };
   if (name.startsWith("e2e:")) {
     cmd = process.execPath;
-    cmdArgs = [path.join(COPY, "node_modules/@playwright/test/cli.js"), "test", `${name.slice(4)}.spec.mjs`, "--project=desktop", "--reporter=line"];
+    // "e2e:<spec>" runs at desktop size, "e2e:<spec>@phone" at the 360 px phone size.
+    const [spec, size = "desktop"] = name.slice(4).split("@");
+    cmdArgs = [path.join(COPY, "node_modules/@playwright/test/cli.js"), "test", `${spec}.spec.mjs`, `--project=${size}`, "--reporter=line"];
     timeout = 600_000;
     env = { ...env, E2E_PORT: "8841" };
   } else {

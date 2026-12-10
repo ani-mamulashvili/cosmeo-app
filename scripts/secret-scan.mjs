@@ -45,7 +45,20 @@ const GENERIC = /\b\w*(?:secret|token|password|passwd|api[_-]?key|private[_-]?ke
 const PLACEHOLDER = /^(?:https?:\/\/|\$\{|process\.env|<|x{6,}|\*{6,}|your[_-]|change[_-]?me|example|placeholder|REDACTED)/i;
 const hashOf = (v) => crypto.createHash("sha256").update(v).digest("hex");
 
-const allow = JSON.parse(fs.readFileSync(path.join(DIR, "tests/protection/secret-allowlist.json"), "utf8")).allowed;
+const allowAll = JSON.parse(fs.readFileSync(path.join(DIR, "tests/protection/secret-allowlist.json"), "utf8")).allowed;
+// Narrow scope (Phase 2 review, 2026-12-10): an entry may only cover a
+// TEST-ONLY file (the Worker test suites, the browser tests, the local test
+// site's data), never application code or configuration, and must give a real
+// reason. Any other entry is refused, so the allowlist can't hide a credential
+// in worker/, src/, scripts/ or a config file, even with its exact hash.
+const TEST_ONLY_FILE = /^(?:tests\/(?:worker|e2e)\/[\w.-]+\.(?:test|spec)\.mjs|scripts\/test-site-data\.mjs)$/;
+const entryProblem = (a) =>
+  !TEST_ONLY_FILE.test(String(a.file)) ? "is not for a test-only file"
+  : !/^[0-9a-f]{64}$/.test(String(a.sha256)) ? "has no valid SHA-256"
+  : String(a.why || "").trim().length < 30 || /\bTODO\b/i.test(a.why) ? "has no real reason (at least 30 characters, no TODO)"
+  : null;
+const refusedEntries = allowAll.filter(entryProblem);
+const allow = allowAll.filter((a) => !entryProblem(a));
 const allowed = (f, h) => allow.some((a) => a.file === f && a.sha256 === h);
 const SKIP = /\.(png|jpe?g|webp|gif|ico|woff2?|ttf|otf|pdf|zip|gz|mp4|heic)$|^package-lock\.json$/;
 
@@ -71,9 +84,10 @@ for (const f of files) {
 }
 // Entries that match nothing any more must be removed (no stale permissions).
 for (const a of allow) if (!used.has(`${a.file} ${a.sha256}`)) findings.push(`${a.file}  allowlist entry ${a.sha256.slice(0, 12)}… matches nothing: remove it`);
+for (const a of refusedEntries) findings.push(`${a.file}  allowlist entry ${String(a.sha256).slice(0, 12)}… refused: it ${entryProblem(a)}`);
 
 if (suggest) { console.log(JSON.stringify([...suggestions.values()], null, 2)); process.exit(0); }
-console.log(`Secret scan: ${files.length} files, ${allow.length} allowlisted test values.`);
+console.log(`Secret scan: ${files.length} files, ${allow.length} allowlisted test values (test-only files).`);
 if (findings.length) {
   console.log(`\nPOSSIBLE SECRETS (${findings.length}); values are not shown:`);
   for (const x of findings) console.log("  - " + x);

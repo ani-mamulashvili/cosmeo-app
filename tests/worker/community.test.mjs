@@ -211,6 +211,27 @@ await test("N1b", "notification linking to a listing: link kept while it can be 
   const n = await get(); assert.equal(n.link, null); assert.equal(n.link_gone, true);
 });
 
+// Bug N14 (found 9 Dec 2026 by browser journey J5): the "your listing is
+// hidden" notice linked to the listing, but the link was removed at once
+// (the listing is hidden), although its seller can still open it.
+await test("N1c", "the seller's own hidden or switched-off listing keeps its notification link; other members' links still close", async () => {
+  await resetDb();
+  const a = await userWithToken("alice"); const seller = await userWithToken("seller");
+  const l = await listingOf(seller);
+  for (const who of [a, seller]) await exec("INSERT INTO notifications (user_id, type, message_en, link) VALUES (?1, 'listing_hidden', 'x', ?2)", who.id, `/item/${l.id}`);
+  const linkFor = async (who) => (await call("GET", "/api/notifications", undefined, who.token)).body[0];
+  await exec("UPDATE listings SET is_flagged = 1 WHERE id = ?1", l.id);
+  assert.equal((await call("GET", `/api/listings/${l.id}`, undefined, seller.token)).status, 200, "the seller can open the hidden listing");
+  assert.equal((await linkFor(seller)).link, `/item/${l.id}`, "so the seller's link is kept");
+  assert.equal((await linkFor(seller)).link_gone, undefined);
+  assert.equal((await linkFor(a)).link, null, "another member's link closes");
+  await exec("UPDATE listings SET is_flagged = 0, is_active = 0 WHERE id = ?1", l.id);
+  assert.equal((await linkFor(seller)).link, `/item/${l.id}`, "switched off by the seller: still the seller's own");
+  assert.equal((await linkFor(a)).link_gone, true);
+  await exec("UPDATE listings SET status = 'deleted' WHERE id = ?1", l.id);
+  assert.equal((await linkFor(seller)).link_gone, true, "deleted: gone for the seller too");
+});
+
 await test("N1", "notifications: own only, newest first, is_read boolean, max 50; mark read / dismiss only your own (others 404); bad id 400", async () => {
   await resetDb();
   const a = await userWithToken("alice"); const b = await userWithToken("bob");

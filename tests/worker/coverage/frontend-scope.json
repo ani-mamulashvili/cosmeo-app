@@ -1,0 +1,25 @@
+{
+  "_comment": "Frontend line-coverage scope (tests/worker/coverage/report.mjs). 'measured': src/lib modules the Node suites import directly, so V8 line counts map 1:1 to the source. 'notMeasured': every other src/lib file, with the reason. Every src/lib file must be in one of the two lists. Components and pages (src/components, src/pages) are not line-measured at all: the browser tests and tests/worker/frontend-app.test.mjs cover their behaviour. Moving a file from measured to notMeasured is reported by the protection check.",
+  "measured": [
+    "src/lib/access.js",
+    "src/lib/chatMessages.js",
+    "src/lib/dates.js",
+    "src/lib/device.js",
+    "src/lib/events.js",
+    "src/lib/memberName.js",
+    "src/lib/navHistory.js",
+    "src/lib/serverMessages.js"
+  ],
+  "notMeasured": {
+    "src/lib/api.js": "needs Vite (@/ imports, import.meta.env); behaviour tested through Vite's loader in frontend-app.test.mjs V1-V3, where V8 lines can't be mapped back to the source",
+    "src/lib/payNow.js": "needs Vite (@/ imports); behaviour tested in frontend-app.test.mjs V4 (payment redirect guard)",
+    "src/lib/imageUtils.js": "needs Vite and browser image APIs (canvas, createImageBitmap); the pure parts are tested in frontend-app.test.mjs V5, the rest by the sell-form browser journey",
+    "src/lib/authStyles.js": "class-name strings that depend on the React theme context; nothing to compute",
+    "src/lib/textDissolve.js": "a DOM animation; only meaningful in a real browser",
+    "src/lib/utils.js": "a one-line wrapper around the clsx and tailwind-merge packages; counting it would only inflate the number",
+    "src/lib/brand.js": "constants only (colours, logo geometry); counting it would only inflate the number",
+    "src/lib/contact.js": "a constant (the contact address); counting it would only inflate the number",
+    "src/lib/inviteSession.js": "a single storage-key constant; counting it would only inflate the number",
+    "src/lib/motion.js": "animation constants only; counting it would only inflate the number"
+  }
+}

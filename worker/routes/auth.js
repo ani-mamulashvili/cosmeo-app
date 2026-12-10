@@ -316,7 +316,12 @@ export function createAuthRoutes() {
     if (reason) return refuse(reason, user.id);
     if (password.length < ADMIN_MIN_PASSWORD_LENGTH) return refuse("short_password", user.id);
     await logAdminAuth(c, { event: "login_success", userId: user.id, email: normalisedEmail });
-    return c.json({ user: shapeUser(user), token: await generateToken(c.env, user, "admin") });
+    // The same account fields as an ordinary sign-in (ME_COLUMNS), never the
+    // full row loaded above for the checks: a full row also carried internal
+    // fields (email_canonical, and any column added later), relying on
+    // shapeUser() to remove them (bug N13, 2026-12-09, leaks.test.mjs K1).
+    const me = await readMe(c.env.DB, user.id);
+    return c.json({ user: shapeUser(me), token: await generateToken(c.env, user, "admin") });
   });
 
   // POST /api/auth/admin/logout — ends this admin session AND every other
