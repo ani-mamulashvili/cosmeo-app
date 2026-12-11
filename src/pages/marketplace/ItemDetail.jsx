@@ -21,7 +21,7 @@ import AccountTypeBadge from "@/components/AccountTypeBadge";
 import MemberSince from "@/components/MemberSince";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { payNow } from "@/lib/payNow";
-import { canGoBackInApp } from "@/lib/navHistory";
+import { useGoBack } from "@/hooks/useGoBack";
 import { formatEventDates } from "@/lib/events";
 import { ImageGallery } from "@/pages/marketplace/item/ImageGallery";
 import { CONDITION_KEYS, labelFor } from "@/pages/marketplace/item/detailParts";
@@ -36,6 +36,7 @@ export default function ItemDetail() {
   const { user, payments } = useAuth();
   const [paying, setPaying] = useState(false);
   const [, setLocation] = useLocation();
+  const goBack = useGoBack("/browse");
 
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -71,19 +72,13 @@ export default function ItemDetail() {
     if (id) fetchListing();
   }, [id, reloadKey]);
 
-  // "Back" leaves the site when the item was opened from a shared link, so
-  // then go to the catalog instead.
-  const goBack = () => {
-    if (canGoBackInApp()) window.history.back();
-    else setLocation("/browse");
-  };
 
   if (loading) {
     return (
       <div className="min-h-full bg-background animate-pulse">
         <div className="mx-auto w-full max-w-6xl px-4 pt-4 lg:px-8 lg:pt-8">
           <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10">
-            <div className="w-full aspect-square sm:aspect-[4/5] rounded-3xl bg-muted" />
+            <div className="w-full aspect-[4/3] lg:aspect-[4/5] rounded-3xl bg-muted" />
             <div className="mt-5 lg:mt-0 space-y-4">
               <div className="h-8 bg-muted rounded-full w-2/3" />
               <div className="h-4 bg-muted rounded-full w-1/2" />
@@ -312,39 +307,17 @@ export default function ItemDetail() {
       </div>
     )
   ) : (
-    // N3: as above — labels may wrap, buttons stack when they can't fit.
-    <div className="flex flex-wrap gap-3">
-      {listing.is_for_rent && listing.rent_price && (
-        <Button
-          className="flex-1 h-14 rounded-2xl bg-secondary/10 border-2 border-secondary text-secondary hover:bg-secondary/20 hover:text-secondary"
-          variant="outline"
-          onClick={openChat}
-        >
-          <div className="flex flex-col items-center">
-            <span className="text-[11px] font-bold opacity-80 uppercase tracking-wide">{t("rentDay")}</span>
-            <span className="font-black text-base"><Price value={listing.rent_price} /><span className="text-xs font-bold opacity-70">{t("perDay")}</span></span>
-          </div>
-        </Button>
-      )}
-      {listing.is_for_sale && listing.price && (
-        <Button
-          className="flex-[2] h-auto min-h-14 whitespace-normal text-center leading-tight rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
-          onClick={openChat}
-        >
-          <MessageCircle className="h-5 w-5 mr-1.5" />
-          {t("messageSeller")}
-        </Button>
-      )}
-      {!listing.is_for_sale && listing.is_for_rent && !listing.rent_price && (
-        <Button
-          className="flex-1 h-auto min-h-14 whitespace-normal text-center leading-tight rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
-          onClick={openChat}
-        >
-          <MessageCircle className="h-5 w-5 mr-1.5" />
-          {t("messageSeller")}
-        </Button>
-      )}
-    </div>
+    // P6: one "message the seller" button for every listing a buyer can
+    // contact (for sale, for rent or both). Rent-only listings used to get only
+    // a box repeating the rent price; the prices are in the row above.
+    // N3: the label may wrap to two lines on small phones.
+    <Button
+      className="w-full h-auto min-h-14 whitespace-normal text-center leading-tight rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
+      onClick={openChat}
+    >
+      <MessageCircle className="h-5 w-5 mr-1.5" />
+      {t("messageSeller")}
+    </Button>
   );
 
   return (
@@ -386,17 +359,19 @@ export default function ItemDetail() {
 
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
 
-        {/* ── Two-column hero: gallery (left, ~58%) + sticky info panel (right) ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] lg:gap-10 xl:gap-14">
+        {/* ── Gallery on the left; on the right the info card and, right under it,
+            the details (P8: they used to sit below everything, leaving an empty
+            area under the card). Phones: gallery, card, details. ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] lg:grid-rows-[auto_1fr] lg:gap-x-10 xl:gap-x-14 lg:items-start">
 
-          {/* LEFT — image gallery */}
-          <div>
+          {/* LEFT — image gallery (both rows) */}
+          <div data-testid="item-gallery" className="lg:row-span-2">
             <ImageGallery images={images} title={listing.title} isSold={isSold} />
           </div>
 
-          {/* RIGHT — sticky listing info panel */}
+          {/* RIGHT — listing info card */}
           <div className="mt-5 lg:mt-0">
-            <div className="lg:sticky lg:top-6 rounded-3xl bg-card/70 backdrop-blur-md border border-border/40 card-shadow p-5 sm:p-6 space-y-5">
+            <div data-testid="item-card" className="rounded-3xl bg-card/70 backdrop-blur-md border border-border/40 card-shadow p-5 sm:p-6 space-y-5">
 
               {/* Badges */}
               <div className="flex items-center gap-2 flex-wrap">
@@ -469,35 +444,8 @@ export default function ItemDetail() {
                 )}
               </div>
 
-              {/* Seller profile preview + trust indicators */}
-              <Link
-                href={`/u/${encodeURIComponent(listing.seller_username || "")}`}
-                className="flex items-center gap-3 p-3 rounded-2xl bg-muted/40 border border-border/30 hover:bg-muted/70 transition-colors"
-                data-testid="seller-link"
-              >
-                <Avatar className="h-11 w-11 border-2 border-primary/20 shrink-0">
-                  <AvatarImage src={listing.seller_avatar} />
-                  <AvatarFallback className="bg-primary/10 text-primary font-black">{sellerInitial}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-1">
-                  {/* Name + badges wrap instead of cutting the badge off */}
-                  <p className="font-extrabold text-foreground text-sm leading-tight flex items-center gap-x-1.5 gap-y-1 flex-wrap min-w-0">
-                    <span className="truncate max-w-full">{listing.seller_username}</span>
-                    {listing.seller_is_verified && <VerifiedBadge size={14} />}
-                    <AccountTypeBadge type={listing.seller_account_type} />
-                  </p>
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mt-0.5">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    <span className="text-foreground">{listing.seller_rating ? Number(listing.seller_rating).toFixed(1) : t("newSeller")}</span>
-                    {listing.seller_review_count > 0 && <span>({t("pr_reviews_count", { count: listing.seller_review_count })})</span>}
-                  </div>
-                  <MemberSince createdAt={listing.seller_created_at} sales={listing.seller_sales} className="mt-0.5" />
-                </div>
-                <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
-              </Link>
-
               {/* Price */}
-              <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-3 flex-wrap" data-testid="item-price">
                 {listing.is_for_sale && listing.price && (
                   <div className="flex flex-col">
                     <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">{t("priceLabel")}</span>
@@ -522,12 +470,45 @@ export default function ItemDetail() {
                 <Link href="/terms" className="font-bold text-primary hover:underline">{t("id_safety_tips")}</Link>
               </p>
 
+              {/* Seller profile preview + trust indicators. After the price and the
+                  button (P7): on phones those come first, on the first screen. */}
+              <Link
+                href={`/u/${encodeURIComponent(listing.seller_username || "")}`}
+                className="flex items-center gap-3 p-3 rounded-2xl bg-muted/40 border border-border/30 hover:bg-muted/70 transition-colors"
+                data-testid="seller-link"
+              >
+                <Avatar className="h-11 w-11 border-2 border-primary/20 shrink-0">
+                  <AvatarImage src={listing.seller_avatar} />
+                  <AvatarFallback className="bg-primary/10 text-primary font-black">{sellerInitial}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  {/* Name + badges wrap instead of cutting the badge off */}
+                  <p className="font-extrabold text-foreground text-sm leading-tight flex items-center gap-x-1.5 gap-y-1 flex-wrap min-w-0">
+                    <span className="truncate max-w-full">{listing.seller_username}</span>
+                    {listing.seller_is_verified && <VerifiedBadge size={14} />}
+                    <AccountTypeBadge type={listing.seller_account_type} />
+                  </p>
+                  {/* No reviews yet: no star row, the same as listing cards
+                      (no "new seller" label; "New member" below covers new accounts). */}
+                  {listing.seller_rating ? (
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mt-0.5" data-testid="seller-rating">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      <span className="text-foreground">{Number(listing.seller_rating).toFixed(1)}</span>
+                      {listing.seller_review_count > 0 && <span>({t("pr_reviews_count", { count: listing.seller_review_count })})</span>}
+                    </div>
+                  ) : null}
+                  <MemberSince createdAt={listing.seller_created_at} sales={listing.seller_sales} className="mt-0.5" />
+                </div>
+                <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
+              </Link>
             </div>
           </div>
-        </div>
 
-        {/* ── Below-the-fold sections (item/ListingDetails.jsx) ── */}
-        <ListingDetails listing={listing} />
+          {/* RIGHT, under the card — the details (item/ListingDetails.jsx) */}
+          <div className="lg:col-start-2">
+            <ListingDetails listing={listing} />
+          </div>
+        </div>
       </div>
 
       {/* ── Quick chat with the seller (item/QuickChat.jsx) ── */}

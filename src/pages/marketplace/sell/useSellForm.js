@@ -1,6 +1,7 @@
 // Sell form: all of the form's data and logic (photo uploads, checks,
 // publishing). The step components only display it; see SellForm.jsx.
 import { useState, useRef, useEffect } from "react";
+import { useGoBack } from "@/hooks/useGoBack";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,6 +11,7 @@ import { api } from "@/lib/api";
 import { MAX_IMAGES_PER_LISTING } from "@/lib/imageUtils";
 import { useTranslation } from "react-i18next";
 import { validateListingTitle } from "../../../../shared/titleValidation.js";
+import { hasTooManyDecimals } from "../../../../shared/price.js";
 import { CATEGORIES } from "./sellOptions";
 import { useAuth } from "@/hooks/useAuth";
 import { loadDraft, saveDraft, clearDraft } from "./sellDraft";
@@ -22,6 +24,7 @@ import { payNow } from "@/lib/payNow";
 export function useSellForm({ editId = null, extra = false, initialEventId = null } = {}) {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const leaveForm = useGoBack("/home");
   const { t } = useTranslation();
 
   const detailsSchema = z.object({
@@ -160,14 +163,16 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
   const rentPriceRef = useRef(null);
   const listingTypeRef = useRef(null);
 
-  // "missing" | "invalid" | "" for a price-like input.
+  // "missing" | "invalid" | "decimals" | "" for a price-like input.
+  // "decimals": more than 2 after the point (P17; the server refuses it too).
   const priceProblem = (raw) => {
     if (raw === "" || raw === null || raw === undefined) return "missing";
     const num = Number(raw);
-    return !Number.isFinite(num) || num <= 0 ? "invalid" : "";
+    if (!Number.isFinite(num) || num <= 0) return "invalid";
+    return hasTooManyDecimals(num) ? "decimals" : "";
   };
   const validatePriceValue = (raw) =>
-    ({ missing: t("sl_err_price_missing"), invalid: t("sl_err_price_invalid") })[priceProblem(raw)] || "";
+    ({ missing: t("sl_err_price_missing"), invalid: t("sl_err_price_invalid"), decimals: t("sl_err_price_decimals") })[priceProblem(raw)] || "";
 
   const scrollToAndFocus = (ref) => {
     ref?.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
@@ -435,7 +440,7 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
       const rErrors = {};
       const depositProblem = priceProblem(depositAmount);
       if (depositProblem) {
-        rErrors.deposit = depositProblem === "missing" ? t("sl_err_deposit_missing") : t("sl_err_deposit_invalid");
+        rErrors.deposit = { missing: t("sl_err_deposit_missing"), decimals: t("sl_err_price_decimals") }[depositProblem] || t("sl_err_deposit_invalid");
       }
       if (!rentalDuration) {
         rErrors.duration = t("sl_err_duration_missing");
@@ -615,7 +620,7 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
     INCLUDED_ITEM_OPTIONS, CONDITION_OPTIONS, DELIVERY_OPTIONS, toggleIncludedItem, uploadedImages,
     uploadErrors, imageError, uploading, submitting, success, isUploading, priceErrors,
     setPriceErrors, listingTypeError, setListingTypeError, salePriceRef, rentPriceRef,
-    listingTypeRef, fileInputRef, register, getValues, errors, STEP_LABELS, goNext, goBack,
+    listingTypeRef, fileInputRef, register, getValues, errors, STEP_LABELS, goNext, goBack, leaveForm,
     handleFileSelect, removeImage, moveImage, makeCover, onPublish, activeCat, editId, loadingEdit,
     draftRestored, discardDraft,
   };

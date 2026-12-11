@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { Search, SlidersHorizontal, X, ArrowUpDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import HeaderControls from "@/components/HeaderControls";
 import Price, { LariAdornment } from "@/components/Price";
 import { BRAND_OPTIONS } from "@/pages/marketplace/sell/sellOptions";
 import ListingCardSkeleton from "@/components/ListingCardSkeleton";
+import BottomSheet from "@/components/BottomSheet";
 
 // Standard sizes buyers can filter by (the same as in the Sell form).
 const FILTER_SIZES = ["XS", "S", "M", "L", "XL", "2XL"];
@@ -71,8 +72,9 @@ export default function Browse() {
     { id: "sale",     label: t("forSale")  },
     { id: "under50",  label: t("under50")  },
     { id: "ships",    label: t("filter_ships") },
-    { id: "costumes", label: t("costumes") },
-    { id: "props",    label: t("props")    },
+    // The same names as everywhere else (C11).
+    { id: "costumes", label: t("cat_outfit") },
+    { id: "props",    label: t("cat_prop")   },
   ];
 
   useEffect(() => {
@@ -173,8 +175,8 @@ export default function Browse() {
     <div className="flex flex-col min-h-full bg-background">
 
       {/* ── Sticky header ──────────────────────────────────────────── */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pb-4 pt-12 md:pt-6 px-4 rounded-b-3xl" style={{ boxShadow: "0 4px 20px rgba(93,77,186,0.05)" }}>
-        <div className="md:max-w-6xl md:mx-auto">
+      <div className="page-header" data-page-header>
+        <div className="page-col-wide">
         <div className="flex items-center justify-between gap-2 mb-5">
           <h1 className="type-title text-foreground min-w-0 truncate max-[339px]:text-lg">{t("discover")}</h1>
           <HeaderControls />
@@ -236,7 +238,7 @@ export default function Browse() {
       </div>
 
       {/* ── Grid ──────────────────────────────────────────────────── */}
-      <div className="flex-1 p-4 pt-6 md:max-w-6xl md:mx-auto md:w-full">
+      <div className="flex-1 p-4 pt-6 page-col-wide">
         <div className="flex items-center justify-between gap-3 mb-4 px-1">
           {loadFailed && !loading ? <span /> : (
             <p className="text-sm text-muted-foreground font-bold">
@@ -303,29 +305,7 @@ export default function Browse() {
       {/* ── Filter Sheet ──────────────────────────────────────────── */}
       <AnimatePresence>
         {filterOpen && (
-          <>
-            <motion.div
-              key="filter-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setFilterOpen(false)}
-              className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50"
-            />
-
-            <motion.div
-              key="filter-sheet"
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 30, stiffness: 300 }}
-              className="fixed bottom-0 left-0 right-0 max-w-[430px] md:max-w-lg mx-auto z-50 bg-card rounded-t-[2rem] shadow-2xl"
-            >
-              {/* Handle */}
-              <div className="flex justify-center pt-3 pb-1">
-                <div className="w-10 h-1.5 rounded-full bg-muted-foreground/20" />
-              </div>
-
+            <BottomSheet key="filter-sheet" onClose={() => setFilterOpen(false)} label={t("filterTitle")}>
               <div className="px-6 pt-2 pb-10">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-6">
@@ -444,8 +424,7 @@ export default function Browse() {
                   </Button>
                 </div>
               </div>
-            </motion.div>
-          </>
+            </BottomSheet>
         )}
       </AnimatePresence>
     </div>

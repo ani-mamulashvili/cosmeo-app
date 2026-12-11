@@ -1,10 +1,11 @@
 import { useForm } from "react-hook-form";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { useGoBack } from "@/hooks/useGoBack";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, MapPin, Check, Camera } from "lucide-react";
-import { useLocation } from "wouter";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ const PROFILE_FORM = "settings-profile-form";
 export default function Settings() {
   const { user, setUser } = useAuth();
   const { toast } = useToast();
-  const [, setLocation] = useLocation();
+  const goBackOrLeave = useGoBack("/profile");
   const [saved, setSaved] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const { t } = useTranslation();
@@ -138,17 +139,18 @@ export default function Settings() {
     <div className="flex flex-col min-h-full bg-background pb-28">
 
       {/* ── Sticky header ─────────────────────────────────────────── */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 pb-4 px-5 border-b border-border/20">
-        <div className="flex items-center gap-3 md:max-w-2xl md:mx-auto">
+      <div className="page-header" data-page-header>
+        <div className="flex items-center gap-3 page-col-narrow">
           <button
             type="button"
-            onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/profile")}
+            onClick={goBackOrLeave}
             aria-label={t("goBack")}
             className="h-11 w-11 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
           <h1 className="type-title text-foreground flex-1">{t("editProfile")}</h1>
+          <span className="md:hidden"><LanguageSwitcher /></span>
         </div>
       </div>
 
@@ -158,7 +160,7 @@ export default function Settings() {
           (Account security's password form) and a form inside a form is
           invalid: "Save password" just reloaded the page (bug B1). */}
       <form id={PROFILE_FORM} onSubmit={handleSubmit(onSubmit)} hidden />
-      <div className="flex flex-col gap-5 p-5 pt-6 md:max-w-2xl md:mx-auto md:w-full">
+      <div className="flex flex-col gap-5 p-4 pt-6 page-col-narrow">
 
         {/* ── Avatar ───────────────────────────────────────────────── */}
         <div className="flex flex-col items-center gap-2 py-3">

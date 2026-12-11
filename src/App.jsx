@@ -5,14 +5,17 @@ import { motion } from "framer-motion";
 import { SETTLE } from "@/lib/motion";
 import { Toaster } from "@/components/ui/toaster";
 import BottomNav from "@/components/BottomNav";
+import UnreadBadge from "@/components/UnreadBadge";
+import { MAIN_NAV, isNavActive } from "@/lib/mainNav";
+import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 import WaitlistLanding from "@/pages/info/WaitlistLanding";
 import { INVITE_CODE_KEY } from "@/lib/inviteSession";
 import { setPageTitle, setHomeTitle, usePageTitle } from "@/hooks/usePageTitle";
 import { AuthProvider } from "@/context/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
-import NotificationBell from "@/components/NotificationBell";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationBell from "@/components/NotificationBell";
 import RestrictedScreen from "@/components/RestrictedScreen";
 import Logo from "@/components/Logo";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -134,7 +137,9 @@ const PAGE_TITLE_KEYS = [
 // (NotFound) sets its own too.
 const OWN_TITLE_PREFIXES = ["/item/", "/u/", "/events/", "/payment/"];
 
-const HIDE_BOTTOM_NAV_EXTRA = ["/chat/", "/terms", "/item/", "/admin", "/"];
+// The one list of pages without the phone tab bar (BottomNav has none of its
+// own). "/sell" is a prefix: it covers a new listing and editing one (C2).
+const HIDE_BOTTOM_NAV_EXTRA = ["/chat/", "/terms", "/item/", "/sell", "/admin", "/"];
 
 // Routes where the page renders its own LanguageSwitcher — suppress the
 // floating mobile one to avoid duplication.  Prefix-matched for /settings/*.
@@ -258,17 +263,14 @@ function NotFound() {
 
 // ── Desktop top navigation bar ────────────────────────────────────────────────
 // Visible on md+ screens for every non-auth route (including /terms).
-function DesktopNav() {
+function DesktopNav({ unread = 0 }) {
   const [location] = useLocation();
   const { user, isAdminSession } = useAuth();
   const { t } = useTranslation();
 
+  // The same pages and order as the phone tab bar (src/lib/mainNav.js, C4).
   const links = [
-    { href: "/home",     labelKey: "home"     },
-    { href: "/browse",   labelKey: "browse"   },
-    { href: "/events",   labelKey: "events_title", testId: "nav-events" },
-    { href: "/sell",     labelKey: "sell"     },
-    { href: "/messages", labelKey: "nav_messages_short" },
+    ...MAIN_NAV,
     // Only during an admin session (signed in through the admin gate).
     ...(user?.is_admin && isAdminSession ? [{ href: "/admin", labelKey: "adminPanel", testId: "nav-admin" }] : []),
   ];
@@ -281,19 +283,22 @@ function DesktopNav() {
     >
       <Logo size="md" />
 
-      <nav data-lang-fade className="flex items-center gap-3 xl:gap-6 flex-1 min-w-0 overflow-x-auto no-scrollbar">
+      <nav data-lang-fade data-testid="desktop-nav" className="flex items-center gap-3 xl:gap-6 flex-1 min-w-0 overflow-x-auto no-scrollbar">
         {links.map(l => {
-          const isActive = location === l.href || (l.href !== "/" && location.startsWith(l.href));
+          const isActive = isNavActive(l.href, location);
           return (
             <Link
               key={l.href}
               href={l.href}
-              data-testid={l.testId}
+              data-testid={l.testId && `desktop-${l.testId}`}
               className={`relative shrink-0 whitespace-nowrap py-2 text-[13px] xl:text-sm font-bold transition-[color,transform] duration-200 ease-out hover:-translate-y-px motion-reduce:hover:translate-y-0 ${
                 isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {t(l.labelKey)}
+              <span className="inline-flex items-center gap-1.5">
+                {t(l.labelKey)}
+                {l.unread && <UnreadBadge count={unread} />}
+              </span>
               {/* One underline that slides to the active link. */}
               {isActive && (
                 <motion.span
@@ -309,6 +314,8 @@ function DesktopNav() {
       </nav>
 
       <div className="flex items-center gap-2 xl:gap-4 shrink-0">
+        {/* Language, day/night, bell, avatar (C6). Phones have day/night on the
+            profile page instead (owner's decision: the header stays short there). */}
         <LanguageSwitcher />
         <ThemeToggle />
         {user && <NotificationBell />}
@@ -339,6 +346,8 @@ function AppShell() {
   usePrefetchPages();
   const [location] = useLocation();
   const { user } = useAuth();
+  // One unread-messages check for both menus (C5).
+  const unread = useUnreadMessages();
   const { t, i18n } = useTranslation();
 
   // Auth routes hide everything (desktop nav, bottom nav, floating lang switcher).
@@ -385,7 +394,7 @@ function AppShell() {
   return (
     <div className="flex justify-center bg-background min-h-[100dvh] w-full">
       {/* Desktop nav — hidden on auth/onboarding/standalone/waitlist routes */}
-      {!isAuthRoute && !isOnboardingRoute && !isStandaloneRoute && !isWaitlist && <DesktopNav />}
+      {!isAuthRoute && !isOnboardingRoute && !isStandaloneRoute && !isWaitlist && <DesktopNav unread={unread} />}
 
       <div className={[
         "flex flex-col w-full relative bg-background",
@@ -457,7 +466,7 @@ function AppShell() {
           </ErrorBoundary>
         </div>
 
-        {!hideBottomNav && <BottomNav />}
+        {!hideBottomNav && <BottomNav unread={unread} />}
         <Toaster />
       </div>
     </div>

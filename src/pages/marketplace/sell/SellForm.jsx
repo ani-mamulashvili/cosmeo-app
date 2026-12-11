@@ -15,7 +15,7 @@ import { PriceStep } from "./PriceStep";
 export function SellForm({ editId = null, extra = false, initialEventId = null }) {
   const form = useSellForm({ editId, extra, initialEventId });
   const {
-    setLocation, t, step, direction, success, isUploading, STEP_LABELS, goNext, goBack, loadingEdit,
+    t, step, direction, success, isUploading, STEP_LABELS, goNext, goBack, leaveForm, loadingEdit,
   } = form;
 
   // Each step starts at the top (the next step's heading was hidden under the
@@ -71,11 +71,11 @@ export function SellForm({ editId = null, extra = false, initialEventId = null }
     <div className="flex flex-col h-full bg-background">
 
       {/* ── Sticky header ──────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-11 pb-4 px-5 border-b border-border/20">
-        <div className="md:max-w-2xl md:mx-auto">
+      <div className="page-header" data-page-header>
+        <div className="page-col-narrow">
         <div className="flex items-center gap-3 mb-4">
           <button
-            onClick={step > 0 ? goBack : () => { window.history.length > 1 ? window.history.back() : setLocation("/"); }}
+            onClick={step > 0 ? goBack : leaveForm}
             aria-label={t("goBack")}
             className="h-11 w-11 rounded-full bg-muted flex items-center justify-center shrink-0 hover:bg-muted/70 transition-colors"
           >
@@ -108,7 +108,7 @@ export function SellForm({ editId = null, extra = false, initialEventId = null }
             initial="enter"
             animate="center"
             exit="exit"
-            className="p-5 pb-36 flex flex-col gap-5 md:max-w-2xl md:mx-auto md:w-full"
+            className="p-4 pb-36 flex flex-col gap-5 page-col-narrow"
           >
 
             {/* ══ STEP 0: Category + Photos ══════════════════════════════ */}

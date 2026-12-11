@@ -2,6 +2,7 @@
 // here, their sales and ratings, their live listings and the reviews they got
 // as a seller. Members can report or block from here.
 import { useEffect, useState } from "react";
+import { useGoBack } from "@/hooks/useGoBack";
 import { cityLabel } from "@/components/CityPicker";
 import { useLocation, useParams, Link } from "wouter";
 import { motion } from "framer-motion";
@@ -63,6 +64,7 @@ function ReviewRow({ review }) {
 export default function SellerPage() {
   const { username } = useParams();
   const [, setLocation] = useLocation();
+  const goBackOrLeave = useGoBack("/home");
   const { t } = useTranslation();
   const { toast } = useToast();
   const [profile, setProfile] = useState(null);
@@ -133,11 +135,11 @@ export default function SellerPage() {
     }
   }
 
-  const goBack = () => (window.history.length > 1 ? window.history.back() : setLocation("/home"));
+  const goBack = goBackOrLeave;
 
   const header = (
-    <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 pb-3 px-4 border-b border-border/20">
-      <div className="flex items-center gap-2 md:max-w-3xl md:mx-auto">
+    <div className="page-header" data-page-header>
+      <div className="flex items-center gap-2 page-col-narrow">
         <button onClick={goBack} aria-label={t("wl_back")}
           className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0 hover:bg-muted/70 transition-colors">
           <ChevronLeft className="h-5 w-5 text-foreground" />
@@ -195,7 +197,7 @@ export default function SellerPage() {
     <div className="flex flex-col min-h-full bg-background pb-28" data-testid="seller-page">
       {header}
 
-      <div className="p-4 pt-5 flex flex-col gap-5 md:max-w-3xl md:mx-auto md:w-full">
+      <div className="p-4 pt-5 flex flex-col gap-5 page-col-narrow">
         {/* Who they are */}
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
           className="bg-card rounded-[2.5rem] overflow-hidden card-shadow">
@@ -235,7 +237,7 @@ export default function SellerPage() {
             {profile.bio && (
               <p className="text-sm font-medium text-center mt-2 max-w-[300px] text-muted-foreground leading-relaxed break-words">{profile.bio}</p>
             )}
-            <div className="grid grid-cols-3 gap-2 w-full mt-5 pt-5 border-t border-border/30">
+            <div className="grid grid-cols-3 gap-2 w-full mt-5 pt-5 border-t border-border/30" data-testid="profile-stats">
               {stat(profile.rating ? Number(profile.rating).toFixed(1) : t("pr_new"), t("pr_seller_star"),
                 t("pr_reviews_count", { count: profile.review_count || 0 }))}
               {stat(profile.sales_count || 0, t("salesLabel"))}
@@ -282,7 +284,7 @@ export default function SellerPage() {
                 <p className="text-sm font-semibold text-muted-foreground">{t("sp_no_listings")}</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {listings.map((l, i) => <ListingCard key={l.id} listing={l} index={i} />)}
               </div>
             )}

@@ -296,6 +296,25 @@ await test("C3", "validation: placeholder title, short description, bad category
   }
   assert.equal((await one("SELECT count(*) AS n FROM listings")).n, 0);
 });
+// P17 / N5 (owner's decision 11 Dec 2026): prices have at most two decimals
+// (lari and tetri). 12.5 is kept exactly; 12.555 or 0.001 is refused for the
+// sale price, the rent price and the deposit, on create and on edit.
+await test("C3P", "prices: up to 2 decimals are kept exactly; 3 or more → 400 (sale, rent, deposit; create and edit)", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const urls = await uploadPhotos(a.token, 2);
+  const rent = { is_for_rent: true, rent_price: 5, deposit_amount: 20, rental_duration: "1_day" };
+  for (const extra of [{ price: 12.555 }, { price: 0.001 }, { ...rent, rent_price: 7.125 }, { ...rent, deposit_amount: 20.001 }]) {
+    const r = await call("POST", "/api/listings", validListing([urls[0]], extra), a.token);
+    assert.equal(r.status, 400, JSON.stringify(extra)); assert.match(r.body.error, /at most 2 decimal/);
+  }
+  assert.equal((await one("SELECT count(*) AS n FROM listings")).n, 0);
+  const ok = await call("POST", "/api/listings", validListing([urls[0]], { price: 12.5, ...rent, rent_price: 7.25 }), a.token);
+  assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  const id = ok.body.id ?? ok.body.listing?.id;
+  const got = (await call("GET", `/api/listings/${id}`, undefined, a.token)).body;
+  assert.equal(Number(got.price), 12.5); assert.equal(Number(got.rent_price), 7.25);
+  const edit = await call("PATCH", `/api/listings/${id}`, validListing([urls[1]], { price: 9.999 }), a.token);
+  assert.equal(edit.status, 400); assert.match(edit.body.error, /at most 2 decimal/);
+});
 await test("C4", "SECURITY: photos must be the seller's own fresh uploads — another user's photo, a missing key, a non-media URL, a thumb key, a duplicate, or a photo already used → 400", async () => {
   await resetDb(); const a = await userWithToken("alice"); const b = await userWithToken("bob");
   const [mine, mine2] = await uploadPhotos(a.token, 2);

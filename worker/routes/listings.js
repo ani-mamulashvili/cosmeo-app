@@ -14,6 +14,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { validateListingTitle } from "../../shared/titleValidation.js";
+import { hasTooManyDecimals } from "../../shared/price.js";
 import { bool, salesCountSql } from "../lib/db.js";
 import { viewerIsAdmin } from "../middleware/auth.js";
 import { IMAGES_SQL, FAVORITED_COUNT_SQL, shapeListing, containsSql, UPLOAD_KEY_RE } from "../lib/listings.js";
@@ -34,6 +35,8 @@ const DELIVERY_METHODS = ["pickup", "shipping", "both"];
 const INCLUDED_ITEM_OPTIONS = ["costume", "wig", "shoes", "props", "armor", "accessories", "other"];
 const CATEGORIES = ["outfit", "wig", "shoes", "prop", "crafting", "accessories", "collectibles"];
 const MONEY_MAX = 1_000_000;
+// P17: at most two decimals (lari and tetri); the sell form checks the same.
+const TWO_DECIMALS = [(v) => v == null || !hasTooManyDecimals(v), "Prices can have at most 2 decimal places"];
 
 // Same rules and messages as the old server (zod), plus upper bounds on free
 // text so one request can't store megabytes.
@@ -46,15 +49,15 @@ const createListingSchema = z.object({
   category: z.enum(CATEGORIES, { errorMap: () => ({ message: "Select a valid category" }) }),
   is_for_sale: z.boolean(),
   is_for_rent: z.boolean(),
-  price: z.number().positive("Sale price must be greater than 0").max(MONEY_MAX).nullable().optional(),
-  rent_price: z.number().positive("Rental price must be greater than 0").max(MONEY_MAX).nullable().optional(),
+  price: z.number().positive("Sale price must be greater than 0").max(MONEY_MAX).nullable().optional().refine(...TWO_DECIMALS),
+  rent_price: z.number().positive("Rental price must be greater than 0").max(MONEY_MAX).nullable().optional().refine(...TWO_DECIMALS),
   fandom: z.string().max(100, "Fandom must be 100 characters or fewer").optional().default(""),
   brand: z.string().max(255, "Brand must be 255 characters or fewer").optional().default(""),
   size: z.string().max(50).optional().default(""),
   condition: z.string().max(50).optional().default(""),
   location: z.string().max(150, "Location must be 150 characters or fewer").optional().default(""),
   images: z.array(z.string().max(300)).min(1, "At least one image is required").max(MAX_IMAGES_PER_LISTING, `Maximum ${MAX_IMAGES_PER_LISTING} images per listing`),
-  deposit_amount: z.number().positive("Security deposit must be greater than 0").max(MONEY_MAX).nullable().optional(),
+  deposit_amount: z.number().positive("Security deposit must be greater than 0").max(MONEY_MAX).nullable().optional().refine(...TWO_DECIMALS),
   rental_duration: z.enum(RENTAL_DURATIONS).nullable().optional(),
   rental_duration_custom: z.string().max(100).optional().default(""),
   height_range: z.string().max(100).optional().default(""),

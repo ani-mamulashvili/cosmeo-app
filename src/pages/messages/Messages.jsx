@@ -46,8 +46,8 @@ export default function Messages() {
     <div className="flex flex-col h-full bg-background">
 
       {/* Sticky Header */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 pb-5 px-4 rounded-b-3xl shadow-sm">
-        <div className="md:max-w-4xl md:mx-auto">
+      <div className="page-header" data-page-header>
+        <div className="page-col-narrow">
           <div className="flex items-center justify-between gap-2 mb-5">
             <h1 className="type-title text-foreground min-w-0 truncate max-[339px]:text-lg">{t("msg_inbox")}</h1>
             <HeaderControls />
@@ -65,7 +65,7 @@ export default function Messages() {
       </div>
 
       {/* List */}
-      <div className="flex-1 p-4 pt-6 space-y-3 md:max-w-4xl md:mx-auto md:w-full">
+      <div className="flex-1 p-4 pt-6 space-y-3 page-col-narrow">
         {loading ? (
           Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-24 w-full bg-muted rounded-3xl animate-pulse" />

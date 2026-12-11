@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { useTranslation } from "react-i18next";
 import { A } from "@/pages/admin/adminText";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, Users, Package, Flag, LayoutGrid, Mail, CalendarDays, Ticket } from "lucide-react";
+import { ShieldCheck, Users, Package, Flag, LayoutGrid, Mail, CalendarDays, Ticket, ChevronLeft } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
@@ -34,7 +35,7 @@ export default function AdminDashboard() {
   const { user, loading, isAdminSession, logout } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  useTranslation(); // re-render the whole panel when the language changes (texts come from A())
+  const { t } = useTranslation(); // also re-renders the whole panel when the language changes (texts come from A())
   const [tab, setTab] = useState("overview");
   const [stats, setStats] = useState(null);
   const allowed = Boolean(user?.is_admin && isAdminSession);
@@ -58,6 +59,17 @@ export default function AdminDashboard() {
       {/* ── Header ── */}
       <div className="sticky top-0 md:top-16 z-30 bg-card/95 backdrop-blur-xl border-b border-border px-4 md:px-8 py-5">
         <div className="max-w-5xl mx-auto flex items-center gap-3">
+          {/* Phones have no menu on this page: this arrow is the way out, to the
+              profile, where the panel is opened (C3). Computers have the top menu.
+              Not "history back": that could return to the admin sign-in gate. */}
+          <Link
+            href="/profile"
+            aria-label={t("goBack")}
+            data-testid="admin-back"
+            className="md:hidden h-11 w-11 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
+          >
+            <ChevronLeft className="h-5 w-5 text-foreground" />
+          </Link>
           <div className="h-11 w-11 rounded-2xl btn-lavender flex items-center justify-center shrink-0">
             <ShieldCheck size={20} className="text-white" />
           </div>
@@ -65,6 +77,7 @@ export default function AdminDashboard() {
             <h1 className="text-[19px] font-black text-foreground tracking-tight">{A("მართვის პანელი")}</h1>
             <p className="text-[12px] text-muted-foreground font-medium">{A("გამარჯობა, ადმინ!")}</p>
           </div>
+          <span className="md:hidden"><LanguageSwitcher /></span>
           {/* Ends this admin session and every other session of the account. */}
           <button
             type="button"

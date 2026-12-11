@@ -2,10 +2,12 @@
   "_comment": "Frontend line-coverage scope (tests/worker/coverage/report.mjs). 'measured': src/lib modules the Node suites import directly, so V8 line counts map 1:1 to the source. 'notMeasured': every other src/lib file, with the reason. Every src/lib file must be in one of the two lists. Components and pages (src/components, src/pages) are not line-measured at all: the browser tests and tests/worker/frontend-app.test.mjs cover their behaviour. Moving a file from measured to notMeasured is reported by the protection check.",
   "measured": [
     "src/lib/access.js",
+    "src/lib/categories.js",
     "src/lib/chatMessages.js",
     "src/lib/dates.js",
     "src/lib/device.js",
     "src/lib/events.js",
+    "src/lib/mainNav.js",
     "src/lib/memberName.js",
     "src/lib/navHistory.js",
     "src/lib/serverMessages.js"

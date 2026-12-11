@@ -218,7 +218,10 @@ test("J7 account lifecycle: confirm the email, reset the password from the email
     await out.getByRole("button", { name: ka.updatePasswordBtn }).click();
     await expect(out.getByText(ka.passwordSuccessTitle)).toBeVisible();
 
-    // 4. Sign in with the new password through the form.
+    // 4. Sign in with the new password through the form. The reset itself
+    //    signs the member in, and a signed-in member who opens /login goes on
+    //    to Home (P15), so leave that session first, as signing out would.
+    await out.evaluate(() => localStorage.removeItem("kosmeo_token"));
     await out.goto("/login");
     await out.getByTestId("input-login-email").fill(email);
     await out.getByTestId("input-login-password").fill(newPassword);

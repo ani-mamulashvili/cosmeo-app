@@ -4,6 +4,8 @@
 //   L1 access rules        L2 event dates      L3 site dates and times
 //   L4 server-message translation              L5 in-app back navigation
 //   L6 device id           L7 chat helpers (edge cases beyond site-sweep)
+//   L8 main menu list and categories (consistency sweep C4, C11)
+//   L9 lari amounts (P17)
 // Usage: node tests/worker/frontend-lib.test.mjs  (or npm run test:worker)
 import { pathToFileURL, fileURLToPath } from "node:url";
 import path from "node:path";
@@ -131,6 +133,36 @@ await test("L7 chat helpers: odd input never crashes or duplicates; ids compared
   assert.equal(appendNewMessages(list, null), list);
   assert.equal(appendNewMessages(list, [{ id: 2 }, null]), list, "nothing new: same array (no re-render)");
   assert.deepEqual(appendNewMessages(list, [{ id: 3 }, { id: 3 }, { id: 1 }]).map((m) => m.id), [1, 2, 3], "a message arriving twice in one batch is shown once");
+});
+
+const { MAIN_NAV, isNavActive } = await imp("src/lib/mainNav.js");
+const { CATEGORIES } = await imp("src/lib/categories.js");
+await test("L8 main menu and categories: one list each; a menu entry is active on its own page and sub-pages only", () => {
+  // C4: the phone tab bar and the PC menu both come from MAIN_NAV.
+  assert.deepEqual(MAIN_NAV.map((n) => n.href), ["/home", "/browse", "/sell", "/events", "/messages"]);
+  assert.equal(new Set(MAIN_NAV.map((n) => n.testId)).size, MAIN_NAV.length, "test ids are unique");
+  for (const n of MAIN_NAV) assert.ok(n.icon && n.labelKey, n.href + " has an icon and a label");
+  assert.deepEqual(MAIN_NAV.filter((n) => n.unread).map((n) => n.href), ["/messages"], "only Messages shows the unread count");
+  assert.equal(isNavActive("/sell", "/sell"), true);
+  assert.equal(isNavActive("/sell", "/sell/12"), true, "editing a listing is still Sell");
+  assert.equal(isNavActive("/home", "/homework"), false, "a longer word is not a sub-page");
+  assert.equal(isNavActive("/events", "/"), false);
+  // C11: seven categories, each with an icon and its one name key.
+  assert.deepEqual(CATEGORIES.map((c) => c.id), ["outfit", "wig", "shoes", "prop", "crafting", "accessories", "collectibles"]);
+  for (const c of CATEGORIES) assert.ok(c.icon && c.labelKey === "cat_" + c.id, c.id);
+});
+
+const { lariAmount, hasTooManyDecimals } = await imp("shared/price.js");
+await test("L9 lari amounts: whole lari without decimals, anything else with two; more than two decimals is refused (P17)", () => {
+  assert.equal(lariAmount(13), "13");
+  assert.equal(lariAmount(12.5), "12.50", "12.5 was shown as 13 (N5)");
+  assert.equal(lariAmount(0.4), "0.40", "0.4 was shown as 0 (N5)");
+  assert.equal(lariAmount(1000000), "1000000");
+  for (const ok of [13, 12.5, 12.55, 0.01, 0.1 + 0.2, 999999.99]) assert.equal(hasTooManyDecimals(ok), false, String(ok));
+  for (const bad of [12.555, 0.001, 7.125]) assert.equal(hasTooManyDecimals(bad), true, String(bad));
+  // The site (Price.jsx) and the link preview (sharePreview.js) use this one rule.
+  assert.match(fs.readFileSync(path.join(REPO, "src/components/Price.jsx"), "utf8"), /shared\/price\.js/);
+  assert.match(fs.readFileSync(path.join(REPO, "worker/lib/sharePreview.js"), "utf8"), /shared\/price\.js/);
 });
 
 const passed = results.filter(Boolean).length;
