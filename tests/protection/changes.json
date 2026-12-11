@@ -384,6 +384,24 @@
       "reason": "P6: the added 'if (c.only)' only adds an assertion (no rent-price button) for the two listings marked only: true; it skips nothing. A new test in the same file also checks that the button opens the chat on a rent-only listing.",
       "approval": "consistency work approved by the owner (polish list P6, P15) and its integration requested by the owner, 2026-12-11 (PR #2 into integration/combine); written by Claude; owner confirmation pending",
       "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/journeys.spec.mjs::(setup) :: lines removed or edited",
+      "reason": "N27: the afterAll safety net closed leftover journey reports with status \"dismissed\", which PATCH /api/admin/reports/:id refuses (400: only resolved or ignored), so a report could stay open. It now uses \"ignored\", checks every response, and fails the hook naming the reports it could not close. It still finds and closes the same reports; nothing it did before is skipped.",
+      "approval": "J3 reliability fix requested by the owner, 2026-12-11 (after the failed e2e job on a89a57d, run 48811777608 attempt 1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/journeys.spec.mjs::(setup) :: control flow added",
+      "reason": "N27: the added branches only make the safety net's result visible: 'continue' skips reports that aren't journey reports (the same filter as before, written as a loop), and the new 'if' records and then throws for any close request that failed. Before, a failed request was silently ignored.",
+      "approval": "J3 reliability fix requested by the owner, 2026-12-11 (after the failed e2e job on a89a57d, run 48811777608 attempt 1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/journeys.spec.mjs::J3 report a member, the admin finds the report and resolves it :: lines removed or edited",
+      "reason": "N27: J3 now waits for the admin's resolve request and asserts it returned 200 before polling the status, which is still checked to be 'resolved'. Its clean-up uses the accepted status \"ignored\" instead of the refused \"dismissed\" and checks the response with a soft assertion (a failed clean-up is reported without hiding the step that failed first). Every earlier assertion is kept; two are added.",
+      "approval": "J3 reliability fix requested by the owner, 2026-12-11 (after the failed e2e job on a89a57d, run 48811777608 attempt 1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
     }
   ]
 }
