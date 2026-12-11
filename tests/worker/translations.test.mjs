@@ -164,6 +164,29 @@ test("T8", "no \"new seller\" label anywhere", () => {
   assert.deepEqual(found, [], "pages still using the new-seller label");
 });
 
+// English used Title Case on about 100 short labels ("Message Seller",
+// "Mark as Sold") and sentence case on the rest ("Message the seller").
+// One rule now: sentence case. Only the first word of each sentence (also
+// after "?", "!", "." or ":") and names keep a capital. Exceptions (by key):
+// example names in hints, a place name, a button named inside a sentence,
+// and "New / Never worn" (two choices in one label).
+test("T9", "English labels use sentence case (one capital, except names)", () => {
+  const NAMES = new Set(["Cosmeo", "I", "Tbilisi", "Batumi", "Kutaisi", "Georgia", "Georgian", "Georgia's", "English", "Expo", "PayPal", "Instagram", "Facebook", "TikTok", "Google", "Apple", "Discord", "Telegram", "WhatsApp", "Viber", "Visa", "Mastercard"]);
+  const EXCEPT = new Set(["sl_ph_title", "sl_ph_fandom", "sl_ph_measure", "sl_ph_size", "tos_hub_batumi", "newPhotoSelected", "sl_cond_new"]);
+  const bad = [];
+  for (const [k, v] of Object.entries(en)) {
+    if (typeof v !== "string" || k.startsWith("brand_") || EXCEPT.has(k)) continue;
+    const text = v.replace(/\{\{[^}]+\}\}/g, "");
+    if (text.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).length > 8) continue; // long texts are prose
+    for (const sentence of text.split(/[.?!:]\s+/)) {
+      const words = sentence.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w));
+      const caps = words.slice(1).filter((w) => /^[A-Z][a-z]/.test(w) && !NAMES.has(w.replace(/[^A-Za-z'&]/g, "")));
+      if (caps.length) { bad.push(`${k}: ${v}`); break; }
+    }
+  }
+  assert.deepEqual(bad, [], "English labels in Title Case");
+});
+
 const passed = results.filter(Boolean).length;
 console.log(`\nTranslation tests: ${passed} passed, ${results.length - passed} failed (of ${results.length})`);
 process.exit(passed === results.length ? 0 : 1);
