@@ -37,17 +37,21 @@ test("editing a listing hides the phone tab bar, like a new listing (C2)", async
   }
 });
 
-// The same pages, in the same order, in the phone tab bar and the desktop menu.
-// Profile is the avatar at the top right on both (C4: Events was desktop-only).
+// The same pages in the phone tab bar and the desktop menu. Profile is the
+// avatar at the top right on both (C4: Events was desktop-only). Order: the
+// desktop menu keeps Events before Messages; on phones Messages comes first
+// (owner's choice, 11 Dec 2026, P22).
 const MAIN_PAGES = ["/home", "/browse", "/sell", "/events", "/messages"];
+const PHONE_PAGES = ["/home", "/browse", "/sell", "/messages", "/events"];
 
-test("phone tab bar and desktop menu offer the same pages in the same order (C4)", async ({ page }, testInfo) => {
+test("phone tab bar and desktop menu offer the same pages; phones put Messages before Events (C4, P22)", async ({ page }, testInfo) => {
   await signInAs(page, "alice");
   await page.goto("/home");
   const menu = isPhone(testInfo) ? page.getByTestId("bottom-nav") : page.getByTestId("desktop-nav");
   await expect(menu).toBeVisible();
   const hrefs = await menu.getByRole("link").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
-  expect(hrefs).toEqual(MAIN_PAGES);
+  expect(hrefs).toEqual(isPhone(testInfo) ? PHONE_PAGES : MAIN_PAGES);
+  expect([...hrefs].sort(), "the same pages on both").toEqual([...MAIN_PAGES].sort());
 });
 
 test("the profile avatar is at the top of every main page (C4)", async ({ page }) => {

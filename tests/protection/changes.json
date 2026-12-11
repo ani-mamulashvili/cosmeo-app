@@ -384,6 +384,24 @@
       "reason": "P6: the added 'if (c.only)' only adds an assertion (no rent-price button) for the two listings marked only: true; it skips nothing. A new test in the same file also checks that the button opens the chat on a rent-only listing.",
       "approval": "consistency work approved by the owner (polish list P6, P15) and its integration requested by the owner, 2026-12-11 (PR #2 into integration/combine); written by Claude; owner confirmation pending",
       "date": "2026-12-11"
+    },
+    {
+      "key": "e2e.expects:consistency.spec.mjs::phone tab bar and desktop menu offer the same pages in the same order (C4) :: removed",
+      "reason": "P22: the owner chose a different order on phones (Messages before Events; PC menu unchanged), so 'the same order' is no longer the rule. The test is renamed to 'phone tab bar and desktop menu offer the same pages; phones put Messages before Events (C4, P22)' and checks more than before: the exact phone order, the unchanged PC order, and that both menus have the same pages. Worker frontend-lib L10 also checks that the phone list reuses MAIN_NAV's own entries.",
+      "approval": "the owner, in chat on 2026-12-11: asked to switch Events and Messages on the phone and chose 'Phones only' when asked about the PC; written by Claude",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "e2e.tests:consistency.spec.mjs :: removed \"phone tab bar and desktop menu offer the same pages in the same order (C4)\"",
+      "reason": "P22: the owner chose a different order on phones (Messages before Events; PC menu unchanged), so 'the same order' is no longer the rule. The test is renamed to 'phone tab bar and desktop menu offer the same pages; phones put Messages before Events (C4, P22)' and checks more than before: the exact phone order, the unchanged PC order, and that both menus have the same pages. Worker frontend-lib L10 also checks that the phone list reuses MAIN_NAV's own entries.",
+      "approval": "the owner, in chat on 2026-12-11: asked to switch Events and Messages on the phone and chose 'Phones only' when asked about the PC; written by Claude",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/consistency.spec.mjs::phone tab bar and desktop menu offer the same pages in the same order (C4) :: removed",
+      "reason": "P22: the owner chose a different order on phones (Messages before Events; PC menu unchanged), so 'the same order' is no longer the rule. The test is renamed to 'phone tab bar and desktop menu offer the same pages; phones put Messages before Events (C4, P22)' and checks more than before: the exact phone order, the unchanged PC order, and that both menus have the same pages. Worker frontend-lib L10 also checks that the phone list reuses MAIN_NAV's own entries.",
+      "approval": "the owner, in chat on 2026-12-11: asked to switch Events and Messages on the phone and chose 'Phones only' when asked about the PC; written by Claude",
+      "date": "2026-12-11"
     }
   ]
 }

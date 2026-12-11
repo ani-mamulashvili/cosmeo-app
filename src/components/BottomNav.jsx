@@ -3,11 +3,11 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { SETTLE } from "@/lib/motion";
-import { MAIN_NAV, isNavActive } from "@/lib/mainNav";
+import { PHONE_NAV, isNavActive } from "@/lib/mainNav";
 import UnreadBadge from "@/components/UnreadBadge";
 
 // Phone tab bar. Its pages come from MAIN_NAV, the same list as the desktop
-// menu. App.jsx decides on which pages it shows (HIDE_BOTTOM_NAV_EXTRA) and
+// menu, in the phone order (PHONE_NAV: Messages before Events, P22). App.jsx decides on which pages it shows (HIDE_BOTTOM_NAV_EXTRA) and
 // passes the unread-messages count (useUnreadMessages, one check for both menus).
 export default function BottomNav({ unread = 0 }) {
   const [location] = useLocation();
@@ -20,7 +20,7 @@ export default function BottomNav({ unread = 0 }) {
       className="md:hidden absolute bottom-0 left-0 right-0 z-50 flex h-20 items-center justify-around bg-card/95 px-2 pb-4 backdrop-blur-xl"
       style={{ boxShadow: "0 -4px 24px rgba(93,77,186,0.08)" }}
     >
-      {MAIN_NAV.map((item) => {
+      {PHONE_NAV.map((item) => {
         const isActive = isNavActive(item.href, location);
         const Icon = item.icon;
 

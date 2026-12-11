@@ -165,6 +165,15 @@ await test("L9 lari amounts: whole lari without decimals, anything else with two
   assert.match(fs.readFileSync(path.join(REPO, "worker/lib/sharePreview.js"), "utf8"), /shared\/price\.js/);
 });
 
+const { PHONE_NAV } = await imp("src/lib/mainNav.js");
+await test("L10 phone tab bar: the same entries as the PC menu, with Messages before Events (P22)", () => {
+  assert.deepEqual(PHONE_NAV.map((n) => n.href), ["/home", "/browse", "/sell", "/messages", "/events"]);
+  // The same entry objects (icon, label, test id, unread) as MAIN_NAV, none added or lost.
+  assert.equal(PHONE_NAV.length, MAIN_NAV.length);
+  for (const n of PHONE_NAV) assert.ok(MAIN_NAV.includes(n), n?.href + " comes from MAIN_NAV");
+  assert.equal(PHONE_NAV[2].highlight, true, "Sell stays the middle button");
+});
+
 const passed = results.filter(Boolean).length;
 console.log(`\nFrontend logic tests: ${passed} passed, ${results.length - passed} failed (of ${results.length})`);
 process.exit(passed === results.length ? 0 : 1);
