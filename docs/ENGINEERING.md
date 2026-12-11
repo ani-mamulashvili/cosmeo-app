@@ -45,8 +45,12 @@ optional uses:
 CI (`.github/workflows/ci.yml`) runs the same steps on every push and pull
 request. It also runs the dependency gate (`npm run audit`, section 7). The
 job **"CI result"** passes only when every job passed; a failed, cancelled or
-skipped job fails it. The weekly-only job may be skipped on pushes and pull
-requests, nowhere else.
+skipped job fails it. The fault-injection job may be skipped only on pushes and
+on pull requests into branches other than `integration/combine`.
+
+**Pull requests into `integration/combine`** also run the fault-injection
+check (section 1b) on GitHub's Linux runner, about 30 to 40 minutes, so work
+can't be combined there with a safeguard that no longer catches its faults.
 
 For pull requests, a second workflow, **"Protection (trusted checker)"**
 (`.github/workflows/protection.yml`), runs the **base branch's** copy of the
@@ -61,8 +65,9 @@ CI also runs:
 - the dependency gate again, so an expiring accepted risk or a new advisory
   fails even without a push.
 
-GitHub only runs scheduled workflows from the default branch, so the weekly
-run starts once `ci.yml` is on `main`.
+GitHub only runs scheduled workflows, and only offers "Run workflow", from the
+default branch, so the weekly and on-demand runs start once `ci.yml` is on
+`main`.
 
 ### 1a. The protection check: safeguards can't be weakened silently
 

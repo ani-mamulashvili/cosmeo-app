@@ -671,7 +671,8 @@ marks steps only the project owner can do.
 - **Priority:** High. **Status:** partial. **Items 1 to 6 DONE in Phase 2
   stage 3 (2026-12-09, verified locally, uncommitted); items 7 to 9 and the
   payment pages' bank side NOT DONE.**
-  - **Built:** `tests/e2e/journeys-more.spec.mjs`, desktop only, about 1.5 min.
+  - **Built:** `tests/e2e/journeys-more.spec.mjs`, desktop only at stage 3,
+    about 1.5 min (stage 4 added the phone runs; see item 9 below).
     - J4 (items 1, 2): the admin adds an event in the Events tab → a member
       finds it on `/events` → a rental tagged for it is listed on the event
       page → the item page shows price per day, deposit and rental length →

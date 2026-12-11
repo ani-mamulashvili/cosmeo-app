@@ -151,7 +151,7 @@ test("J6 payment result pages: paid, failed and pending for the owner; nothing f
   await expect(page.getByRole("link", { name: ka.pay_to_listing })).toHaveAttribute("href", "/item/4");
 
   await page.goto(`/payment/${failed}`);
-  await expect(page.getByRole("heading", { name: ka.pay_failed })).toBeVisible();
+  await expect(page.getByRole("heading", { name: ka.pay_failed }), "a failed payment shows the failed page").toBeVisible();
   await expect(page.getByText(ka.pay_failed_hint)).toBeVisible();
 
   await page.goto(`/payment/${pending}`);

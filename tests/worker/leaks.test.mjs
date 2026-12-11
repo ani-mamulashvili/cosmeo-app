@@ -82,10 +82,11 @@ async function person(username, fields = {}) {
   for (const [k, v] of Object.entries(fields)) if (k !== "access_status") await exec(`UPDATE users SET ${k} = ?1 WHERE id = ?2`, v, u.id);
   return u;
 }
-// Sign-in answers are kept and checked too: the admin sign-in loads the FULL
-// user row (password hash included) and relies on shapeUser() to remove it.
-// Found by fault injection: without these answers a removed safeguard there
-// went unnoticed.
+// Sign-in answers are kept and checked too. The admin sign-in used to answer
+// with the FULL user row (password hash included), relying on shapeUser() to
+// remove it; since the N13 fix it answers with the ordinary readMe() field
+// list, and shapeUser() is the second safety net (K4). Found by fault
+// injection: without these answers a removed safeguard there went unnoticed.
 const signIns = [];
 const login = async (who, route = "/api/auth/login") => {
   const r = await call("POST", route, { email: mail(who), password: PW, deviceId: `device-of-${who}-0123456789` });

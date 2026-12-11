@@ -16,6 +16,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
+import { acquireRunLock } from "./coverage/run-lock.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(HERE, "..", "..");
@@ -67,6 +68,9 @@ if (!fs.existsSync(path.join(REPO, "dist", "index.html"))) {
 }
 
 const COVERAGE = path.join(REPO, "coverage", "worker");
+// One run per folder: taken before anything is deleted (coverage/run-lock.mjs).
+try { acquireRunLock(path.join(REPO, "coverage", "worker.lock")); }
+catch (e) { console.error(e.message); process.exit(1); }
 fs.rmSync(COVERAGE, { recursive: true, force: true });
 fs.mkdirSync(COVERAGE, { recursive: true });
 const recorder = pathToFileURL(path.join(HERE, "coverage", "route-recorder.mjs")).href;

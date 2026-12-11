@@ -9,7 +9,7 @@
 // worker: Worker suite names (tests/worker/<name>.test.mjs)
 // e2e:    browser spec names (tests/e2e/<name>.spec.mjs)
 // check:  what to look at by hand (pages, languages, sizes, themes)
-const ALL_E2E = ["public", "auth", "register", "marketplace", "journeys", "chat", "chat-long-text", "profile-admin", "titles", "labels", "tap-targets", "browse-errors", "item-buttons", "item-layout"];
+const ALL_E2E = ["public", "auth", "register", "marketplace", "journeys", "chat", "chat-long-text", "profile-admin", "titles", "labels", "tap-targets", "browse-errors", "item-buttons", "journeys-more", "notifications-blocks", "item-layout", "consistency"];
 const ALL_WORKER = ["migrations", "d1-schema", "auth", "authz", "admin-routes", "marketplace", "messages", "payments", "events", "community", "media-cleanup", "translations", "site-sweep", "bug-review", "audit-fixes", "batch2", "bootstrap-admin", "regression-registry", "frontend-lib", "frontend-app", "leaks", "protection", "runtime-smoke"];
 const LOOK = "ka + en, phone (360 px) + desktop, light + dark";
 
@@ -39,8 +39,8 @@ export const IMPACT_RULES = [
   { area: "Catalog, item page, wishlist, member page", paths: ["src/pages/marketplace/Browse.jsx", "src/pages/marketplace/Home.jsx", "src/pages/marketplace/ItemDetail.jsx", "src/pages/marketplace/item/", "src/pages/marketplace/Wishlist.jsx", "src/pages/marketplace/SellerPage.jsx"], worker: ["translations", "site-sweep", "leaks"], e2e: ["marketplace", "journeys", "browse-errors", "item-buttons", "item-layout", "chat", "titles", "labels", "notifications-blocks"], check: [LOOK] },
   { area: "Sell form", paths: ["src/pages/marketplace/Sell.jsx", "src/pages/marketplace/sell/", "src/lib/imageUtils.js"], worker: ["translations", "site-sweep", "frontend-app"], e2e: ["journeys", "labels", "titles"], check: [`new listing and edit, rental fields, photo order, draft restore; ${LOOK}`] },
   { area: "Messages pages", paths: ["src/pages/messages/", "src/lib/chatMessages.js"], worker: ["translations", "site-sweep", "frontend-lib", "leaks"], e2e: ["chat", "chat-long-text"], check: [LOOK] },
-  { area: "Account: profile and settings", paths: ["src/pages/account/"], worker: ["translations", "leaks"], e2e: ["profile-admin", "tap-targets", "titles", "notifications-blocks"], check: [`profile, settings sections (password, avatar, cover, email, blocks, delete account); ${LOOK}`] },
-  { area: "Admin dashboard", paths: ["src/pages/admin/"], worker: ["translations", "site-sweep"], e2e: ["profile-admin", "journeys"], check: ["every admin tab"] },
+  { area: "Account: profile and settings", paths: ["src/pages/account/"], worker: ["translations", "leaks"], e2e: ["profile-admin", "tap-targets", "titles", "notifications-blocks", "journeys-more"], check: [`profile, settings sections (password, avatar, cover, email, blocks, delete account); ${LOOK}`] },
+  { area: "Admin dashboard", paths: ["src/pages/admin/"], worker: ["translations", "site-sweep"], e2e: ["profile-admin", "journeys", "journeys-more"], check: ["every admin tab"] },
   { area: "Events and info pages", paths: ["src/pages/events/", "src/pages/info/", "src/lib/events.js", "src/lib/contact.js"], worker: ["translations", "events", "frontend-lib", "leaks"], e2e: ["public", "titles", "journeys-more", "notifications-blocks"], check: [LOOK] },
   { area: "Other frontend helpers", fallback: true, paths: ["src/lib/"], worker: ["translations", "frontend-lib", "frontend-app"], e2e: ALL_E2E, check: ["find the importers: grep -r \"<file name>\" src"] },
 
