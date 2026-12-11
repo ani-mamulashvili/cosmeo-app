@@ -26,6 +26,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gitSnapshot } from "./copy-git.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
@@ -52,8 +53,9 @@ for (const dir of [PRISTINE, COPY]) {
   }
   fs.symlinkSync(path.join(REPO, "node_modules"), path.join(dir, "node_modules"), process.platform === "win32" ? "junction" : "dir");
 }
-const g = (...a) => execFileSync("git", ["-c", "user.name=fault-check", "-c", "user.email=fault-check@localhost", "-c", "core.autocrlf=false", ...a], { cwd: COPY, stdio: "ignore" });
-g("init", "-q"); g("add", "-A"); g("commit", "-q", "-m", "fault-check snapshot");
+// A throw-away git repository, with the linked node_modules kept out of git
+// (it is a symlink on Linux, which .gitignore's "node_modules/" doesn't match).
+gitSnapshot(COPY);
 console.log(`Copied ${files.length} files into ${ROOT}`);
 
 // ── fault helpers (they only ever touch COPY) ───────────────────────────────
@@ -129,6 +131,9 @@ const DETECTORS = {
   messages: () => worker("messages.test.mjs"),
   marketplace: () => worker("marketplace.test.mjs"),
   "protection-suite": () => worker("protection.test.mjs"),
+  "frontend-lib": () => worker("frontend-lib.test.mjs"),
+  "frontend-app": () => worker("frontend-app.test.mjs"),
+  leaks: () => worker("leaks.test.mjs"),
   community: () => worker("community.test.mjs"),
   migrations: () => worker("migrations.test.mjs"),
   registry: () => worker("regression-registry.test.mjs"),
@@ -141,7 +146,9 @@ function runDetector(name) {
   let cmd, cmdArgs, timeout, env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "" };
   if (name.startsWith("e2e:")) {
     cmd = process.execPath;
-    cmdArgs = [path.join(COPY, "node_modules/@playwright/test/cli.js"), "test", `${name.slice(4)}.spec.mjs`, "--project=desktop", "--reporter=line"];
+    // "e2e:<spec>" runs at desktop size, "e2e:<spec>@phone" at the 360 px phone size.
+    const [spec, size = "desktop"] = name.slice(4).split("@");
+    cmdArgs = [path.join(COPY, "node_modules/@playwright/test/cli.js"), "test", `${spec}.spec.mjs`, `--project=${size}`, "--reporter=line"];
     timeout = 600_000;
     env = { ...env, E2E_PORT: "8841" };
   } else {

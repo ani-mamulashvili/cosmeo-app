@@ -7,18 +7,14 @@
 //   J2  carol follows alice on her member page and unfollows again.
 //   J3  carol reports bob → the admin finds the report in Reports and
 //       resolves it.
-// Desktop only: the steps are the same on a phone, and every run adds a
-// sign-in-free but slow photo upload. Phone layouts of these pages are
-// covered by the other specs.
+// Desktop AND the 360 px phone (Phase 2, 2026-12-10): the sell form, the
+// member menu and the report sheet are laid out differently on a phone. They
+// use saved logins, so no sign-in limit is spent.
 import sharp from "sharp";
 import { test, expect, ka, signInAs, token } from "./helpers.mjs";
 
 const auth = (who) => ({ headers: { Authorization: `Bearer ${token(who)}` } });
 const me = async (request, who) => (await (await request.get("/api/auth/me", auth(who))).json());
-
-test.beforeEach(async ({ browserName: _browserName }, testInfo) => {
-  test.skip(testInfo.project.name === "phone", "journeys run once, on desktop");
-});
 
 // Safety net: if a journey stops half-way (even by a timeout, when its own
 // request context is already gone), put the shared test data back so the

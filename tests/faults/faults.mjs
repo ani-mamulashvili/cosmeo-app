@@ -21,6 +21,8 @@
 // When a fault's anchor (`find`) no longer exists, the run fails and asks for
 // the fault to be updated to the new code: it never silently skips.
 
+import { createHash } from "node:crypto";
+
 export const FAULTS = [
   // ── 1. Removed authorization checks (app code) ──
   { id: "authz-waitlist-gate", category: "authorization", what: "waitlisted members get full access",
@@ -183,7 +185,10 @@ export const FAULTS = [
     apply: (f) => f.edit("scripts/verify.mjs", '["Secret scan", [npm, "run", "secrets"]],\n', ""),
     detect: [["protection", /WITHOUT A RECORDED REASON:[\s\S]*tooling:scripts\/verify\.mjs :: changed/]] },
   { id: "impact-rule-weakened", category: "impact", what: "the impact map stops listing the sell-form browser test",
-    apply: (f) => f.edit("scripts/impact-map.mjs", 'worker: ["translations", "site-sweep"], e2e: ["journeys", "labels", "titles"]', 'worker: ["translations", "site-sweep"], e2e: ["labels", "titles"]'),
+    // Anchored on the Sell form rule's own browser tests and check text only:
+    // an earlier anchor included its Worker-suite list and stopped applying
+    // when a suite was added there (Phase 2 added "frontend-app").
+    apply: (f) => f.edit("scripts/impact-map.mjs", 'e2e: ["journeys", "labels", "titles"], check: [`new listing and edit', 'e2e: ["labels", "titles"], check: [`new listing and edit'),
     detect: [["protection", /impact\.e2e:Sell form :: removed "journeys"/]] },
   { id: "import-unresolved", category: "impact", what: "a file imports something the impact graph can't resolve",
     apply: (f) => f.prepend("src/lib/dates.js", 'import "./no-such-helper.js";\n'),
@@ -209,7 +214,16 @@ export const FAULTS = [
     detect: [["secrets", /tests\/worker\/auth\.test\.mjs:\d+\s+secret-like assignment/]] },
   { id: "secret-allowlist-widened", category: "secrets", what: "the secret allowlist gains an entry",
     apply: (f) => f.json("tests/protection/secret-allowlist.json", (j) => { j.allowed.push({ file: "worker/lib/email.js", sha256: "0".repeat(64), why: "trust me" }); }),
-    detect: [["protection", /secrets\.allowlist :: added/], ["secrets", /matches nothing/]] },
+    // Since the Phase 2 narrowing an entry for app code is refused outright
+    // (it never reaches "matches nothing"), so the scan reports that instead.
+    detect: [["protection", /secrets\.allowlist :: added/], ["secrets", /refused: it is not for a test-only file/]] },
+  { id: "secret-allowlisted-in-app-code", category: "secrets", what: "a secret-like value in Worker code is allowlisted with its EXACT hash and a reason (Phase 2 narrowing)",
+    apply: (f) => {
+      const value = "Lk7" + "Qz2Rt9Vw4Xp8Mn" + "3Bh6Jd1";
+      f.append("worker/lib/email.js", `\nexport const MAIL_TOKEN = "${value}";\n`);
+      f.json("tests/protection/secret-allowlist.json", (j) => { j.allowed.push({ file: "worker/lib/email.js", sha256: createHash("sha256").update(value).digest("hex"), why: "a perfectly reasonable sounding explanation" }); });
+    },
+    detect: [["secrets", /worker\/lib\/email\.js:\d+\s+secret-like assignment[\s\S]*refused: it is not for a test-only file/]] },
 
   // ── 13. Weaknesses found in the Phase 1 review (2026-12-08), now fixed ──
   { id: "review-a-linked-folder", category: "protection", what: "a pull request smuggles in a linked folder pointing outside the tree (with a token-like line)",
@@ -259,11 +273,76 @@ export const FAULTS = [
     apply: (f) => f.edit(".github/workflows/ci.yml", 'const weeklyOnly = ["faults"];', 'const weeklyOnly = ["faults", "e2e"];'),
     detect: [["protection", /ci\.step:ci\.yml\/result\/Every job passed :: changed/], ["trusted", /ci\.result\.script :: changed/]] },
 
-  // ── 14. Screens (browser tests; slow) ──
+  // ── 14. Frontend logic (Phase 2) ──
+  { id: "frontend-access-waitlist", category: "frontend-logic", what: "any signed-in account (also waitlisted) gets the marketplace pages",
+    apply: (f) => f.edit("src/lib/access.js", 'return user?.access_status === "VIP" || user?.access_status === "ADMIN";', "return Boolean(user);"),
+    detect: [["frontend-lib", /FAIL L1/]] },
+  { id: "frontend-paynow-lookalike", category: "frontend-logic", what: "the payment redirect accepts look-alike bank domains again (bug N12 returns)",
+    apply: (f) => f.edit("src/lib/payNow.js", 'return u.protocol === "https:" && !u.username && !u.password && (host === "bog.ge" || host.endsWith(".bog.ge"));', 'return /^https:\\/\\/[a-z0-9.-]*bog\\.ge\\//i.test(String(url || ""));'),
+    detect: [["frontend-app", /FAIL V4/]] },
+  { id: "frontend-api-status-lost", category: "frontend-logic", what: "API errors lose their HTTP status (a network hiccup could then sign members out)",
+    apply: (f) => f.edit("src/lib/api.js", "err.status = res.status;", ""),
+    detect: [["frontend-app", /FAIL V2/]] },
+  { id: "frontend-clock-padding", category: "frontend-logic", what: "times lose their leading zero (9:5 instead of 09:05)",
+    apply: (f) => f.edit("src/lib/dates.js", 'const pad = (n) => String(n).padStart(2, "0");', "const pad = (n) => String(n);"),
+    detect: [["frontend-lib", /FAIL L3/]] },
+  { id: "frontend-coverage-scope-shrunk", category: "coverage", what: "a frontend module is quietly excused from the frontend coverage measurement",
+    apply: (f) => f.json("tests/worker/coverage/frontend-scope.json", (j) => { j.measured = j.measured.filter((x) => x !== "src/lib/dates.js"); j.notMeasured["src/lib/dates.js"] = "hard to test, skipping it for now"; }),
+    detect: [["protection", /coverage\.frontend-not-measured :: added "src\/lib\/dates\.js"/]] },
+
+  // ── 15. Data leaks in answers (Phase 2) ──
+  { id: "leak-member-email", category: "data-leak", what: "the public member page also returns the member's email",
+    apply: (f) => f.edit("worker/routes/users.js", "const PUBLIC_COLUMNS = `u.id, u.username, u.avatar_url,", "const PUBLIC_COLUMNS = `u.id, u.username, u.email, u.avatar_url,"),
+    detect: [["leaks", /FAIL K2[\s\S]*email of alice/]] },
+  { id: "leak-password-hash", category: "data-leak", what: "user answers keep the stored password hash",
+    apply: (f) => f.edit("worker/lib/db.js", "const { password_hash: _omitHash, session_version: _omitSv,", "const { session_version: _omitSv,"),
+    detect: [["leaks", /FAIL K4[\s\S]*password_hash removed/]] },
+  { id: "contract-field-renamed", category: "data-leak", what: "the item page's seller_sales field is renamed in the Worker (the frontend still reads seller_sales)",
+    apply: (f) => f.edit("worker/routes/listings.js", "${salesCountSql(\"u\")} AS seller_sales,", "${salesCountSql(\"u\")} AS seller_sale_count,"),
+    detect: [["leaks", /FAIL C1[\s\S]*listings\/:id \.seller_sales: missing/]] },
+  { id: "contract-type-changed", category: "data-leak", what: "the unread message count comes back as text",
+    apply: (f) => f.edit("worker/routes/messages.js", "return c.json({ unread: Number(row?.n) || 0 });", "return c.json({ unread: String(Number(row?.n) || 0) });"),
+    detect: [["leaks", /FAIL C1[\s\S]*unread-count \.unread/]] },
+  { id: "contract-new-read-unlisted", category: "data-leak", what: "the frontend gains a new read with no contract and no reason",
+    apply: (f) => f.edit("src/lib/api.js", 'me: () => request("/auth/me"),', 'me: () => request("/auth/me"),\n    sessions: () => request("/auth/sessions"),'),
+    detect: [["leaks", /FAIL C2[\s\S]*auth\/sessions/]] },
+  { id: "contract-field-dropped", category: "protection", what: "a field is quietly deleted from the API contract instead of fixing the answer",
+    apply: (f) => f.edit("tests/worker/api-contract.mjs", 'seller_created_at: "string", seller_sales: "number",', 'seller_created_at: "string",'),
+    detect: [["protection", /contract\.fields[\s\S]*seller_sales:number/]] },
+  { id: "contract-excuse-added", category: "protection", what: "a frontend read is excused from the contract instead of getting one",
+    apply: (f) => f.edit("tests/worker/api-contract.mjs", '"GET /api/admin/waitlist":', '"GET /api/notifications": "not needed",\n  "GET /api/admin/waitlist":'),
+    detect: [["protection", /contract\.not-contracted[\s\S]*added "GET \/api\/notifications"/]] },
+  { id: "leak-admin-login-full-row", category: "data-leak", what: "the admin sign-in answers with the full user row again (undoes N13)",
+    apply: (f) => f.edit("worker/routes/auth.js", 'return c.json({ user: shapeUser(me), token: await generateToken(c.env, user, "admin") });', 'return c.json({ user: shapeUser(user), token: await generateToken(c.env, user, "admin") });'),
+    detect: [["leaks", /FAIL K1[\s\S]*admin\/login: field "email_canonical"/]] },
+  { id: "leak-listing-seller-email", category: "data-leak", what: "the item page returns the seller's email",
+    apply: (f) => f.edit("worker/routes/listings.js", "u.review_count AS seller_review_count, u.bio AS seller_bio,", "u.review_count AS seller_review_count, u.email AS seller_email, u.bio AS seller_bio,"),
+    detect: [["leaks", /FAIL K2[\s\S]*(email of alice|field "email")/]] },
+
+  { id: "notif-seller-link-closed", category: "community", what: "the seller's link to their own hidden listing is removed again (undoes N14)",
+    apply: (f) => f.edit("worker/routes/notifications.js", "      AND (l.seller_id = n.user_id\n        OR (", "      AND (0\n        OR ("),
+    detect: [["community", /FAIL N1c/]] },
+
+  // ── 16. Screens (browser tests; slow) ──
   { id: "ui-catalog-error-state", category: "frontend", what: "the catalog hides its load error again (bug N2 returns)", slow: true,
     apply: (f) => f.edit("src/pages/marketplace/Browse.jsx", ") : loadFailed ? (", ") : false ? ("),
     detect: [["e2e:browse-errors", /failed/]] },
   { id: "ui-label-removed", category: "frontend", what: "the Settings back button loses its accessible name (bug B7 returns)", slow: true,
     apply: (f) => f.edit("src/pages/account/Settings.jsx", 'aria-label={t("goBack")}', ""),
     detect: [["e2e:labels", /failed/]] },
+  { id: "ui-payment-failed-shown-as-checking", category: "frontend", what: "a failed payment is shown as still being checked (journey J6)", slow: true,
+    apply: (f) => f.edit("src/pages/account/PaymentResult.jsx", 'const failed = status === "failed" || status === "refunded";', 'const failed = status === "refunded";'),
+    detect: [["e2e:journeys-more", /a failed payment shows the failed page/]] },
+  { id: "ui-bell-list-off-screen", category: "frontend", what: "the notifications list hangs off the left edge on phones again (undoes N15)", slow: true,
+    apply: (f) => f.edit("src/components/NotificationBell.jsx", "right: -shiftRight }}", "right: 0 }}"),
+    detect: [["e2e:notifications-blocks@phone", /the list starts on the screen/]] },
+  { id: "ui-bell-time-under-x", category: "frontend", what: "the dismiss × covers the notification time again (undoes N16)", slow: true,
+    apply: (f) => f.edit("src/components/NotificationBell.jsx", '<div className="flex-1 min-w-0 pr-6">', '<div className="flex-1 min-w-0">'),
+    detect: [["e2e:notifications-blocks@phone", /the time is not under the × button/]] },
+  { id: "ui-bell-unfold-style-lost", category: "frontend", what: "the notifications list's own style replaces its unfold animation again, so it opens from its centre (undoes N20)", slow: true,
+    apply: (f) => f.edit("src/components/NotificationBell.jsx", "style={{ ...UNFOLD.style, right: -shiftRight }}", "style={{ right: -shiftRight }}"),
+    detect: [["e2e:notifications-blocks", /the list unfolds from its top-right corner/]] },
+  { id: "ui-block-hides-nothing", category: "frontend", what: "a blocked member's listings stay visible on their page (journey J9)", slow: true,
+    apply: (f) => f.edit("src/pages/marketplace/SellerPage.jsx", "{!blocked && (", "{true && ("),
+    detect: [["e2e:notifications-blocks", /a blocked member's listings are hidden on their page/]] },
 ];

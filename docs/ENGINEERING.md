@@ -45,8 +45,12 @@ optional uses:
 CI (`.github/workflows/ci.yml`) runs the same steps on every push and pull
 request. It also runs the dependency gate (`npm run audit`, section 7). The
 job **"CI result"** passes only when every job passed; a failed, cancelled or
-skipped job fails it. The weekly-only job may be skipped on pushes and pull
-requests, nowhere else.
+skipped job fails it. The fault-injection job may be skipped only on pushes and
+on pull requests into branches other than `integration/combine`.
+
+**Pull requests into `integration/combine`** also run the fault-injection
+check (section 1b) on GitHub's Linux runner, about 30 to 40 minutes, so work
+can't be combined there with a safeguard that no longer catches its faults.
 
 For pull requests, a second workflow, **"Protection (trusted checker)"**
 (`.github/workflows/protection.yml`), runs the **base branch's** copy of the
@@ -61,8 +65,9 @@ CI also runs:
 - the dependency gate again, so an expiring accepted risk or a new advisory
   fails even without a push.
 
-GitHub only runs scheduled workflows from the default branch, so the weekly
-run starts once `ci.yml` is on `main`.
+GitHub only runs scheduled workflows, and only offers "Run workflow", from the
+default branch, so the weekly and on-demand runs start once `ci.yml` is on
+`main`.
 
 ### 1a. The protection check: safeguards can't be weakened silently
 
@@ -190,8 +195,22 @@ Type checking does not apply: the project is plain JavaScript.
   - "Line" means a code line of which at least part ran. Declaration lines and
     closing braces count as run, so the number is a little generous. It was
     checked to report an unrun branch and an uncalled function as not run.
-  - The frontend (`src/`) has **no line coverage** measurement. The browser
-    tests cover it by behaviour.
+  - **Frontend logic** (Phase 2) is measured separately, never mixed into the
+    backend number. The measured part is the `src/lib` modules the Node
+    suites import directly (listed in
+    `tests/worker/coverage/frontend-scope.json`): 98% on 2026-12-09, floor
+    95% (`frontendMinLinePct`).
+    - Every other `src/lib` file is listed there with the reason it isn't
+      measured: it needs Vite or the browser, or it only holds constants.
+    - A new `src/lib` file fails the gate until it is put in one list.
+    - Components and pages are **not** line-measured. Their behaviour is
+      covered by `tests/worker/frontend-app.test.mjs` (the API client,
+      payment guard, photo helpers and `<Price>`, loaded through Vite) and by
+      the browser tests.
+    - **Tests for frontend code go in:**
+      - `tests/worker/frontend-lib.test.mjs` for plain logic;
+      - `tests/worker/frontend-app.test.mjs` for code that needs Vite
+        (`@/` imports) or for rendering a component with `react-dom/server`.
 - **Authorization: every endpoint has a declared access level** (public,
   session, full, admin) in `tests/worker/authz.test.mjs`. That suite checks
   each level against visitors, broken or forged tokens, waitlisted, suspended

@@ -1,4 +1,5 @@
 {
- "_comment": "Floor for line coverage of worker/ + shared/ measured by npm run test:worker (97.6% on 2026-12-08). Raise it when coverage rises; lower it only with a written reason in docs/ENGINEERING.md.",
- "minLinePct": 95
+ "_comment": "Floors for npm run test:worker. minLinePct: worker/ + shared/ (97.6% on 2026-12-08). frontendMinLinePct: the measured src/lib modules listed in frontend-scope.json (98% on 2026-12-09). Raise them when coverage rises; lowering one is reported by the protection check and needs a recorded reason.",
+ "minLinePct": 95,
+ "frontendMinLinePct": 95
 }

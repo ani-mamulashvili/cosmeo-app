@@ -1,44 +1,365 @@
 {
   "_comment": "Append-only log of intended weakenings of a safeguard (tests/protection/check.mjs). Each entry: key (the exact line the check printed), reason (why it is safe), approval (who approved, where), date. Never edit or remove entries: that is itself reported as a weakening. Entries dated 2026-12-08 were each reviewed line by line by the Claude Phase 1 session; the owner's approval is pending (they are listed for review in every protection-check run until pushed).",
   "entries": [
-    { "key": "tooling:scripts/verify.mjs :: changed", "reason": "Phase 1: verify now also runs the protection check and the secret scan first, and writes the verified-tree stamp; no step was removed.", "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)", "date": "2026-12-08" },
-    { "key": "ci.result.script :: changed", "reason": "Phase 1: CI result now also requires the weekly fault-injection job, which may be skipped only on push/pull_request; failed, cancelled or other skipped jobs still fail it.", "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)", "date": "2026-12-08" },
-
-    { "key": "tooling:tests/worker/regression-registry.test.mjs :: changed", "reason": "Phase 1 (P1.4): adds the import-graph checks (every local import resolves; impact follows imports) and makes the impact-rule check cover new files too; nothing removed.", "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)", "date": "2026-12-08" },
-    { "key": "pinned:regression-registry.test.mjs::impact map: every tracked file in worker/, shared/, src/, migrations/, scripts/, tests/, .github/ has an impact rule :: removed", "reason": "Renamed to '…every file (tracked or new)…': the check now also covers new, not yet committed files (git ls-files -co), so it is stricter, not removed.", "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)", "date": "2026-12-08" },
-    { "key": "worker.asserts:regression-registry.test.mjs::impact map: every tracked file in worker/, shared/, src/, migrations/, scripts/, tests/, .github/ has an impact rule :: removed", "reason": "Same rename as above; the renamed test keeps both assertions (file count and every file has a rule).", "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)", "date": "2026-12-08" },
-    { "key": "worker.tests:regression-registry.test.mjs :: removed \"impact map: every tracked file in worker/, shared/, src/, migrations/, scripts/, tests/, .github/ has an impact rule\"", "reason": "Same rename as above: the test exists under its new, more accurate name and checks more files.", "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)", "date": "2026-12-08" },
-
-    { "key": "audit.accepted:zod GHSA-mrhx-c7xc-m3w5 :: new accepted risk", "reason": "Against main: zod's HIGH advisory is accepted until 2027-01-15 because the fix is the breaking zod 4 upgrade (own branch, ROADMAP phase 1). On main the risk existed with no gate at all; the acceptance expires and then fails CI again.", "approval": "reported to the owner 2026-12-08 (docs/security/audit-allowlist.json); owner confirmation pending", "date": "2026-12-08" },
-    { "key": "tooling:eslint.config.js :: changed", "reason": "Against main: ESLint ignores the safety guard's own files (.claude/, tests/guard/handoff/, checked by the guard audit suite) and generated report folders; browser globals added for Playwright specs. No rule was turned off.", "approval": "made in commits 578af6e/6a38e81 (earlier owner-approved work); reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "tooling:tests/worker/run-all.mjs :: changed", "reason": "Against main: the runner gained the unregistered-suite check, partial runs, endpoint/line coverage recording and the coverage gate (commit 5bd6ea8); every suite still runs on a full run.", "approval": "from commit 5bd6ea8 (the owner authorized that commit 2026-12-08); owner confirmation of THIS entry pending", "date": "2026-12-08" },
-
-    { "key": "pinned:admin-routes.test.mjs::L3 :: lines removed or edited", "reason": "Against main: the admin action log now stores the delete reason with its category ('other: Flagged cape' instead of 'Flagged cape', audit fix 26 Nov); same exact-match assertion, new expected text.", "approval": "earlier owner-approved audit fixes; reviewed line by line 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:admin-routes.test.mjs::W2 :: lines removed or edited", "reason": "Against main: the route list gained GET /reports/1/conversation (the new admin route): the edited line only adds a route to the sweep.", "approval": "earlier owner-approved audit fixes; reviewed line by line 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:admin-routes.test.mjs::WL2 :: lines removed or edited", "reason": "Against main: send-vip-invite now creates a personal 1-use 30-day code (batch 2); the test was rewritten for it, adds the send-failure path, and still asserts invite codes are never logged (now also the personal code).", "approval": "earlier owner-approved batch 2; reviewed line by line 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:admin-routes.test.mjs::X1 :: lines removed or edited", "reason": "Against main: only the title changed from 17 to 18 admin routes, because a route was added; the sweep covers the new route too.", "approval": "earlier owner-approved audit fixes; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:auth.test.mjs::(setup) :: lines removed or edited", "reason": "Against main: the table-reset list only gained revoked_sessions (migration 0014), so logout revocations are reset between tests too.", "approval": "earlier owner-approved phase 1 security work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:auth.test.mjs::P1 :: lines removed or edited", "reason": "Against main: the profile-validation case list gained the 200-character bio limit, and a new assertion checks exactly 200 is accepted.", "approval": "earlier owner-approved audit fixes; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:d1-schema.test.mjs::re-running apply is a no-op (migration tracked, not re-run) :: lines removed or edited", "reason": "Against main: the expected schema lists gained the tables/columns of migrations 0013-0015 (revoked_sessions, ban_reason, banned_until, invite limits); the schema must match exactly as before.", "approval": "earlier owner-approved migrations 0013-0015; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:marketplace.test.mjs::B3 :: lines removed or edited", "reason": "Against main: a seller viewing their own listing is no longer counted as a view (intended fix), so the expected count is 1 instead of 2, with a message saying why.", "approval": "earlier owner-approved bug-test round 2; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:marketplace.test.mjs::F1 :: lines removed or edited", "reason": "Against main: favourites now keep sold listings (shown as sold) by design (audit fix 26 Nov); the test asserts that, and still asserts switched-off listings drop out.", "approval": "earlier owner-approved audit fixes; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:marketplace.test.mjs::L1 :: lines removed or edited", "reason": "Against main: unknown item pages now answer 404 + noindex for search engines (SEO work) and real ones carry a canonical link; the general preview is still asserted. Stronger.", "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:marketplace.test.mjs::L2 :: lines removed or edited", "reason": "Against main: same as L1 for member pages (404 for unknown, canonical with the stored spelling, nothing told to search engines on a database error); the general preview is still asserted.", "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:marketplace.test.mjs::U5 :: lines removed or edited", "reason": "Against main: the picture check now checks BOTH the full photo and its small version, two photos at a time (worker/routes/upload.js). On the branch this had become a looser 'at most 4' (d464130); the Phase 1 review made it EXACT again: 4 checks (photos 1 and 2, full + small), photo 3 never. Same key also covers that tightening (stronger than both main's and the branch's version). Still asserts nothing is stored.", "approval": "change from d464130 unverified; tightening by the Claude Phase 1 review session, 2026-12-08; owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:media-cleanup.test.mjs::C5 :: lines removed or edited", "reason": "Against main: the daily scheduled() run has a fourth job (tidy-up of suspensions and old notifications, batch 2), so 3 waits became 4.", "approval": "earlier owner-approved batch 2; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:messages.test.mjs::M3 :: lines removed or edited", "reason": "Against main: the inbox response gained last_message_is_photo; the exact key list assertion now includes it.", "approval": "earlier owner-approved work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:messages.test.mjs::M6 :: lines removed or edited", "reason": "Against main: the line keeps its assertion and adds one (last_message_is_photo is true).", "approval": "earlier owner-approved work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:runtime-smoke.test.mjs::GET /secret-admin-gate → SPA fallback to index.html (200) :: removed", "reason": "Against main: renamed to 'GET /secret-admin-gate → index.html (200) marked noindex' with the same assertions plus a noindex check (SEO work 5a6d2d4).", "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "worker.asserts:runtime-smoke.test.mjs::GET /secret-admin-gate → SPA fallback to index.html (200) :: removed", "reason": "Same rename; the renamed test has 3 assertions where the old had 2.", "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "worker.tests:runtime-smoke.test.mjs :: removed \"GET /secret-admin-gate → SPA fallback to index.html (200)\"", "reason": "Same rename; the test exists under its new name.", "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:runtime-smoke.test.mjs::GET /item/:id and /u/:name → the Worker serves index.html with link-preview tags (general preview for unknown ones) :: removed", "reason": "Against main: renamed '…(general preview + 404 for unknown ones)'; unknown pages now answer 404 instead of 200 on purpose (SEO), every preview assertion is kept.", "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "worker.asserts:runtime-smoke.test.mjs::GET /item/:id and /u/:name → the Worker serves index.html with link-preview tags (general preview for unknown ones) :: removed", "reason": "Same rename; the renamed test keeps the same number of assertions.", "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "worker.tests:runtime-smoke.test.mjs :: removed \"GET /item/:id and /u/:name → the Worker serves index.html with link-preview tags (general preview for unknown ones)\"", "reason": "Same rename; the test exists under its new name.", "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending", "date": "2026-12-08" },
-    { "key": "pinned:authz.test.mjs::A7 an admin token stops working for admin routes the moment the account is no longer a full admin :: lines removed or edited", "reason": "STRONGER: the bobCannot helper (defined in this segment) no longer accepts 400 as a refusal; ownership must be refused with 401/403/404. Fault injection showed a 400 for an incomplete edit hid a removed seller check.", "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)", "date": "2026-12-08" },
-    { "key": "pinned:authz.test.mjs::B1 bob can't edit, delete, sell or revive alice's listing :: lines removed or edited", "reason": "STRONGER: bob's edit is now a complete, valid listing (so only ownership can refuse it) and the same edit is shown to succeed for alice; the old incomplete edit let fault own-listing-edit escape.", "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)", "date": "2026-12-08" },
-    { "key": "ci.step:ci.yml/check/actions/checkout@v4 :: changed", "reason": "Phase 1: the check job's checkout fetches full history (fetch-depth: 0) so the protection check can read the reference commit; nothing else in the step changed.", "approval": "written by the Claude Phase 1 session, 2026-12-08; owner confirmation pending", "date": "2026-12-08" },
-    { "key": "ci.job:ci.yml/e2e :: changed", "reason": "Phase 1: the e2e job's time limit went from 30 to 40 minutes for the weekly 3x repeat of the stateful specs; no condition, need or continue-on-error was added.", "approval": "written by the Claude Phase 1 session, 2026-12-08; owner confirmation pending", "date": "2026-12-08" },
-    { "key": "ci.job:ci.yml/result :: changed", "reason": "Phase 1: CI result now also needs the weekly faults job (needs: check, e2e, dependencies, faults); still if: always(), so it reports failures instead of being skipped.", "approval": "written by the Claude Phase 1 session, 2026-12-08; owner confirmation pending", "date": "2026-12-08" },
-    { "key": "ci.step:ci.yml/result/Every job passed :: changed", "reason": "Phase 1: the aggregator accepts 'skipped' ONLY for the faults job and ONLY on push/pull_request (it must succeed weekly and on manual runs); any other skipped, failed or cancelled job still fails CI result. Widening it is caught (fault review-ci-skip-rule-widened).", "approval": "written by the Claude Phase 1 session, 2026-12-08; owner confirmation pending", "date": "2026-12-08" }
+    {
+      "key": "tooling:scripts/verify.mjs :: changed",
+      "reason": "Phase 1: verify now also runs the protection check and the secret scan first, and writes the verified-tree stamp; no step was removed.",
+      "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "ci.result.script :: changed",
+      "reason": "Phase 1: CI result now also requires the weekly fault-injection job, which may be skipped only on push/pull_request; failed, cancelled or other skipped jobs still fail it.",
+      "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "tooling:tests/worker/regression-registry.test.mjs :: changed",
+      "reason": "Phase 1 (P1.4): adds the import-graph checks (every local import resolves; impact follows imports) and makes the impact-rule check cover new files too; nothing removed.",
+      "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:regression-registry.test.mjs::impact map: every tracked file in worker/, shared/, src/, migrations/, scripts/, tests/, .github/ has an impact rule :: removed",
+      "reason": "Renamed to '…every file (tracked or new)…': the check now also covers new, not yet committed files (git ls-files -co), so it is stricter, not removed.",
+      "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "worker.asserts:regression-registry.test.mjs::impact map: every tracked file in worker/, shared/, src/, migrations/, scripts/, tests/, .github/ has an impact rule :: removed",
+      "reason": "Same rename as above; the renamed test keeps both assertions (file count and every file has a rule).",
+      "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "worker.tests:regression-registry.test.mjs :: removed \"impact map: every tracked file in worker/, shared/, src/, migrations/, scripts/, tests/, .github/ has an impact rule\"",
+      "reason": "Same rename as above: the test exists under its new, more accurate name and checks more files.",
+      "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "audit.accepted:zod GHSA-mrhx-c7xc-m3w5 :: new accepted risk",
+      "reason": "Against main: zod's HIGH advisory is accepted until 2027-01-15 because the fix is the breaking zod 4 upgrade (own branch, ROADMAP phase 1). On main the risk existed with no gate at all; the acceptance expires and then fails CI again.",
+      "approval": "reported to the owner 2026-12-08 (docs/security/audit-allowlist.json); owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "tooling:eslint.config.js :: changed",
+      "reason": "Against main: ESLint ignores the safety guard's own files (.claude/, tests/guard/handoff/, checked by the guard audit suite) and generated report folders; browser globals added for Playwright specs. No rule was turned off.",
+      "approval": "made in commits 578af6e/6a38e81 (earlier owner-approved work); reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "tooling:tests/worker/run-all.mjs :: changed",
+      "reason": "Against main: the runner gained the unregistered-suite check, partial runs, endpoint/line coverage recording and the coverage gate (commit 5bd6ea8); every suite still runs on a full run.",
+      "approval": "from commit 5bd6ea8 (the owner authorized that commit 2026-12-08); owner confirmation of THIS entry pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:admin-routes.test.mjs::L3 :: lines removed or edited",
+      "reason": "Against main: the admin action log now stores the delete reason with its category ('other: Flagged cape' instead of 'Flagged cape', audit fix 26 Nov); same exact-match assertion, new expected text.",
+      "approval": "earlier owner-approved audit fixes; reviewed line by line 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:admin-routes.test.mjs::W2 :: lines removed or edited",
+      "reason": "Against main: the route list gained GET /reports/1/conversation (the new admin route): the edited line only adds a route to the sweep.",
+      "approval": "earlier owner-approved audit fixes; reviewed line by line 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:admin-routes.test.mjs::WL2 :: lines removed or edited",
+      "reason": "Against main: send-vip-invite now creates a personal 1-use 30-day code (batch 2); the test was rewritten for it, adds the send-failure path, and still asserts invite codes are never logged (now also the personal code).",
+      "approval": "earlier owner-approved batch 2; reviewed line by line 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:admin-routes.test.mjs::X1 :: lines removed or edited",
+      "reason": "Against main: only the title changed from 17 to 18 admin routes, because a route was added; the sweep covers the new route too.",
+      "approval": "earlier owner-approved audit fixes; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:auth.test.mjs::(setup) :: lines removed or edited",
+      "reason": "Against main: the table-reset list only gained revoked_sessions (migration 0014), so logout revocations are reset between tests too.",
+      "approval": "earlier owner-approved phase 1 security work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:auth.test.mjs::P1 :: lines removed or edited",
+      "reason": "Against main: the profile-validation case list gained the 200-character bio limit, and a new assertion checks exactly 200 is accepted.",
+      "approval": "earlier owner-approved audit fixes; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:d1-schema.test.mjs::re-running apply is a no-op (migration tracked, not re-run) :: lines removed or edited",
+      "reason": "Against main: the expected schema lists gained the tables/columns of migrations 0013-0015 (revoked_sessions, ban_reason, banned_until, invite limits); the schema must match exactly as before.",
+      "approval": "earlier owner-approved migrations 0013-0015; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:marketplace.test.mjs::B3 :: lines removed or edited",
+      "reason": "Against main: a seller viewing their own listing is no longer counted as a view (intended fix), so the expected count is 1 instead of 2, with a message saying why.",
+      "approval": "earlier owner-approved bug-test round 2; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:marketplace.test.mjs::F1 :: lines removed or edited",
+      "reason": "Against main: favourites now keep sold listings (shown as sold) by design (audit fix 26 Nov); the test asserts that, and still asserts switched-off listings drop out.",
+      "approval": "earlier owner-approved audit fixes; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:marketplace.test.mjs::L1 :: lines removed or edited",
+      "reason": "Against main: unknown item pages now answer 404 + noindex for search engines (SEO work) and real ones carry a canonical link; the general preview is still asserted. Stronger.",
+      "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:marketplace.test.mjs::L2 :: lines removed or edited",
+      "reason": "Against main: same as L1 for member pages (404 for unknown, canonical with the stored spelling, nothing told to search engines on a database error); the general preview is still asserted.",
+      "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:marketplace.test.mjs::U5 :: lines removed or edited",
+      "reason": "Against main: the picture check now checks BOTH the full photo and its small version, two photos at a time (worker/routes/upload.js). On the branch this had become a looser 'at most 4' (d464130); the Phase 1 review made it EXACT again: 4 checks (photos 1 and 2, full + small), photo 3 never. Same key also covers that tightening (stronger than both main's and the branch's version). Still asserts nothing is stored.",
+      "approval": "change from d464130 unverified; tightening by the Claude Phase 1 review session, 2026-12-08; owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:media-cleanup.test.mjs::C5 :: lines removed or edited",
+      "reason": "Against main: the daily scheduled() run has a fourth job (tidy-up of suspensions and old notifications, batch 2), so 3 waits became 4.",
+      "approval": "earlier owner-approved batch 2; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:messages.test.mjs::M3 :: lines removed or edited",
+      "reason": "Against main: the inbox response gained last_message_is_photo; the exact key list assertion now includes it.",
+      "approval": "earlier owner-approved work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:messages.test.mjs::M6 :: lines removed or edited",
+      "reason": "Against main: the line keeps its assertion and adds one (last_message_is_photo is true).",
+      "approval": "earlier owner-approved work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:runtime-smoke.test.mjs::GET /secret-admin-gate → SPA fallback to index.html (200) :: removed",
+      "reason": "Against main: renamed to 'GET /secret-admin-gate → index.html (200) marked noindex' with the same assertions plus a noindex check (SEO work 5a6d2d4).",
+      "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "worker.asserts:runtime-smoke.test.mjs::GET /secret-admin-gate → SPA fallback to index.html (200) :: removed",
+      "reason": "Same rename; the renamed test has 3 assertions where the old had 2.",
+      "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "worker.tests:runtime-smoke.test.mjs :: removed \"GET /secret-admin-gate → SPA fallback to index.html (200)\"",
+      "reason": "Same rename; the test exists under its new name.",
+      "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:runtime-smoke.test.mjs::GET /item/:id and /u/:name → the Worker serves index.html with link-preview tags (general preview for unknown ones) :: removed",
+      "reason": "Against main: renamed '…(general preview + 404 for unknown ones)'; unknown pages now answer 404 instead of 200 on purpose (SEO), every preview assertion is kept.",
+      "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "worker.asserts:runtime-smoke.test.mjs::GET /item/:id and /u/:name → the Worker serves index.html with link-preview tags (general preview for unknown ones) :: removed",
+      "reason": "Same rename; the renamed test keeps the same number of assertions.",
+      "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "worker.tests:runtime-smoke.test.mjs :: removed \"GET /item/:id and /u/:name → the Worker serves index.html with link-preview tags (general preview for unknown ones)\"",
+      "reason": "Same rename; the test exists under its new name.",
+      "approval": "earlier owner-approved SEO work; reviewed 2026-12-08, owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:authz.test.mjs::A7 an admin token stops working for admin routes the moment the account is no longer a full admin :: lines removed or edited",
+      "reason": "STRONGER: the bobCannot helper (defined in this segment) no longer accepts 400 as a refusal; ownership must be refused with 401/403/404. Fault injection showed a 400 for an incomplete edit hid a removed seller check.",
+      "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "pinned:authz.test.mjs::B1 bob can't edit, delete, sell or revive alice's listing :: lines removed or edited",
+      "reason": "STRONGER: bob's edit is now a complete, valid listing (so only ownership can refuse it) and the same edit is shown to succeed for alice; the old incomplete edit let fault own-listing-edit escape.",
+      "approval": "owner's Phase 1 instruction in chat, 2026-12-08 (review pending)",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "ci.step:ci.yml/check/actions/checkout@v4 :: changed",
+      "reason": "Phase 1: the check job's checkout fetches full history (fetch-depth: 0) so the protection check can read the reference commit; nothing else in the step changed.",
+      "approval": "written by the Claude Phase 1 session, 2026-12-08; owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "ci.job:ci.yml/e2e :: changed",
+      "reason": "Phase 1: the e2e job's time limit went from 30 to 40 minutes for the weekly 3x repeat of the stateful specs; no condition, need or continue-on-error was added.",
+      "approval": "written by the Claude Phase 1 session, 2026-12-08; owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "ci.job:ci.yml/result :: changed",
+      "reason": "Phase 1: CI result now also needs the weekly faults job (needs: check, e2e, dependencies, faults); still if: always(), so it reports failures instead of being skipped.",
+      "approval": "written by the Claude Phase 1 session, 2026-12-08; owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "ci.step:ci.yml/result/Every job passed :: changed",
+      "reason": "Phase 1: the aggregator accepts 'skipped' ONLY for the faults job and ONLY on push/pull_request (it must succeed weekly and on manual runs); any other skipped, failed or cancelled job still fails CI result. Widening it is caught (fault review-ci-skip-rule-widened).",
+      "approval": "written by the Claude Phase 1 session, 2026-12-08; owner confirmation pending",
+      "date": "2026-12-08"
+    },
+    {
+      "key": "tooling:tests/worker/coverage/report.mjs :: changed",
+      "reason": "Phase 2: adds a SEPARATE frontend line-coverage scope (frontend-scope.json) with its own floor (frontendMinLinePct 95); every src/lib file must be measured or excused with a reason. The backend measurement, its 95% floor and the endpoint gate are unchanged.",
+      "approval": "written by the Claude Phase 2 session, 2026-12-09; owner confirmation pending",
+      "date": "2026-12-09"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "Phase 2: the inventory also tracks the frontend coverage floor and scope (removing a measured module or excusing another is reported); nothing it tracked before was removed.",
+      "approval": "written by the Claude Phase 2 session, 2026-12-09; owner confirmation pending",
+      "date": "2026-12-09"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "Phase 2: three more detectors for the new faults, plus phone-size browser detectors. frontend-lib catches frontend-access-waitlist and frontend-clock-padding; frontend-app catches frontend-paynow-lookalike and frontend-api-status-lost; leaks catches the seven leak and contract faults (leak-member-email, leak-password-hash, leak-listing-seller-email, leak-admin-login-full-row, contract-field-renamed, contract-type-changed, contract-new-read-unlisted). A browser detector can now name a screen size: e2e:<spec>@phone runs that spec with --project=phone (faults ui-bell-list-off-screen and ui-bell-time-under-x use it); e2e:<spec> without a size still runs --project=desktop exactly as before. No existing detector, control run, file-restore check or pass/fail rule changed. The complete run of all 83 faults on 2026-12-11 detected every one.",
+      "approval": "written by the Claude Phase 2 session, 2026-12-09; owner confirmation pending",
+      "date": "2026-12-09"
+    },
+    {
+      "key": "secrets.allowlist :: added \"tests/worker/leaks.test.mjs c619c2c94226942b564875158898eb11fea5bbf9dbe2bce8f23e4bdcc7a3f385\"",
+      "reason": "Phase 2 leak suite: its fixed local-only JWT test secret (same kind as the other Worker suites), never a real credential",
+      "approval": "written by the Claude Phase 2 session, 2026-12-09; owner confirmation pending",
+      "date": "2026-12-09"
+    },
+    {
+      "key": "secrets.allowlist :: added \"tests/worker/leaks.test.mjs d4f390b900b314e0c9dc654fe6289c185bcfb59d4fa21da25edbfb2c6c3c05c6\"",
+      "reason": "Phase 2 leak suite: a made-up password hash planted in the K3 self-check to prove the check reports hashes; not a credential",
+      "approval": "written by the Claude Phase 2 session, 2026-12-09; owner confirmation pending",
+      "date": "2026-12-09"
+    },
+    {
+      "key": "tooling:tests/e2e/helpers.mjs :: changed",
+      "reason": "Phase 2 stage 3: adds three helpers for the new journeys (emailLink reads the local test site log, localSql runs SQL on this run's own --local test database, signInWithToken). The console-error check, signInAs and every existing helper are unchanged; only an import line was extended.",
+      "approval": "written by the Claude Phase 2 session, 2026-12-09; owner confirmation pending",
+      "date": "2026-12-09"
+    },
+    {
+      "key": "pinned:e2e/journeys.spec.mjs::(setup) :: lines removed or edited",
+      "reason": "Phase 2 phone coverage: the removed lines are the hook that SKIPPED journeys J1 to J3 on the 360 px phone. They now run on desktop AND phone (more coverage, nothing weakened); every test body is unchanged.",
+      "approval": "written by the Claude Phase 2 session, 2026-12-10; owner confirmation pending",
+      "date": "2026-12-10"
+    },
+    {
+      "key": "tooling:scripts/secret-scan.mjs :: changed",
+      "reason": "Phase 2 allowlist review: the scan now REFUSES allowlist entries outside test-only files (tests/worker/*.test.mjs, tests/e2e/*.spec.mjs, scripts/test-site-data.mjs), with no valid SHA-256, or with a reason under 30 characters or containing TODO. Stricter only; fault secret-allowlisted-in-app-code proves it.",
+      "approval": "written by the Claude Phase 2 session, 2026-12-10; owner confirmation pending",
+      "date": "2026-12-10"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "Phase 2 (2026-12-10), a second change to the inventory: it also tracks the API response contract, read as text and never imported: the contracted routes and every field:type declaration (removing or loosening one is weaker) and the excused reads (adding one is weaker). Nothing tracked before was removed. Faults contract-field-dropped and contract-excuse-added prove it.",
+      "approval": "written by the Claude Phase 2 session, 2026-12-10; owner confirmation pending",
+      "date": "2026-12-10"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "A third change (2026-12-11): the inventory's file reader turns CRLF line endings into LF before any fact is taken. On a Windows checkout (core.autocrlf) the impact-map pattern needs LF and read none of the 29 rules, so removing a test from a rule went unreported. Nothing tracked before is dropped: with LF files every fact is unchanged, and with CRLF files the impact facts are now read. protection.test.mjs P6 and fault impact-rule-weakened prove it.",
+      "approval": "fix requested by the owner, 2026-12-11 (resolve the three issues from the Phase 2 transfer report); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/protection/check.mjs :: changed",
+      "reason": "Phase 2 PR review (2026-12-11, N23): every changes.json entry for a weakened key is now printed, not only the first, so later reviewed entries for the same file are shown. Stricter acceptance: a key counts as justified only if EVERY entry for it is complete (before, only the first was looked at). Nothing else in the checker changed. protection.test.mjs P8 proves it.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/worker/run-all.mjs :: changed",
+      "reason": "Phase 2 PR review (2026-12-11, N21): before deleting coverage/worker/, run-all takes a per-folder lock (tests/worker/coverage/run-lock.mjs), so a second test:worker run in the same folder stops with a clear message instead of deleting the first run's coverage data. Every suite still runs, the coverage gate is unchanged. protection.test.mjs P10 and an end-to-end run of two overlapping runs prove it.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/worker/coverage/report.mjs :: changed",
+      "reason": "Phase 2 PR review (2026-12-11, N22): a V8 coverage file that cannot be read is no longer skipped silently; it is counted, named and fails the coverage gate. Stricter only: every existing floor, the endpoint gate and the frontend scope checks are unchanged. protection.test.mjs P9 proves it.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "Phase 2 PR review (2026-12-11, N25), a fourth change to the inventory: two more files count as gate code: tests/worker/coverage/run-lock.mjs, and the checking code of tests/worker/api-contract.mjs (from contractProblems on; its declarations stay tracked field by field). Only additions: nothing tracked before is dropped. protection.test.mjs P12 proves it.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:protection.test.mjs::(setup) :: lines removed or edited",
+      "reason": "Phase 2 PR review (2026-12-11): the only edited setup line is the child_process import, extended with spawn for the new P10 case (a lock held by another live process). Every existing test P1 to P7 is unchanged; P8 to P12 are added.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/journeys-more.spec.mjs::J6 payment result pages: paid, failed and pending for the owner; nothing for another member :: lines removed or edited",
+      "reason": "Phase 2 PR review (2026-12-11): one assertion gained a message only (\"a failed payment shows the failed page\"), same locator and same check, so fault ui-payment-failed-shown-as-checking can match it exactly instead of any failure.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/notifications-blocks.spec.mjs::J8 notifications bell: unread badge, open a linked notification, gone link, dismiss, mark all read :: lines removed or edited",
+      "reason": "Phase 2 PR review (2026-12-11, N20): the time label is found by its test id instead of the text for 'now', so a row that is already a minute old on a slow run is still checked (same overlap check). Added: waiting until the list has finished opening before it is measured, and a check that it unfolds from its top-right corner (bug N20). No check was removed.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/notifications-blocks.spec.mjs::J8 notifications bell: unread badge, open a linked notification, gone link, dismiss, mark all read :: control flow added",
+      "reason": "Phase 2 PR review (2026-12-11): the added control flow is an expect.poll that waits until the list has finished opening (its measured width equals its layout width); it can only fail the test, never skip a check. The measurements after it are unchanged plus the new N20 check.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/notifications-blocks.spec.mjs::J9 block a member: their listings are hidden, they can't message you; unblock in Settings :: lines removed or edited",
+      "reason": "Phase 2 PR review (2026-12-11): one assertion gained a message only (\"a blocked member's listings are hidden on their page\"), same locator and same count, so fault ui-block-hides-nothing can match it exactly instead of any failure.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "ci.job:ci.yml/faults :: changed",
+      "reason": "Fault-injection on pull requests (2026-12-11): the job's condition gained one case, pull requests into integration/combine (github.event_name == 'pull_request' && github.base_ref == 'integration/combine'). The schedule and manual cases are unchanged, and so are the runner (ubuntu-latest), timeout, steps and the full npm run faults command. It runs MORE often, never less. Needed because GitHub offers scheduled and manual runs only on the default branch (main), which has no workflow, so this job had never run. protection.test.mjs P13 proves it.",
+      "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1 without changing the default branch); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "ci.result.script :: changed",
+      "reason": "Fault-injection on pull requests (2026-12-11): CI result now also requires the fault-injection job to PASS on pull requests into integration/combine (before, a skip was accepted on every pull request). The rule for every other job, and for pushes, schedules and manual runs, is unchanged. Stricter only; protection.test.mjs P13 runs this exact script on made-up job results.",
+      "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1 without changing the default branch); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "ci.step:ci.yml/result/Every job passed :: changed",
+      "reason": "Same change as ci.result.script (2026-12-11): the step gained the BASE_REF environment value (the pull request's target branch, read only) and the stricter rule that the fault-injection job must pass on pull requests into integration/combine. No secret, no write permission, nothing else in the step changed.",
+      "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1 without changing the default branch); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "Fault runner on Linux (2026-12-11): the copy's throw-away git repository is now made by tests/faults/copy-git.mjs, which also keeps the copy's linked node_modules out of git. On Linux it is a symlink, which .gitignore's node_modules/ does not match, so git tracked it, the secret scan read the folder (EISDIR), its control run failed and three secret faults went unproven on the first GitHub run. Same commands otherwise; every detector, fault and pass/fail rule unchanged. protection.test.mjs P14 and a Linux-style run (4 secret faults: 1 of 4 before, 4 of 4 after) prove it.",
+      "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1; investigate failures without weakening checks); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "Fault runner on Linux (2026-12-11), a fifth change to the inventory: tests/faults/copy-git.mjs (the fault runner's copy setup, split out of fault-check.mjs) counts as gate code too. Only an addition: nothing tracked before is dropped.",
+      "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1; investigate failures without weakening checks); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    }
   ]
 }
