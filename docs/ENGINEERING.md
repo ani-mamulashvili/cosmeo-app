@@ -19,6 +19,7 @@ It runs these steps in order and stops at the first failure:
 | Step | Command | What fails it |
 |---|---|---|
 | Protection check | `npm run protection` | a safeguard is weaker than in the pushed reference commit, without a recorded reason (section 1a) |
+| Seal (change control) | `npm run seal -- status`; CI step "Seal" | on the way into integration/combine or main: a file differs from the owner-signed manifest, or the signature isn't from a key the base branch trusts (docs/CHANGE_CONTROL.md) |
 | Secret scan | `npm run secrets` | a credential-like value in a tracked or new file (section 7) |
 | Lint | `npm run lint` | any ESLint error **or warning** (`--max-warnings 0`) |
 | Build | `npm run build` | the Vite build fails |

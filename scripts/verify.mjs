@@ -26,6 +26,9 @@ const steps = [
   ["Lint", [npm, "run", "lint"]],
   ["Build", [npm, "run", "build"]],
   ["Worker tests + migration safety + coverage gate", [npm, "run", "test:worker"]],
+  // Informational: unsealed work is normal; the seal is enforced in CI on the
+  // way into integration/combine and main (docs/CHANGE_CONTROL.md).
+  ["Seal status (enforced in CI on promotion branches)", [npm, "run", "seal", "--", "status"]],
   ...(quick ? [] : [["Browser tests (Playwright)", [npm, "run", "test:e2e"]]]),
 ];
 

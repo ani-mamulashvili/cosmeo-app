@@ -295,6 +295,9 @@ export function inventory(dir) {
     "tests/protection/check.mjs": null,
     "tests/faults/fault-check.mjs": null,
     "tests/faults/copy-git.mjs": null,
+    // Change control (Phase 6): the seal verifier and the owner's trust root.
+    "scripts/seal.mjs": null,
+    "trust/allowed_signers.json": null,
   };
   for (const [f, cut] of Object.entries(tooling)) {
     const src = read(f);

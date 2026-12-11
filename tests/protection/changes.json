@@ -402,6 +402,24 @@
       "reason": "N27: J3 now waits for the admin's resolve request and asserts it returned 200 before polling the status, which is still checked to be 'resolved'. Its clean-up uses the accepted status \"ignored\" instead of the refused \"dismissed\" and checks the response with a soft assertion (a failed clean-up is reported without hiding the step that failed first). Every earlier assertion is kept; two are added.",
       "approval": "J3 reliability fix requested by the owner, 2026-12-11 (after the failed e2e job on a89a57d, run 48811777608 attempt 1); written by Claude; owner confirmation pending",
       "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:scripts/verify.mjs :: changed",
+      "reason": "Phase 6: one step added after the Worker tests, `npm run seal -- status`, which only reports how the tree differs from the committed manifest and never fails (unsealed work is normal locally; the seal is enforced in CI on promotion branches). Every existing step, its order and the stamp logic are unchanged.",
+      "approval": "Phase 6 change control requested by the owner, 2026-12-11 (owner-signed SHA-256 seals; no weakening of existing protections); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "Phase 6: one detector added (seal: runs tests/worker/seal.test.mjs) for the five new seal-* faults. No detector, fault, control run or pass/fail rule was changed or removed.",
+      "approval": "Phase 6 change control requested by the owner, 2026-12-11 (owner-signed SHA-256 seals; no weakening of existing protections); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "Phase 6: two files added to the tracked gate code, scripts/seal.mjs (the seal verifier) and trust/allowed_signers.json (the owner's trust root), so changing either needs a recorded reason. Only additions: nothing tracked before is dropped.",
+      "approval": "Phase 6 change control requested by the owner, 2026-12-11 (owner-signed SHA-256 seals; no weakening of existing protections); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
     }
   ]
 }

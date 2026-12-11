@@ -98,6 +98,7 @@ Commands in this repository (see package.json):
 - Migration safety: `npm run test:migrations`; dependency gate: `npm run audit`
 - Protection check (no safeguard weakened without a recorded reason): `npm run protection`; secret scan: `npm run secrets`
 - Fault injection (do the safeguards still catch faults? ~30 min, temporary copy): `npm run faults`
+- Change control (owner-signed seals; promotion procedure): `npm run seal -- status`; see `docs/CHANGE_CONTROL.md`. Only the owner signs.
 - Type checking: not applicable. The project is plain JavaScript with no TypeScript or `tsc` setup.
 
 How to add regression tests, the gates and what they prove, migrations, and
