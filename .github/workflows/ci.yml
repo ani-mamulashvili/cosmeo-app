@@ -102,6 +102,9 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           REF: ${{ github.ref }}
           BEFORE: ${{ github.event.before }}
+          # The owner's key fingerprint (repository variable, admin-only). Once
+          # set, bootstrap/recovery need that key and "not enforced" ends.
+          PIN: ${{ vars.SEAL_OWNER_KEY }}
         run: |
           REFERENCE=""
           TARGET=""
@@ -127,7 +130,7 @@ jobs:
             echo "The reference has no verifier yet (before Phase 6): using this change's copy."
             cp scripts/seal.mjs "$VERIFIER"
           fi
-          node "$VERIFIER" verify --reference "$REFERENCE" --commit "$TARGET" --bootstrap-ok
+          node "$VERIFIER" verify --reference "$REFERENCE" --commit "$TARGET" --pin "$PIN" --bootstrap-ok
 
       - name: Secret scan
         run: npm run secrets

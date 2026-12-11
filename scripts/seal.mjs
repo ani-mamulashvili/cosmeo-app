@@ -1,32 +1,38 @@
-// Cryptographic change control (Phase 6, docs/CHANGE_CONTROL.md).
+// Cryptographic change control (Phase 6 / 6.1, docs/CHANGE_CONTROL.md).
 //
-// A SEAL is an owner-signed SHA-256 manifest of every tracked file. The trust
-// root (the owner's public keys) is read only from a TRUSTED REFERENCE: a
-// commit already on GitHub (the pull request's base, or the previous commit
-// of a promotion branch), never from the files being judged. So a change
-// can't add its own key, edit the manifest, or weaken this verifier and then
-// pass: the reference decides, and the reference's own copy of this file is
-// run as well.
+// A SEAL is the owner's OpenSSH signature over a short STATEMENT that names
+// the exact commit the owner reviewed, the SHA-256 manifest of its files, and
+// the SHA-256 of its trust root:
 //
-//   node scripts/seal.mjs status                  what changed since the committed manifest (never fails)
-//   node scripts/seal.mjs manifest [--check]      write (or compare) trust/manifest.json for the working tree
-//   node scripts/seal.mjs verify --reference <rev> --commit <rev> [--bootstrap-ok]
-//   node scripts/seal.mjs verify --reference-dir <dir> --dir <dir> [--bootstrap-ok]
-//   node scripts/seal.mjs keygen --out <file outside the repo>      (owner, interactive)
-//   node scripts/seal.mjs sign --key <file> [--name <who>]          (owner, interactive)
+//     cosmeo-seal-v2
+//     commit: <the reviewed commit>
+//     manifest-sha256: <SHA-256 of trust/manifest.json, which lists every tracked file's SHA-256>
+//     trust-root-sha256: <SHA-256 of trust/allowed_signers.json>
+//     trust-root-change: none | bootstrap | rotation from <old> | recovery from <old>
 //
-// verify FAILS CLOSED (exit 1): a missing or non-canonical manifest, a
-// missing or invalid signature, a signer not in the reference's trust root,
-// any changed, missing or extra file, a symbolic link or submodule, an
-// unsafe path. Exit 2: usage or setup problem (also a failure).
-// With --bootstrap-ok, a reference WITHOUT a trust root reports "NOT
-// ENFORCED" and passes: that is the state before the owner's first key is
-// merged. Once the reference has a trust root, nothing in a change can turn
-// enforcement off.
+// The owner signs it with the operating system's ssh-keygen (never with code
+// from this repository), so this file never sees a private key or a
+// passphrase. A lying copy of this file can only make verification fail.
 //
-// Hashing: SHA-256 of the file's bytes; text files (no NUL byte) are compared
-// with CRLF read as LF, so a Windows checkout (core.autocrlf) and a Linux one
-// seal the same. Binary files are hashed as they are.
+// Who is trusted is decided OUTSIDE the change being judged:
+//   - the trust root (trust/allowed_signers.json) of the TRUSTED REFERENCE
+//     (a commit already on GitHub: the pull request's base);
+//   - the owner's PIN: the fingerprint of the owner's key, kept in the GitHub
+//     repository variable SEAL_OWNER_KEY (only an admin can set it). Only
+//     the pinned key can bootstrap or recover a trust root, and once the pin
+//     is set a branch can't fall back to "not enforced".
+// The reference's own copy of this verifier judges the change.
+//
+//   node scripts/seal.mjs status                 how the tree differs from trust/manifest.json (never fails)
+//   node scripts/seal.mjs manifest [--check]     write (or compare) trust/manifest.json for the working tree
+//   node scripts/seal.mjs statement --commit <rev> --reference <rev>   print the statement to sign
+//   node scripts/seal.mjs verify --reference <rev> --commit <rev> [--pin <fingerprint>] [--bootstrap-ok]
+//   node scripts/seal.mjs verify --reference-dir <dir> --repo-dir <dir> [--pin <fingerprint>] [--bootstrap-ok]
+//   node scripts/seal.mjs signer-entry --name <who> --public-key <file.pub>   a trust-root entry
+//
+// verify FAILS CLOSED (exit 1) on anything it can't prove; exit 2 = usage or
+// setup problem (also a failure). Hashing: SHA-256 of a file's bytes; text
+// (no NUL byte) is compared with CRLF read as LF.
 import { execFileSync, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -34,15 +40,19 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const FORMAT = "cosmeo-seal-v1";
-export const SIGNERS_FORMAT = "cosmeo-seal-signers-v1";
-export const SIG_FORMAT = "cosmeo-seal-signature-v1";
+export const FORMAT = "cosmeo-seal-v1"; // the manifest's format
+export const STATEMENT_FORMAT = "cosmeo-seal-v2";
+export const SIGNERS_FORMAT = "cosmeo-seal-signers-v2";
+export const NAMESPACE = "cosmeo-seal"; // ssh-keygen -n
 export const MANIFEST_PATH = "trust/manifest.json";
-export const SIG_PATH = "trust/manifest.sig";
+export const STATEMENT_PATH = "trust/seal-statement.txt";
+export const SIG_PATH = "trust/seal-statement.txt.sig";
 export const SIGNERS_PATH = "trust/allowed_signers.json";
-/** The seal can't contain itself: these two are the only files outside it. */
-export const EXCLUDED = new Set([MANIFEST_PATH, SIG_PATH]);
-const MIN_PASSPHRASE = 16;
+/** Files outside the manifest: the manifest itself, the statement and its signature. */
+export const EXCLUDED = new Set([MANIFEST_PATH, STATEMENT_PATH, SIG_PATH]);
+/** The only files a sealing commit may add on top of the commit it seals. */
+export const SEAL_FILES = new Set([STATEMENT_PATH, SIG_PATH]);
+export const PIN_RE = /^SHA256:[A-Za-z0-9+/]{43}$/;
 
 /** Any reason to refuse. verify turns it into exit code 1 (fail closed). */
 export class SealError extends Error {}
@@ -107,59 +117,6 @@ export function parseManifest(buf) {
 }
 
 export const manifestDigest = (manifest) => sha256(canonicalBytes(manifest));
-const signedMessage = (digest) => Buffer.from(`${FORMAT}\nmanifest-sha256:${digest}\n`, "utf8");
-
-// ── keys and signatures ──────────────────────────────────────────────────────
-
-export const keyIdOf = (publicKey) => sha256(publicKey.export({ type: "spki", format: "der" }));
-
-/** Parses a trust root (allowed_signers.json) into Map(keyId → { name, key }). */
-export function parseSigners(buf, where) {
-  let j;
-  try { j = JSON.parse(normalize(Buffer.from(buf)).toString("utf8")); } catch { throw new SealError(`${where}: the trust root is not valid JSON`); }
-  if (!j || j.format !== SIGNERS_FORMAT || !Array.isArray(j.signers)) throw new SealError(`${where}: the trust root has format ${JSON.stringify(j && j.format)}, expected ${SIGNERS_FORMAT}`);
-  if (!j.signers.length) throw new SealError(`${where}: the trust root lists no keys, so nothing can be verified`);
-  const out = new Map();
-  for (const s of j.signers) {
-    let key;
-    try { key = crypto.createPublicKey({ key: Buffer.from(String(s.publicKey), "base64"), format: "der", type: "spki" }); } catch { throw new SealError(`${where}: key ${JSON.stringify(s.name)} is not a public key`); }
-    if (key.asymmetricKeyType !== "ed25519") throw new SealError(`${where}: key ${JSON.stringify(s.name)} is not Ed25519`);
-    const id = keyIdOf(key);
-    if (s.keyId !== id) throw new SealError(`${where}: key ${JSON.stringify(s.name)} has keyId ${s.keyId}, but its key's id is ${id}`);
-    out.set(id, { name: String(s.name || "?"), key });
-  }
-  return out;
-}
-
-export function signerEntry(publicKey, name) {
-  return { name, keyId: keyIdOf(publicKey), publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64") };
-}
-
-/** Signs a (validated) manifest. Returns the signature file's object. */
-export function signManifest(manifest, privateKey, name) {
-  const publicKey = crypto.createPublicKey(privateKey);
-  const digest = manifestDigest(manifest);
-  const signature = crypto.sign(null, signedMessage(digest), privateKey).toString("base64");
-  return { format: SIG_FORMAT, keyId: keyIdOf(publicKey), signer: name, manifestSha256: digest, signature };
-}
-
-/** Throws unless sigBuf is a valid signature of manifest by a key in signers. */
-export function checkSignature(manifest, sigBuf, signers) {
-  if (!sigBuf) throw new SealError(`no ${SIG_PATH}: the manifest is not signed`);
-  let s;
-  try { s = JSON.parse(normalize(Buffer.from(sigBuf)).toString("utf8")); } catch { throw new SealError(`${SIG_PATH} is not valid JSON`); }
-  if (!s || s.format !== SIG_FORMAT) throw new SealError(`${SIG_PATH} has format ${JSON.stringify(s && s.format)}, expected ${SIG_FORMAT}`);
-  const digest = manifestDigest(manifest);
-  if (s.manifestSha256 !== digest) throw new SealError(`${SIG_PATH} was made for another manifest (signed ${String(s.manifestSha256).slice(0, 12)}…, this one is ${digest.slice(0, 12)}…)`);
-  const signer = signers.get(s.keyId);
-  if (!signer) throw new SealError(`${SIG_PATH} is signed by key ${String(s.keyId).slice(0, 16)}…, which is not in the trusted reference's trust root`);
-  let ok = false;
-  try { ok = crypto.verify(null, signedMessage(digest), signer.key, Buffer.from(String(s.signature), "base64")); } catch { ok = false; }
-  if (!ok) throw new SealError(`${SIG_PATH}: the signature does not verify with ${signer.name}'s key`);
-  return { keyId: s.keyId, signer: signer.name, digest };
-}
-
-// ── comparing files with a manifest ──────────────────────────────────────────
 
 /** Lists every difference between files (Map path → Buffer) and the manifest. */
 export function differences(files, manifest) {
@@ -172,37 +129,190 @@ export function differences(files, manifest) {
   return { changed, missing, extra };
 }
 
+// ── OpenSSH keys and signatures (ssh-keygen -Y sign), verified here ──────────
+
+function sshString(buf, at) {
+  if (at + 4 > buf.length) throw new SealError("truncated SSH data");
+  const n = buf.readUInt32BE(at);
+  if (at + 4 + n > buf.length) throw new SealError("truncated SSH data");
+  return { value: buf.subarray(at + 4, at + 4 + n), next: at + 4 + n };
+}
+const sshEncode = (b) => { const len = Buffer.alloc(4); len.writeUInt32BE(b.length); return Buffer.concat([len, Buffer.from(b)]); };
+
+/** OpenSSH fingerprint of a public-key blob, as `ssh-keygen -lf` prints it. */
+export const fingerprintOf = (blob) => "SHA256:" + crypto.createHash("sha256").update(blob).digest("base64").replace(/=+$/, "");
+
+/** Parses "ssh-ed25519 AAAA… [comment]" → { blob, key (KeyObject), fingerprint }. Only Ed25519. */
+export function parseSshPublicKey(line) {
+  const parts = String(line || "").trim().split(/\s+/);
+  if (parts[0] !== "ssh-ed25519" || !parts[1]) throw new SealError(`not an ssh-ed25519 public key: ${JSON.stringify(String(line).slice(0, 40))}`);
+  const blob = Buffer.from(parts[1], "base64");
+  const t = sshString(blob, 0);
+  const k = sshString(blob, t.next);
+  if (t.value.toString() !== "ssh-ed25519" || k.value.length !== 32 || k.next !== blob.length) throw new SealError("malformed ssh-ed25519 public key");
+  const key = crypto.createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: k.value.toString("base64url") }, format: "jwk" });
+  return { blob, key, fingerprint: fingerprintOf(blob) };
+}
+
+/** The bytes ssh-keygen -Y sign signs (the SSHSIG "signed data"). */
+export function sshsigSignedData(message, namespace, hashAlg = "sha512") {
+  const h = crypto.createHash(hashAlg).update(message).digest();
+  return Buffer.concat([Buffer.from("SSHSIG"), sshEncode(Buffer.from(namespace)), sshEncode(Buffer.alloc(0)), sshEncode(Buffer.from(hashAlg)), sshEncode(h)]);
+}
+
+/** Verifies an armored SSH signature; returns the signer's fingerprint, or throws. */
+export function verifySshSignature(message, armored, namespace) {
+  const text = normalize(Buffer.from(armored)).toString("utf8").trim();
+  const m = text.match(/^-----BEGIN SSH SIGNATURE-----\n([A-Za-z0-9+/=\n]+)\n-----END SSH SIGNATURE-----$/);
+  if (!m) throw new SealError(`${SIG_PATH} is not an SSH signature (ssh-keygen -Y sign)`);
+  const blob = Buffer.from(m[1].replace(/\n/g, ""), "base64");
+  if (blob.length < 10 || blob.subarray(0, 6).toString() !== "SSHSIG" || blob.readUInt32BE(6) !== 1) throw new SealError(`${SIG_PATH}: not an SSHSIG version 1 signature`);
+  const pub = sshString(blob, 10);
+  const ns = sshString(blob, pub.next);
+  const reserved = sshString(blob, ns.next);
+  const alg = sshString(blob, reserved.next);
+  const sig = sshString(blob, alg.next);
+  if (sig.next !== blob.length) throw new SealError(`${SIG_PATH}: trailing data in the signature`);
+  if (ns.value.toString() !== namespace) throw new SealError(`${SIG_PATH} was made for namespace ${JSON.stringify(ns.value.toString())}, not ${JSON.stringify(namespace)} (sign with: ssh-keygen -Y sign -n ${namespace})`);
+  const hashAlg = alg.value.toString();
+  if (hashAlg !== "sha512" && hashAlg !== "sha256") throw new SealError(`${SIG_PATH}: unsupported hash ${hashAlg}`);
+  const sigType = sshString(sig.value, 0);
+  const sigBytes = sshString(sig.value, sigType.next);
+  if (sigType.value.toString() !== "ssh-ed25519" || sigBytes.value.length !== 64) throw new SealError(`${SIG_PATH}: only ssh-ed25519 signatures are accepted`);
+  const t = sshString(pub.value, 0);
+  const k = sshString(pub.value, t.next);
+  if (t.value.toString() !== "ssh-ed25519" || k.value.length !== 32) throw new SealError(`${SIG_PATH}: only ssh-ed25519 keys are accepted`);
+  const key = crypto.createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: k.value.toString("base64url") }, format: "jwk" });
+  let ok = false;
+  try { ok = crypto.verify(null, sshsigSignedData(message, namespace, hashAlg), key, sigBytes.value); } catch { ok = false; }
+  if (!ok) throw new SealError(`${SIG_PATH}: the signature does not verify (wrong key, or the statement was changed after signing)`);
+  return fingerprintOf(pub.value);
+}
+
+// ── the trust root ───────────────────────────────────────────────────────────
+
+/** The one byte form a trust root may have. */
+export function canonicalSigners(signers) {
+  return Buffer.from(JSON.stringify({ format: SIGNERS_FORMAT, signers: signers.map((s) => ({ name: s.name, fingerprint: s.fingerprint, publicKey: s.publicKey })) }, null, 2) + "\n", "utf8");
+}
+
+/** Parses a trust root into { sha, byFingerprint: Map(fp → { name }) }; refuses anything doubtful. */
+export function parseSigners(buf, where) {
+  const text = normalize(Buffer.from(buf)).toString("utf8");
+  let j;
+  try { j = JSON.parse(text); } catch { throw new SealError(`${where}: the trust root is not valid JSON`); }
+  if (!j || j.format !== SIGNERS_FORMAT || !Array.isArray(j.signers)) throw new SealError(`${where}: the trust root has format ${JSON.stringify(j && j.format)}, expected ${SIGNERS_FORMAT}`);
+  if (!j.signers.length) throw new SealError(`${where}: the trust root lists no keys, so nothing can be verified`);
+  const byFingerprint = new Map();
+  for (const s of j.signers) {
+    if (!s || typeof s.name !== "string" || !s.name.trim()) throw new SealError(`${where}: a trust-root entry has no name`);
+    const k = parseSshPublicKey(s.publicKey);
+    if (s.fingerprint !== k.fingerprint) throw new SealError(`${where}: key ${JSON.stringify(s.name)} says fingerprint ${s.fingerprint}, but its key's fingerprint is ${k.fingerprint}`);
+    if (byFingerprint.has(k.fingerprint)) throw new SealError(`${where}: key ${k.fingerprint} is listed twice`);
+    byFingerprint.set(k.fingerprint, { name: s.name });
+  }
+  if (!canonicalSigners(j.signers).equals(Buffer.from(text, "utf8"))) throw new SealError(`${where}: the trust root is not in canonical form`);
+  return { sha: sha256(Buffer.from(text, "utf8")), byFingerprint };
+}
+
+/** A trust-root entry for an OpenSSH public key line. */
+export function signerEntry(publicKeyLine, name) {
+  const k = parseSshPublicKey(publicKeyLine);
+  const parts = String(publicKeyLine).trim().split(/\s+/);
+  return { name, fingerprint: k.fingerprint, publicKey: `${parts[0]} ${parts[1]}` };
+}
+
+// ── statements ───────────────────────────────────────────────────────────────
+
+/** Builds the exact statement text the owner signs. */
+export function buildStatement({ commit, digest, rootSha, change }) {
+  return `${STATEMENT_FORMAT}\ncommit: ${commit}\nmanifest-sha256: ${digest}\ntrust-root-sha256: ${rootSha}\ntrust-root-change: ${change}\n`;
+}
+
+/** Reads the commit a statement names (the rest is checked by rebuilding it exactly). */
+export function statementCommit(buf) {
+  if (!buf) throw new SealError(`no ${STATEMENT_PATH}: this change is not sealed`);
+  const lines = normalize(Buffer.from(buf)).toString("utf8").split("\n");
+  if (lines[0] !== STATEMENT_FORMAT) throw new SealError(`${STATEMENT_PATH} does not start with ${STATEMENT_FORMAT}`);
+  const m = /^commit: ([0-9a-f]{40})$/.exec(lines[1] || "");
+  if (!m) throw new SealError(`${STATEMENT_PATH} names no commit`);
+  return m[1];
+}
+
 /**
- * The whole check, on files already read. trustRoot: raw allowed_signers.json
- * of the REFERENCE (null = the reference has none).
+ * The whole check, on files already read.
+ *   files      Map(path → Buffer) of the commit being judged
+ *   refRoot    raw trust root of the TRUSTED REFERENCE (null = it has none)
+ *   pin        the owner's pinned key fingerprint from the trusted context ("" / null = none)
+ *   bindCommit (commit) → throws unless the judged commit is that commit plus only the seal files
  * Returns { status: "verified" | "bootstrap" | "not-enforced", ... }.
  */
-export function verifySeal({ files, trustRoot, bootstrapOk = false }) {
-  const manifestBuf = files.get(MANIFEST_PATH) || null;
-  const sigBuf = files.get(SIG_PATH) || null;
-  let signers, status = "verified";
-  if (trustRoot) {
-    signers = parseSigners(trustRoot, "reference");
-  } else if (files.has(SIGNERS_PATH)) {
-    // Bootstrap: the reference has no trust root and this change adds one.
-    // It must prove possession: its manifest signed by a key it adds.
-    signers = parseSigners(files.get(SIGNERS_PATH), "this change (bootstrap)");
-    status = "bootstrap";
-  } else if (bootstrapOk) {
-    return { status: "not-enforced" };
-  } else {
+export function verifySeal({ files, refRoot, pin, bootstrapOk = false, bindCommit, head }) {
+  if (pin && !PIN_RE.test(pin)) throw new SealError(`the pinned owner key ${JSON.stringify(pin)} is not an OpenSSH SHA256 fingerprint`);
+  const targetRootBuf = files.get(SIGNERS_PATH) || null;
+  const ref = refRoot ? parseSigners(refRoot, "reference") : null;
+  if (!ref && !targetRootBuf) {
+    if (pin) throw new SealError("the owner's key is pinned (SEAL_OWNER_KEY), so this branch must carry the trust root: an unsealed promotion is no longer allowed. Bootstrap it with the pinned key (docs/CHANGE_CONTROL.md).");
+    if (bootstrapOk) return { status: "not-enforced" };
     throw new SealError("the reference has no trust root (trust/allowed_signers.json), so nothing can be verified");
   }
-  const manifest = parseManifest(manifestBuf);
-  const sig = checkSignature(manifest, sigBuf, signers);
+  if (ref && !targetRootBuf) throw new SealError("this change removes the trust root (trust/allowed_signers.json); that is never allowed. To replace a lost key, use the recovery procedure (docs/CHANGE_CONTROL.md).");
+  const target = parseSigners(targetRootBuf, "this change");
+
+  // Which trust-root change this is, and so which statement line and signer are acceptable.
+  let allowed;
+  if (!ref) allowed = { bootstrap: "pin" };
+  else if (target.sha === ref.sha) allowed = { none: "reference" };
+  else allowed = { [`rotation from ${ref.sha}`]: "reference", [`recovery from ${ref.sha}`]: "pin" };
+
+  // Before anything else that needs a signature: is the manifest right for these files?
+  const manifest = parseManifest(files.get(MANIFEST_PATH) || null);
   for (const p of files.keys()) checkPath(p);
   const d = differences(files, manifest);
   const n = d.changed.length + d.missing.length + d.extra.length;
   if (n) {
     const show = (label, list) => (list.length ? `\n  ${label} (${list.length}): ${list.slice(0, 20).join(", ")}${list.length > 20 ? ", …" : ""}` : "");
-    throw new SealError(`${n} file(s) don't match the signed manifest:${show("changed", d.changed)}${show("missing", d.missing)}${show("not in the manifest", d.extra)}`);
+    throw new SealError(`${n} file(s) don't match ${MANIFEST_PATH}:${show("changed", d.changed)}${show("missing", d.missing)}${show("not in the manifest", d.extra)}`);
   }
-  return { status, files: Object.keys(manifest.files).length, ...sig };
+  const digest = manifestDigest(manifest);
+  const unsigned = (why) => {
+    const change = Object.keys(allowed)[0];
+    const example = buildStatement({ commit: head || "<this commit>", digest, rootSha: target.sha, change });
+    return new SealError(`${why}\nTo seal commit ${head || "<this commit>"}, the owner signs exactly this statement (ssh-keygen -Y sign -n ${NAMESPACE}):\n${example}`);
+  };
+
+  const statementBuf = files.get(STATEMENT_PATH) || null;
+  if (!statementBuf) throw unsigned(`no ${STATEMENT_PATH}: this change is not sealed`);
+  const commit = statementCommit(statementBuf);
+  const text = normalize(Buffer.from(statementBuf)).toString("utf8");
+  const change = (text.split("\n")[4] || "").replace(/^trust-root-change: /, "");
+  if (!Object.prototype.hasOwnProperty.call(allowed, change)) {
+    const want = Object.keys(allowed).map((c) => `"trust-root-change: ${c}"`).join(" or ");
+    throw new SealError(`${STATEMENT_PATH} says "trust-root-change: ${change}", but this change needs ${want} (the trust root ${ref ? (target.sha === ref.sha ? "is unchanged" : "changes") : "is new"})`);
+  }
+  const expected = buildStatement({ commit, digest, rootSha: target.sha, change });
+  if (text !== expected) {
+    const a = text.split("\n"), b = expected.split("\n");
+    const i = b.findIndex((line, k) => a[k] !== line);
+    throw new SealError(`${STATEMENT_PATH} doesn't describe these files: line ${i + 1} is ${JSON.stringify(a[i] ?? "")}, expected ${JSON.stringify(b[i])}`);
+  }
+  const sigBuf = files.get(SIG_PATH) || null;
+  if (!sigBuf) throw unsigned(`no ${SIG_PATH}: the statement is not signed`);
+  const fp = verifySshSignature(Buffer.from(expected, "utf8"), sigBuf, NAMESPACE);
+
+  let signer;
+  if (allowed[change] === "reference") {
+    signer = ref.byFingerprint.get(fp);
+    if (!signer) throw new SealError(`the statement is signed by key ${fp}, which is not in the trusted reference's trust root`);
+  } else {
+    if (!pin) throw new SealError(`"trust-root-change: ${change}" needs the owner's pinned key (repository variable SEAL_OWNER_KEY, read by the trusted workflow), and none is set`);
+    if (fp !== pin) throw new SealError(`the statement is signed by key ${fp}, but only the owner's pinned key ${pin} may ${change.startsWith("recovery") ? "recover" : "bootstrap"} the trust root`);
+    signer = target.byFingerprint.get(fp);
+    if (!signer) throw new SealError(`the pinned key ${pin} is not in this change's trust root`);
+  }
+  if (typeof bindCommit !== "function") throw new SealError("internal: no commit binding");
+  bindCommit(commit);
+  return { status: change === "bootstrap" ? "bootstrap" : "verified", change, commit, signer: signer.name, fingerprint: fp, digest, files: Object.keys(manifest.files).length };
 }
 
 // ── reading trees (never through links) ──────────────────────────────────────
@@ -237,9 +347,12 @@ export function filesOfCommit(repo, rev) {
   return { sha, files };
 }
 
-/** Every tracked file of a checkout, as it is on disk (a deleted file is simply absent). */
+/**
+ * Every file of a checkout that a commit would contain, as it is on disk:
+ * tracked files plus new, not-ignored ones (a deleted file is simply absent).
+ */
 export function filesOfDir(dir) {
-  const list = git(dir, ["ls-files", "-z", "--cached"]).toString("utf8").split("\0").filter(Boolean);
+  const list = [...new Set(git(dir, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).toString("utf8").split("\0").filter(Boolean))];
   const files = new Map();
   for (const p of list) {
     const full = path.join(dir, p);
@@ -250,6 +363,23 @@ export function filesOfDir(dir) {
     files.set(p, fs.readFileSync(full));
   }
   return files;
+}
+
+/**
+ * The judged commit must be the sealed commit itself, or that commit plus
+ * ONLY the statement and its signature (the owner adds them on top).
+ */
+export function commitBinding(repo, head) {
+  return (commit) => {
+    let c;
+    try { c = git(repo, ["rev-parse", "--verify", `${commit}^{commit}`]).toString().trim(); } catch { throw new SealError(`the statement names commit ${commit.slice(0, 12)}, which isn't in this history`); }
+    if (c === head) return;
+    const anc = spawnSync("git", ["merge-base", "--is-ancestor", c, head], { cwd: repo });
+    if (anc.status !== 0) throw new SealError(`the statement names commit ${c.slice(0, 12)}, which is not an ancestor of ${head.slice(0, 12)}`);
+    const changed = git(repo, ["diff", "--name-only", "-z", c, head]).toString("utf8").split("\0").filter(Boolean);
+    const other = changed.filter((p) => !SEAL_FILES.has(p));
+    if (other.length) throw new SealError(`commit ${head.slice(0, 12)} differs from the sealed commit ${c.slice(0, 12)} in more than the seal files: ${other.slice(0, 10).join(", ")}`);
+  };
 }
 
 /** The reference commit must already be on a remote branch (only the owner pushes). */
@@ -271,77 +401,65 @@ const has = (name) => process.argv.includes(name);
 function die(msg, code = 1) { console.error(msg); process.exit(code); }
 function toplevel(dir) { try { return git(dir, ["rev-parse", "--show-toplevel"]).toString().trim(); } catch { return null; } }
 
-/** Reads a passphrase from a real terminal only: an agent's piped input is refused. */
-function askHidden(question) {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) throw new SealError("this needs an interactive terminal: only the owner types the passphrase (piped or scripted input is refused)");
-  process.stdout.write(question);
-  const stdin = process.stdin;
-  stdin.setRawMode(true);
-  stdin.resume();
-  stdin.setEncoding("utf8");
-  return new Promise((resolve) => {
-    let s = "";
-    const onData = (chunk) => {
-      for (const c of chunk) {
-        if (c === "\r" || c === "\n") { stdin.setRawMode(false); stdin.pause(); stdin.off("data", onData); process.stdout.write("\n"); resolve(s); return; }
-        if (c === "\u0003") { stdin.setRawMode(false); process.exit(130); }
-        if (c === "\u007f" || c === "\b") s = s.slice(0, -1); else s += c;
-      }
-    };
-    stdin.on("data", onData);
-  });
-}
-
 /** Runs the reference's own copy of this file too, when it has a different one. */
-function runReferenceCopy(refSource, extraArgs) {
-  if (!refSource || has("--nested") || Buffer.compare(refSource, fs.readFileSync(HERE)) === 0) return;
+function runReferenceCopy(refSource) {
+  if (!refSource || has("--nested") || Buffer.compare(normalize(refSource), normalize(fs.readFileSync(HERE))) === 0) return;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cosmeo-seal-ref-"));
   try {
     const copy = path.join(tmp, "seal.mjs");
     fs.writeFileSync(copy, refSource);
     console.log("Running the reference's own copy of the verifier…");
-    const r = spawnSync(process.execPath, [copy, ...process.argv.slice(2), ...extraArgs, "--nested"], { stdio: "inherit" });
+    const r = spawnSync(process.execPath, [copy, ...process.argv.slice(2), "--nested"], { stdio: "inherit" });
     if (r.status !== 0) die("SEAL FAILED: the reference's own verifier refused this change.", 1);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 function report(result, label) {
   if (result.status === "not-enforced") {
-    console.log(`Seal: NOT ENFORCED for ${label}: the reference has no trust root yet (trust/allowed_signers.json). See docs/CHANGE_CONTROL.md, "Bootstrap".`);
+    console.log(`Seal: NOT ENFORCED for ${label}: the reference has no trust root yet and no owner key is pinned. See docs/CHANGE_CONTROL.md, "Activation".`);
     return;
   }
-  const how = result.status === "bootstrap" ? "BOOTSTRAP (the trust root is added by this change; the owner must confirm the key is theirs)" : "verified";
-  console.log(`Seal ${how}: ${label}, ${result.files} files match the manifest ${result.digest.slice(0, 12)}…, signed by ${result.signer} (key ${result.keyId.slice(0, 16)}…).`);
+  const how = result.status === "bootstrap" ? "BOOTSTRAP (the trust root is added, signed by the owner's pinned key)" : `verified (trust-root-change: ${result.change})`;
+  console.log(`Seal ${how}: ${label}, sealed commit ${result.commit.slice(0, 12)}, ${result.files} files match the manifest ${result.digest.slice(0, 12)}…, signed by ${result.signer} (${result.fingerprint}).`);
 }
 
 async function main() {
   const cmd = process.argv[2];
-  if (cmd === "verify") {
-    const bootstrapOk = has("--bootstrap-ok");
-    let trustRoot, refSource, files, label;
+  if (cmd === "verify" || cmd === "statement") {
+    const pin = (arg("--pin") || "").trim() || null;
+    let refRoot, refSource, label;
     if (arg("--reference-dir")) {
       const rdir = path.resolve(arg("--reference-dir"));
       const p = path.join(rdir, SIGNERS_PATH);
-      trustRoot = fs.existsSync(p) ? fs.readFileSync(p) : null;
+      refRoot = fs.existsSync(p) ? fs.readFileSync(p) : null;
       const sp = path.join(rdir, "scripts/seal.mjs");
       refSource = fs.existsSync(sp) ? fs.readFileSync(sp) : null;
     } else if (arg("--reference")) {
       const repo = toplevel(process.cwd()) || die("not inside a git repository", 2);
       const sha = referenceCommit(repo, arg("--reference"));
-      trustRoot = fileAt(repo, sha, SIGNERS_PATH);
+      refRoot = fileAt(repo, sha, SIGNERS_PATH);
       refSource = fileAt(repo, sha, "scripts/seal.mjs");
-    } else die("verify needs --reference <rev> or --reference-dir <dir>", 2);
-    if (arg("--commit")) {
-      const repo = toplevel(process.cwd()) || die("not inside a git repository", 2);
-      const c = filesOfCommit(repo, arg("--commit"));
-      files = c.files;
-      label = `commit ${c.sha.slice(0, 7)}`;
-    } else if (arg("--dir")) {
-      files = filesOfDir(path.resolve(arg("--dir")));
-      label = `folder ${arg("--dir")}`;
-    } else die("verify needs --commit <rev> or --dir <dir>", 2);
-    report(verifySeal({ files, trustRoot, bootstrapOk }), label);
-    runReferenceCopy(refSource, []);
+    } else die(`${cmd} needs --reference <rev> or --reference-dir <dir>`, 2);
+    let repo, rev;
+    if (arg("--commit")) { repo = toplevel(process.cwd()) || die("not inside a git repository", 2); rev = arg("--commit"); }
+    else if (arg("--repo-dir")) { repo = toplevel(path.resolve(arg("--repo-dir"))) || die(`${arg("--repo-dir")} is not a git checkout`, 2); rev = "HEAD"; }
+    else die(`${cmd} needs --commit <rev> or --repo-dir <dir>`, 2);
+    const c = filesOfCommit(repo, rev);
+    label = `commit ${c.sha.slice(0, 7)}`;
+    if (cmd === "statement") {
+      // A convenience only: a wrong statement can't be accepted, only refused.
+      const files = new Map(c.files);
+      const rootBuf = files.get(SIGNERS_PATH);
+      if (!rootBuf) die("this commit has no trust root (trust/allowed_signers.json): add it first (docs/CHANGE_CONTROL.md, Activation)", 2);
+      const target = parseSigners(rootBuf, "this commit");
+      const ref = refRoot ? parseSigners(refRoot, "reference") : null;
+      const change = !ref ? "bootstrap" : target.sha === ref.sha ? "none" : `${has("--recovery") ? "recovery" : "rotation"} from ${ref.sha}`;
+      const digest = manifestDigest(parseManifest(files.get(MANIFEST_PATH) || null));
+      process.stdout.write(buildStatement({ commit: c.sha, digest, rootSha: target.sha, change }));
+      return;
+    }
+    report(verifySeal({ files: c.files, refRoot, pin, bootstrapOk: has("--bootstrap-ok"), bindCommit: commitBinding(repo, c.sha), head: c.sha }), label);
+    runReferenceCopy(refSource);
     return;
   }
   const repo = toplevel(process.cwd()) || die("not inside a git repository", 2);
@@ -357,7 +475,7 @@ async function main() {
     }
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, bytes);
-    console.log(`Wrote ${MANIFEST_PATH}: ${Object.keys(m.files).length} files, ${manifestDigest(m).slice(0, 12)}…. Unsigned: commit it, then the owner signs (docs/CHANGE_CONTROL.md).`);
+    console.log(`Wrote ${MANIFEST_PATH}: ${Object.keys(m.files).length} files, ${manifestDigest(m).slice(0, 12)}…. Commit it; the owner then signs the statement (docs/CHANGE_CONTROL.md).`);
     return;
   }
   if (cmd === "status") {
@@ -368,53 +486,20 @@ async function main() {
     try { m = parseManifest(fs.readFileSync(p)); } catch (e) { console.log(`Seal status: ${e.message}`); return; }
     const d = differences(files, m);
     const n = d.changed.length + d.missing.length + d.extra.length;
-    const signed = fs.existsSync(path.join(repo, SIG_PATH)) ? "a signature file is present" : "unsigned";
+    const signed = fs.existsSync(path.join(repo, SIG_PATH)) ? "a signed statement is present" : "no signed statement";
     console.log(n ? `Seal status: ${n} file(s) differ from ${MANIFEST_PATH} (${d.changed.length} changed, ${d.missing.length} missing, ${d.extra.length} new); ${signed}. Normal while working; re-seal at promotion.`
       : `Seal status: the tree matches ${MANIFEST_PATH} (${Object.keys(m.files).length} files); ${signed}.`);
     return;
   }
-  if (cmd === "keygen") {
-    const out = arg("--out") || die("keygen needs --out <file outside the repository>", 2);
-    const full = path.resolve(out);
-    const rel = path.relative(repo, full);
-    if (!rel.startsWith("..") && !path.isAbsolute(rel)) die("refused: the private key must be stored OUTSIDE the repository (and ideally off this machine).", 2);
-    if (fs.existsSync(full)) die(`refused: ${full} already exists`, 2);
-    const pass = await askHidden(`Passphrase for the new key (at least ${MIN_PASSPHRASE} characters): `);
-    if (pass.length < MIN_PASSPHRASE) die(`refused: the passphrase must have at least ${MIN_PASSPHRASE} characters`, 2);
-    if ((await askHidden("Again: ")) !== pass) die("refused: the passphrases differ", 2);
-    const name = arg("--name") || "owner";
-    const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519", {
-      publicKeyEncoding: { type: "spki", format: "pem" },
-      privateKeyEncoding: { type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase: pass },
-    });
-    fs.writeFileSync(full, privateKey, { mode: 0o600 });
-    const entry = signerEntry(crypto.createPublicKey(publicKey), name);
-    console.log(`Private key written (encrypted) to ${full}. Keep it and the passphrase away from any agent.`);
-    console.log(`Key id: ${entry.keyId}`);
-    console.log(`Add this entry to ${SIGNERS_PATH} (format ${SIGNERS_FORMAT}):\n${JSON.stringify(entry, null, 2)}`);
+  if (cmd === "signer-entry") {
+    const pub = arg("--public-key") || die("signer-entry needs --public-key <file.pub>", 2);
+    const entry = signerEntry(fs.readFileSync(path.resolve(pub), "utf8"), arg("--name") || "owner");
+    console.log(JSON.stringify(entry, null, 2));
+    console.log(`Check: \`ssh-keygen -lf ${pub}\` must print ${entry.fingerprint}.`);
     return;
   }
-  if (cmd === "sign") {
-    const keyFile = arg("--key") || die("sign needs --key <private key file>", 2);
-    const dirty = git(repo, ["status", "--porcelain", "--untracked-files=no"]).toString().trim();
-    if (dirty) die("refused: the working tree has uncommitted changes. Commit the manifest first; the seal covers what is committed.", 2);
-    // Independent of the working tree: the files as git stored them in HEAD.
-    const { sha, files } = filesOfCommit(repo, "HEAD");
-    const manifest = parseManifest(files.get(MANIFEST_PATH) || null);
-    const d = differences(files, manifest);
-    if (d.changed.length + d.missing.length + d.extra.length) die(`refused: the committed ${MANIFEST_PATH} does not match commit ${sha.slice(0, 7)} (${d.changed.length} changed, ${d.missing.length} missing, ${d.extra.length} new). Rebuild and commit it first.`, 1);
-    const pem = fs.readFileSync(path.resolve(keyFile), "utf8");
-    if (!/ENCRYPTED PRIVATE KEY/.test(pem)) die("refused: the key is not passphrase-protected (create one with: node scripts/seal.mjs keygen)", 2);
-    const pass = await askHidden("Passphrase: ");
-    let key;
-    try { key = crypto.createPrivateKey({ key: pem, format: "pem", passphrase: pass }); } catch { die("refused: wrong passphrase or not a private key", 1); }
-    if (key.asymmetricKeyType !== "ed25519") die("refused: not an Ed25519 key", 2);
-    const sig = signManifest(manifest, key, arg("--name") || "owner");
-    fs.writeFileSync(path.join(repo, SIG_PATH), JSON.stringify(sig, null, 2) + "\n");
-    console.log(`Signed manifest ${sig.manifestSha256.slice(0, 12)}… of commit ${sha.slice(0, 7)} with key ${sig.keyId.slice(0, 16)}…. Commit ${SIG_PATH} (it changes no sealed file).`);
-    return;
-  }
-  die("usage: node scripts/seal.mjs status | manifest [--check] | verify … | keygen --out <file> | sign --key <file>   (docs/CHANGE_CONTROL.md)", 2);
+  if (cmd === "sign" || cmd === "keygen") die(`"${cmd}" was removed in Phase 6.1: this repository's code never handles a private key or passphrase. Create and use your key with the operating system's ssh-keygen (docs/CHANGE_CONTROL.md, "Signing").`, 2);
+  die("usage: node scripts/seal.mjs status | manifest [--check] | statement … | verify … | signer-entry …   (docs/CHANGE_CONTROL.md)", 2);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === HERE) {
