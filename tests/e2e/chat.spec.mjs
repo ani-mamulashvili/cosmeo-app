@@ -47,3 +47,29 @@ test("a chat that isn't yours says so and stops asking the server (SW3)", async 
   await page.waitForTimeout(6000);
   expect(asked, "asked the server once, no polling").toBe(1);
 });
+
+// P23: the inbox showed your own last message like the other person's, so
+// your "Yes, it is!" read as if they had said it. Your own now starts with
+// "შენ:" ("You:"); the other person sees the text without it.
+test("inbox: your own last message starts with You:, the other person's does not (P23)", async ({ page, browser }, testInfo) => {
+  const text = 'mine ' + testInfo.project.name + ' ' + Date.now();
+  await page.goto("/messages");
+  await page.getByText("alice", { exact: true }).first().click();
+  await expect(page).toHaveURL(/\/chat\/\d+$/);
+  await page.getByPlaceholder(ka.typeMessage).fill(text);
+  await page.getByRole("button", { name: ka.a11y_send }).click();
+  await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+
+  await page.goto("/messages");
+  const mine = page.getByTestId("inbox-preview").filter({ hasText: text });
+  await expect(mine).toHaveText('' + ka.msg_you_prefix + ' ' + text);
+
+  // alice, the other side of the same chat, sees bob's words without the prefix.
+  const other = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+  const alice = await other.newPage();
+  await signInAs(alice, "alice");
+  await alice.goto("/messages");
+  const theirs = alice.getByTestId("inbox-preview").filter({ hasText: text });
+  await expect(theirs).toHaveText(text);
+  await other.close();
+});

@@ -402,6 +402,12 @@
       "reason": "P22: the owner chose a different order on phones (Messages before Events; PC menu unchanged), so 'the same order' is no longer the rule. The test is renamed to 'phone tab bar and desktop menu offer the same pages; phones put Messages before Events (C4, P22)' and checks more than before: the exact phone order, the unchanged PC order, and that both menus have the same pages. Worker frontend-lib L10 also checks that the phone list reuses MAIN_NAV's own entries.",
       "approval": "the owner, in chat on 2026-12-11: asked to switch Events and Messages on the phone and chose 'Phones only' when asked about the PC; written by Claude",
       "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:messages.test.mjs::M3 :: lines removed or edited",
+      "reason": "P23: the inbox answer gained one field, last_message_mine (did I send the last message?), so the inbox can show 'You:' before your own last message. M3's exact key list gains that one key and is otherwise unchanged: just as strict (an unexpected or missing field still fails). The new M3b checks the field's value from both sides and after a reply; the API contract (leaks C1) lists it as a boolean.",
+      "approval": "the owner, in chat on 2026-12-11: chose 'first one' (the inbox 'You:' prefix) from the UX list; written by Claude",
+      "date": "2026-12-11"
     }
   ]
 }

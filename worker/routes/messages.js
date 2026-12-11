@@ -127,6 +127,7 @@ messages.get("/conversations", async (c) => {
             ou.created_at AS other_created_at, ${salesCountSql("ou")} AS other_sales,
             lm.body AS last_body,
             lm.created_at AS last_message_at,
+            lm.sender_id = ?1 AS last_mine,
             EXISTS (SELECT 1 FROM message_attachments ma WHERE ma.message_id = lm.id) AS last_has_photo,
             (SELECT count(*) FROM messages m
               WHERE m.conversation_id = c.id AND m.recipient_id = ?1 AND m.is_read = 0) AS unread_count,
@@ -142,11 +143,13 @@ messages.get("/conversations", async (c) => {
     c.get("userId")
   );
   return c.json(
-    rows.map(({ last_body, last_has_photo, ...r }) => ({
+    rows.map(({ last_body, last_has_photo, last_mine, ...r }) => ({
       ...r,
       last_message: last_body || (bool(last_has_photo) ? PHOTO_PREVIEW : null),
       // A photo-only last message: the app shows its own translated label.
       last_message_is_photo: !last_body && bool(last_has_photo),
+      // Did I send the last message? The inbox then shows "You: …" (P23).
+      last_message_mine: bool(last_mine),
       unread_count: Number(r.unread_count) || 0,
       blocked_by_me: bool(r.blocked_by_me),
     }))

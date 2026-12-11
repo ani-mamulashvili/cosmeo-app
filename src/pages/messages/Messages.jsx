@@ -134,10 +134,17 @@ export default function Messages() {
                       {chat.listing_title && (
                         <p className="text-[11px] font-bold text-primary mb-1 truncate">{chat.listing_title}</p>
                       )}
-                      <p className={`text-sm line-clamp-1 ${chat.unread_count ? "text-foreground font-bold" : "text-muted-foreground font-medium"}`}>
-                        {chat.last_message_is_photo ? (
-                          <span className="inline-flex items-center gap-1"><Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t("msg_photo_preview")}</span>
-                        ) : (chat.last_message || t("msg_none_yet"))}
+                      {/* One line: your own last message starts with "You:" (P23;
+                          without it your "Yes, it is!" looked like the other
+                          person's words). The prefix never shrinks; the message
+                          is its own one-line, "…"-cut part, as before. */}
+                      <p data-testid="inbox-preview" className={`flex min-w-0 text-sm ${chat.unread_count ? "text-foreground font-bold" : "text-muted-foreground font-medium"}`}>
+                        {chat.last_message_mine && <span className="mr-1 shrink-0 font-bold text-foreground/80">{t("msg_you_prefix")} </span>}
+                        <span className="min-w-0 truncate">
+                          {chat.last_message_is_photo ? (
+                            <span className="inline-flex items-center gap-1"><Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t("msg_photo_preview")}</span>
+                          ) : (chat.last_message || t("msg_none_yet"))}
+                        </span>
                       </p>
                     </div>
 
