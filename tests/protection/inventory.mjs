@@ -62,7 +62,11 @@ export function readSource(dir) {
     if (!same(real, path.join(rootReal, p))) throw new LinkRefused(`symbolic link (or junction) in the checked tree: ${p}: refused, not followed`);
     return true;
   };
-  const read = (p) => (guard(p) ? fs.readFileSync(path.join(dir, p), "utf8") : null);
+  // Line endings normalised to LF: the patterns below expect "\n", and a
+  // Windows checkout (core.autocrlf) has CRLF. Without this the impact-map
+  // rules were not read at all on CRLF files, so weakening one went unreported
+  // (tests/worker/protection.test.mjs P6).
+  const read = (p) => (guard(p) ? fs.readFileSync(path.join(dir, p), "utf8").replace(/\r\n/g, "\n") : null);
   const list = (sub) => { try { if (!guard(sub)) return []; return fs.readdirSync(path.join(dir, sub)).sort(); } catch (e) { if (e instanceof LinkRefused) throw e; return []; } };
   const walk = (sub, out = []) => {
     for (const e of list(sub)) {
@@ -131,6 +135,27 @@ export function inventory(dir) {
   // ── Coverage gate ──
   const thr = JSON.parse(read("tests/worker/coverage/thresholds.json") || "{}");
   fact("coverage.minLinePct", Number(thr.minLinePct ?? 0));
+  if (thr.frontendMinLinePct !== undefined) fact("coverage.frontendMinLinePct", Number(thr.frontendMinLinePct));
+  // Frontend scope: dropping a measured module, or excusing another src/lib
+  // file from measurement, lowers what the frontend number covers.
+  const fscope = read("tests/worker/coverage/frontend-scope.json");
+  if (fscope) {
+    const s = JSON.parse(fscope);
+    fact("coverage.frontend-measured", s.measured);
+    fact("coverage.frontend-not-measured", Object.keys(s.notMeasured));
+  }
+  // API response contract (Phase 2): read as TEXT, never imported (this
+  // checker must not run code from the change it judges). Removing a
+  // contracted route or a field declaration, or loosening a type (e.g.
+  // "number" → "number|null"), is weaker; so is excusing another read.
+  const contract = read("tests/worker/api-contract.mjs");
+  if (contract) {
+    const code = stripComments(contract);
+    fact("contract.routes", [...code.matchAll(/route:\s*"((?:GET|POST|PUT|PATCH|DELETE) [^"]+)"/g)].map((m) => m[1]));
+    fact("contract.fields", [...code.matchAll(/\b([a-z_]+):\s*"((?:number|string|boolean|array|object|null)(?:\|(?:number|string|boolean|array|object|null))*)"/g)].map((m) => `${m[1]}:${m[2]}`));
+    const nc = code.match(/NOT_CONTRACTED\s*=\s*\{([\s\S]*?)\};/);
+    fact("contract.not-contracted", nc ? [...nc[1].matchAll(/"((?:GET|POST|PUT|PATCH|DELETE) [^"]+)":/g)].map((m) => m[1]) : []);
+  }
   const exc = JSON.parse(read("tests/worker/coverage/exceptions.json") || '{"endpoints":[]}');
   fact("coverage.exceptions", exc.endpoints.map((e) => e.endpoint));
 
@@ -333,7 +358,7 @@ export function compare(base, cur) {
       continue;
     }
     // Sets where an addition is weaker
-    if (["coverage.exceptions", "migrations.reviewedDataChanges", "secrets.allowlist"].includes(kind)) {
+    if (["coverage.exceptions", "coverage.frontend-not-measured", "contract.not-contracted", "migrations.reviewedDataChanges", "secrets.allowlist"].includes(kind)) {
       const { added, removed } = setDiff(b, c || []);
       for (const x of added) W(key, `added "${x}"`);
       for (const x of removed) S(key, `removed "${x}"`);

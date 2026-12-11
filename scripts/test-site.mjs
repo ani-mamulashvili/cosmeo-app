@@ -130,7 +130,13 @@ const child = spawn(process.execPath, [WRANGLER, "dev", "--local", "--port", Str
   "--var", "APP_ENV:development", "--var", `CLIENT_URL:${BASE}`, "--var", "IMAGE_CHECK:off", "--var", "EMAIL_LOG_BODIES:true",
   // A fixed test-only signing key, so a restart with --keep keeps people signed in.
   "--var", "JWT_SECRET:test-site-only-signing-key-not-a-real-secret-0123456789"],
-  { cwd: REPO, env, stdio: ["ignore", "inherit", "inherit"] });
+  { cwd: REPO, env, stdio: ["ignore", "pipe", "inherit"] });
+// The site's output still reaches this terminal, and is ALSO kept in
+// <test database folder>/site.log (git-ignored, removed with the folder), so
+// the browser tests can follow the email links the site prints instead of
+// sending (tests/e2e/helpers.mjs emailLink).
+const siteLog = fs.createWriteStream(path.join(STATE, "site.log"), { flags: "a" });
+child.stdout.on("data", (chunk) => { process.stdout.write(chunk); siteLog.write(chunk); });
 const stop = () => { try { child.kill(); } catch { /* already stopped */ } };
 process.on("SIGINT", () => { stop(); process.exit(0); });
 process.on("SIGTERM", () => { stop(); process.exit(0); });

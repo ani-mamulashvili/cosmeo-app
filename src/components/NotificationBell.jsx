@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { Bell, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
@@ -19,6 +19,8 @@ function localizedMessage(n, lang) {
 
 // Notifications refresh twice a minute, only while this tab is visible.
 const POLL_MS = 30_000;
+// Space kept between the open list and the screen's edges.
+const EDGE_GAP = 8;
 
 export default function NotificationBell() {
   const { user } = useAuth();
@@ -29,6 +31,12 @@ export default function NotificationBell() {
   // Set of notification IDs currently animating out
   const [dismissing, setDismissing] = useState(new Set());
   const containerRef = useRef(null);
+  const listRef = useRef(null);
+  // How far the open list is moved right so it stays on the screen. It hangs
+  // from the bell's right edge; where the bell is not at the far right (the
+  // Events and Profile headers on a 360 px phone) it started off the left edge
+  // (bug N15, 2026-12-10, browser journey J8 on the phone).
+  const [shiftRight, setShiftRight] = useState(0);
 
   const fetchNotifications = useCallback(async () => {
     if (!user || document.visibilityState !== "visible") return;
@@ -58,6 +66,13 @@ export default function NotificationBell() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!open || !containerRef.current || !listRef.current) return;
+    const bellRight = containerRef.current.getBoundingClientRect().right;
+    const left = bellRight - listRef.current.offsetWidth; // offsetWidth ignores the opening animation's scale
+    setShiftRight(left < EDGE_GAP ? EDGE_GAP - left : 0);
+  }, [open]);
 
   if (!user) return null;
 
@@ -137,7 +152,9 @@ export default function NotificationBell() {
       {open && (
         <motion.div
           {...UNFOLD}
-          className="absolute right-0 top-[calc(100%+8px)] w-80 max-w-[90vw] rounded-2xl bg-popover border border-border shadow-2xl overflow-hidden z-[100]"
+          ref={listRef}
+          style={{ right: -shiftRight }}
+          className="absolute right-0 top-[calc(100%+8px)] w-80 max-w-[calc(100vw-16px)] rounded-2xl bg-popover border border-border shadow-2xl overflow-hidden z-[100]"
           data-testid="dropdown-notifications"
         >
           <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
@@ -185,7 +202,10 @@ export default function NotificationBell() {
                         {!n.is_read && (
                           <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-blush shrink-0" />
                         )}
-                        <div className="flex-1 min-w-0">
+                        {/* pr-6 keeps the time and the text clear of the × button
+                            (32 px at right-1; the row's px-4 gives 16 of the 36 px).
+                            It covered the time on phones (bug N16). */}
+                        <div className="flex-1 min-w-0 pr-6">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[10px] font-bold uppercase tracking-wide text-primary">
                               {t(`notif_${n.type}`, { defaultValue: n.type })}
@@ -194,7 +214,7 @@ export default function NotificationBell() {
                               {formatAgo(n.created_at, t)}
                             </span>
                           </div>
-                          <p className="text-[13px] text-foreground leading-snug mt-0.5 pr-4">
+                          <p className="text-[13px] text-foreground leading-snug mt-0.5">
                             {localizedMessage(n, i18n.language)}
                           </p>
                           {n.link_gone && (

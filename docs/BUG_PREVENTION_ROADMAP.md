@@ -353,7 +353,7 @@ These were one-off manual runs: **no automated job repeats them.**
 | **Endpoint coverage** | "One successful call" is the bar. It doesn't check that error paths, edge cases or response fields are tested. |
 | **Impact map** (`npm run impact`) | It is checked that every file has a rule and every named test exists. It is **not** checked that the rules are right (e.g. that a component's real importers are listed). It is advisory: nothing requires running it. |
 | **Fault-injection proof** | Done once, by hand. If a later change makes a gate stop detecting faults (e.g. an assertion loosened), nothing notices. |
-| **Browser tests on phones** | The 360 px phone runs skip the journeys, real sign-in and password change. There is no WebKit (iPhone Safari) at all. |
+| **Browser tests on phones** | The 360 px phone runs skip real sign-in, password change and journey J7 (sign-in limits). Since Phase 2 stage 4 the other journeys run on phones too. There is no WebKit (iPhone Safari) at all. |
 | **Migration upgrade data** | Representative rows written by hand, not a copy of real data. Real-data risks (e.g. the 0015 duplicate check, ROADMAP 0.3) still need the owner. |
 | **Accessibility** | Names, switch state and tap sizes are tested; contrast (known issue N8), focus order (N10) and an automated scan are not. |
 
@@ -408,7 +408,7 @@ These were one-off manual runs: **no automated job repeats them.**
 |---|---|
 | Do tests cover important behaviour **and failure cases**? | **Backend: yes, mostly.** The suites test refusals, odd input, races and double clicks (bug-review), and limits. **Frontend: partly.** Error states are tested for the catalog and chat, not for sell, settings or admin. |
 | Can tests detect unauthorized access and data leakage? | **Backend API: yes**, systematically (authz matrix, proven by removing 4 checks). **Not covered:** leaks through response *fields*. For example, an email address added to a public member response would pass every test unless a suite checks that field. Also not covered: leaks in HTML previews beyond the tested escaping. |
-| Do tests catch broken user journeys? | **The main ones, on desktop:** sell → edit → sold → delete, follow, report → admin, chat, sign-up, sign-in, password change. **Not:** rentals, events, account deletion, reset password, verify email, admin listing moderation, notifications UI, blocking UI, payments (off). Phone runs skip the journeys. |
+| Do tests catch broken user journeys? | **The main ones, on desktop:** sell → edit → sold → delete, follow, report → admin, chat, sign-up, sign-in, password change. **Since Phase 2 stage 3 (uncommitted):** rentals, events, account deletion, reset password, verify email, admin listing moderation, payment result pages (P2.2). **Not:** notifications UI, blocking UI, starting a payment in a browser (no bank locally). **Since stage 4:** notifications bell, blocking; the journeys also run on the 360 px phone except J7 (sign-in limits). **Not:** starting a payment in a browser (no bank locally), iPhone Safari. |
 | Do tests detect changes that break dependent features? | **Backend: largely**, because suites go through the real app and shared code. **Frontend: only where a browser test visits the dependent page.** Changing `ListingCard` is caught on the catalog and the wishlist, not on event listings or the member page grid in dark mode. |
 | Do coverage thresholds mean real protection? | **Partly.** The endpoint gate guarantees no completely untested endpoint. The 95% line floor guarantees code runs, not that its result is checked. Without mutation checks, a test that asserts nothing still counts. |
 | Are deliberate faults detected reliably? | **Yes, for the faults tried, once.** Not repeated, so a future change could silently break detection. |
@@ -437,11 +437,11 @@ to section 6.
 |---|---|---|---|---|
 | 1 | Backend regression prevention | ✅ | assertion strength unknown (no mutation checks); response-field leaks | P1.2, P1.3, P2.4 |
 | 2 | Frontend regression prevention | 🟡 | no unit tests for logic; untested pages; no coverage of `src/` | P2.2, P2.3 |
-| 3 | API contract and endpoint testing | 🟡 | endpoints covered; response shapes the frontend depends on not checked | P2.4 |
+| 3 | API contract and endpoint testing | ✅ | (Phase 2 stage 4, uncommitted) the fields the frontend reads are contracted for 22 endpoints; write answers not contracted | P2.4 |
 | 4 | Authentication, authorization, ownership | ✅ | field-level leaks; K1 and K3 open, without tests | P2.4, P2.6 |
 | 5 | Security regression testing | 🟡 | no secret scanning, no static analysis, no browser XSS check | P1.6, P2.6 |
 | 6 | Database integrity and migration safety | ✅ | real-data preconditions are owner checks; no rehearsed restore; production must stay on the old+new compatible pattern | P3.4 |
-| 7 | Browser and end-to-end journeys | 🟡 | rentals, events, account deletion, reset or verify, admin listing moderation, notifications, blocking; phone journeys | P2.1, P2.2 |
+| 7 | Browser and end-to-end journeys | 🟡 | (Phase 2 stages 3 and 4, uncommitted: J4 to J9 added, phone runs for all but J7) no iPhone Safari; no payment started in a browser | P2.1, P2.2 |
 | 8 | Visual and responsive regression | ❌ | no screenshot comparison; no dark mode; no WebKit | P2.5 |
 | 9 | Change-impact analysis | 🟡 | map not checked against imports; not required | P1.4 |
 | 10 | Test quality / false confidence | 🟡 | protection can be weakened silently; one-off fault injection; no flaky detection | P1.1, P1.2, P1.5 |
@@ -668,7 +668,57 @@ marks steps only the project owner can do.
 
 **P2.2 Missing user journeys and phone runs**
 
-- **Priority:** High. **Status:** partial.
+- **Priority:** High. **Status:** partial. **Items 1 to 6 DONE in Phase 2
+  stage 3 (2026-12-09, verified locally, uncommitted); items 7 to 9 and the
+  payment pages' bank side NOT DONE.**
+  - **Built:** `tests/e2e/journeys-more.spec.mjs`, desktop only, about 1.5 min.
+    - J4 (items 1, 2): the admin adds an event in the Events tab → a member
+      finds it on `/events` → a rental tagged for it is listed on the event
+      page → the item page shows price per day, deposit and rental length →
+      the admin deletes the event → it is gone and the rental is untagged.
+      Tagging the rental uses local SQL (the sell form is covered by J1).
+    - J5 (item 6): the admin hides a listing in the Listings tab → members
+      can't find it → the seller gets a notification with a link → the admin
+      shows it again → it is back in the catalog.
+    - J6 (payment pages, not in the list above): the paid, failed and
+      pending result pages for their owner; another member never sees the
+      result. Payment rows come from local SQL, because the local site has no
+      bank. Starting a payment and the bank's signed message are covered by
+      the `payments` Worker suite, not in a browser.
+    - J7 (items 3, 4, 5): a new account confirms its email from the emailed
+      link → asks for a reset → sets a new password from the emailed link →
+      signs in with it through the form → deletes the account in Settings →
+      the old session, the new password and the member page all stop working.
+  - **Email links:** `scripts/test-site.mjs` now also writes the local site's
+    output to `<test database>/site.log` (git-ignored, removed with the
+    folder); `emailLink()` in `tests/e2e/helpers.mjs` reads them.
+  - **Real bug found and fixed:** N14. The seller's notification link to
+    their own hidden listing was removed at once.
+  - **Faults:** `ui-payment-failed-shown-as-checking` (J6) and
+    `notif-seller-link-closed` (N14), both caught.
+  - **Stage 4 (2026-12-10, verified locally, uncommitted): items 7, 8 and 9
+    DONE.**
+    - `tests/e2e/notifications-blocks.spec.mjs`, desktop and phone:
+      - J8: the notifications bell. Unread badge; a notification opens its
+        link and becomes read; a link to a listing that is gone says so;
+        dismiss stays dismissed after a reload; mark all read; the open list
+        fits on the screen.
+      - J9: blocking. carol blocks alice from her page, alice's listings are
+        hidden from carol, alice's message is refused in Georgian, and carol
+        unblocks her in Settings.
+    - Phone runs (item 9): J1 to J6 and J8 to J9 now run on desktop AND the
+      360 px phone. J7 stays desktop only: each run spends 2 real sign-ins
+      and 1 sign-up of the site's limits (10 sign-ins per 15 minutes, 5
+      sign-ups per hour), so a phone copy would bring a full run to the
+      sign-in limit. Its forms' phone layout is checked by `register` and
+      `public`.
+    - **Real bug found and fixed:** N15. On a 360 px phone the notifications
+      list started 17 px off the left edge on the Events and Profile pages.
+      The phone run failed before the fix.
+    - **Faults:** `ui-bell-list-off-screen` (run at phone size: the fault
+      runner now accepts `e2e:<spec>@phone`) and `ui-block-hides-nothing`,
+      both caught.
+    - **Not done:** WebKit (iPhone Safari) is still not tested.
 - **Prevents:** breaking flows that users rely on but no test opens.
 - **Build:** new journeys (desktop + 360 px phone where the layout differs).
   Shared data is put back afterwards, as in `journeys.spec.mjs`.
@@ -695,7 +745,29 @@ marks steps only the project owner can do.
 
 **P2.3 Frontend logic unit tests (no new dependency)**
 
-- **Priority:** Medium. **Status:** missing.
+- **Priority:** Medium. **Status: DONE, Phase 2 stage 1 (2026-12-09,
+  verified locally, uncommitted).**
+  - **Built, differently from the plan below:**
+    - The tests run as normal Node suites inside the existing runner
+      (`tests/worker/frontend-lib.test.mjs`, `frontend-app.test.mjs`), so they
+      inherit registration, pinning, the registry and fault injection; a
+      separate runner would duplicate all of that.
+    - Code that needs Vite (the API client, the payment guard, the photo
+      helpers, components) is loaded through Vite's own SSR loader, with
+      components rendered by `react-dom/server`. No new dependency.
+  - **Coverage:** a separate frontend scope
+    (`tests/worker/coverage/frontend-scope.json`): 8 `src/lib` modules
+    measured, 98% of 303 lines, floor 95%. The other 10 `src/lib` files are
+    listed with the reason they aren't measured. Components and pages are not
+    line-measured.
+  - **Real bug found and fixed:** N12, the payment redirect accepted
+    look-alike domains (`evilbog.ge`). A failing test came first
+    (`frontend-app` V4), then the fix; it is in the regression checklist.
+  - **5 new faults**, all caught.
+  - **Not done:** sell-form validation rules live inside the `useSellForm`
+    hook (not exported); they stay covered by the browser journey J1.
+    Price decimals (N5) are still an open owner decision: the test covers
+    whole amounts and the `decimals` option, not the rounding policy.
 - **Prevents:** bugs in pure frontend logic that browser tests reach only
   slowly or not at all. Examples: price formatting (N5), dates, member names,
   server-message translation, access rules, sell-form validation rules.
@@ -710,7 +782,53 @@ marks steps only the project owner can do.
 
 **P2.4 API contract and response-field checks**
 
-- **Priority:** High. **Status:** missing.
+- **Priority:** High. **Status: PART 2 (leaks) DONE, Phase 2 stage 2
+  (2026-12-09, verified locally, uncommitted); part 1 (renamed or removed
+  fields) DONE in stage 4 (2026-12-10).**
+  - **Built:** `tests/worker/leaks.test.mjs`.
+    - Every GET endpoint from the route inventory is called as a visitor and
+      as another member; admin endpoints are called as the admin. The main
+      write answers are collected too (sell, message, follow, block,
+      favourite, report, profile edit), plus sign-up, member sign-in and admin
+      sign-in, and the link-preview HTML pages (`/item/:id`, `/u/:username`).
+      79 answers in all.
+    - K1: no answer, to anyone, has password or token hashes, session
+      versions, canonical emails, Google ids, IPs or user agents.
+    - K2: visitors and other members never see another member's email
+      (searched as text, so HTML and nested objects count), a suspension
+      reason, a bank order id or private account fields.
+    - K3: a self-check that the checks catch planted leaks.
+    - K4: `shapeUser()` still strips secret columns as a second safety net.
+  - Built as a deny-list, not a committed per-endpoint contract file: it
+    catches every leak the plan named with no file to keep updated.
+  - **Real bug found and fixed:** N13. The admin sign-in answered with the
+    full user row (internal `email_canonical`, and any column added later).
+    It now uses the same field list as an ordinary sign-in.
+  - **4 faults**, all caught: member page with email, item page with seller
+    email, `shapeUser` not removing the hash, admin sign-in full row.
+  - **Part 1 DONE in stage 4 (2026-12-10, verified locally, uncommitted).**
+    - `tests/worker/api-contract.mjs` lists, for 22 endpoints, the 143 fields
+      the frontend reads, with their types, as found in `src/`. The checks run
+      in `leaks.test.mjs` against real answers, with fixtures so that no list
+      is empty:
+      - C1: every field is present with its type;
+      - C2: every read in `src/lib/api.js` (29) has a contract or a recorded
+        reason (only the 8 admin pages), and no reason is stale;
+      - C3: the contract answers leak nothing (K1 and K2 rules);
+      - C4: a self-check that a renamed field, a changed type and an empty
+        list are reported.
+    - The protection check reads the contract as text (it never runs it):
+      removing a route or a field, loosening a type or excusing a read counts
+      as weaker.
+    - **Faults:** `contract-field-renamed`, `contract-type-changed`,
+      `contract-new-read-unlisted`, `contract-field-dropped` and
+      `contract-excuse-added`, all caught.
+    - **Limits:** the field lists were taken from `src/` by reading it, not
+      generated; a field the frontend starts reading is only checked once it
+      is added here. Write answers (POST, PATCH) are not contracted.
+  - **Limits:** admin answers are checked only for K1 (admins may see
+    emails). Error answers and answers for states the fixtures don't create
+    are only as complete as the fixtures.
 - **Prevents:** two kinds of failure:
   1. The frontend breaking because a response field was renamed or removed.
   2. **Data leakage through fields**, e.g. an email, `password_hash`,

@@ -9,6 +9,10 @@
 //       compares with) is reported, not only removing a command (item B)
 //   P4  lines ADDED to an existing test that could stop its checks from
 //       running (if (false), return, try/catch, …) are reported (item C)
+//   P6  the impact map is read the same with LF and CRLF line endings
+//       (Windows checkouts), so a weakened impact rule is reported (10 Dec 2026)
+//   P7  the secret scan still reports secret-like values in documentation,
+//       also written as a label and a value in backticks (10 Dec 2026)
 // Local only: temporary folders and a throw-away git repository.
 import { spawnSync, execFileSync } from "node:child_process";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -157,6 +161,68 @@ await test("P5 the CI protection step on a weekly run on main passes, and still 
   r = run();
   assert.equal(r.status, 1, "a weakening in the latest commit must still fail the weekly run: " + (r.stdout + r.stderr).slice(-600));
   assert.match(r.stdout, /coverage\.minLinePct :: lowered from 95 to 50/);
+});
+
+// The impact-map rules were read with a pattern that needed LF line endings, so
+// on a Windows checkout (CRLF) none of them were read and removing a browser
+// test from a rule went unreported (found 10 Dec 2026, fault impact-rule-weakened).
+await test("P6 the impact map is read the same with LF and CRLF line endings, and a browser test removed from a rule is reported with either", () => {
+  const map = fs.readFileSync(path.join(REPO, "scripts/impact-map.mjs"), "utf8").replace(/\r\n/g, "\n");
+  const areas = [...map.matchAll(/\{\s*area:\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(areas.length >= 20, `only ${areas.length} rules found in scripts/impact-map.mjs: did its format change?`);
+  // The first rule with an explicit browser-test list loses its first test.
+  const m = map.match(/\{\s*area:\s*"([^"]+)"[^\n]*?e2e:\s*\[\s*"([^"]+)",\s*/);
+  assert.ok(m, "a rule with an explicit browser-test list");
+  const [whole, area, spec] = m;
+  const weaker = map.replace(whole, whole.replace(/"[^"]+",\s*$/, ""));
+  const crlf = (s) => s.replace(/\n/g, "\r\n");
+  const inv = {};
+  for (const [name, text] of Object.entries({ lf: map, crlf: crlf(map), lfWeaker: weaker, crlfWeaker: crlf(weaker) })) {
+    write(path.join(TMP, `p6-${name}`, "scripts/impact-map.mjs"), text);
+    inv[name] = inventory(path.join(TMP, `p6-${name}`));
+  }
+  for (const name of ["lf", "crlf"]) {
+    const read = areas.filter((a) => Array.isArray(inv[name][`impact.e2e:${a}`]));
+    assert.equal(read.length, areas.length, `${name.toUpperCase()}: ${read.length} of ${areas.length} impact rules read`);
+  }
+  const same = compare(inv.lf, inv.crlf);
+  assert.deepEqual([same.weaker.map((w) => w.key), same.stronger], [[], []], "only the line endings differ: nothing to report");
+  const want = `impact.e2e:${area} :: removed "${spec}"`;
+  for (const [base, cur] of [["lf", "lfWeaker"], ["crlf", "crlfWeaker"], ["lf", "crlfWeaker"], ["crlf", "lfWeaker"]]) {
+    const keys = compare(inv[base], inv[cur]).weaker.map((w) => w.key);
+    assert.ok(keys.includes(want), `${base} → ${cur}: expected "${want}", got: ${keys.join(", ") || "nothing"}`);
+  }
+});
+
+// The secret scan flagged a handover line (a fault name in backticks after
+// "Secrets:"). It can't tell that from a real secret written the same way, so
+// the fix was the wording, not the scanner. This pins that real secret-like
+// values in documentation, in that exact shape too, are still reported.
+// The values are built in pieces so this file itself holds no secret-like text.
+await test("P7 the secret scan still reports secret-like values in documentation, including a label and a value in backticks", () => {
+  const dir = path.join(TMP, "p7");
+  const tick = "`";
+  const passphrase = ["correct", "horse", "battery", "staple", "42"].join("-");
+  const tokenLike = "Zq8vN3kL" + "p1Rt6Wx9" + "Bm4Hd7Jc";
+  const faultName = "secret-allowlisted-in-app-code";
+  const lines = [
+    "- Secret scanning: " + tick + faultName + tick + ".",          // 1: the handover's wording now: not an assignment
+    "- Secrets: " + tick + faultName + tick + ".",                  // 2: the old wording: still reported (looks like one)
+    "- Secrets: " + tick + passphrase + tick + ".",                 // 3: a passphrase in that shape
+    "API token: " + tick + tokenLike + tick,                        // 4: a token in prose
+    "db_" + "password = '" + tokenLike + "'",                       // 5: a plain assignment
+  ];
+  write(path.join(dir, "tests/protection/secret-allowlist.json"), '{ "allowed": [] }\n');
+  write(path.join(dir, "docs/notes.md"), lines.join("\n") + "\n");
+  write(path.join(dir, "docs/notes-crlf.md"), lines.join("\r\n") + "\r\n");
+  git(dir, "init", "-q");
+  const r = spawnSync(process.execPath, [path.join(REPO, "scripts/secret-scan.mjs"), "--dir", dir], { encoding: "utf8" });
+  assert.equal(r.status, 1, "secret-like values must fail the scan: " + r.stdout.slice(-400));
+  for (const file of ["docs/notes.md", "docs/notes-crlf.md"]) {
+    const flagged = [...r.stdout.matchAll(new RegExp(`${file.replace(/[.]/g, "\\.")}:(\\d+)  secret-like assignment`, "g"))].map((x) => Number(x[1]));
+    assert.deepEqual(flagged, [2, 3, 4, 5], `${file}: reported lines`);
+  }
+  for (const v of [passphrase, tokenLike]) assert.ok(!r.stdout.includes(v) && !r.stderr.includes(v), "a value is never printed");
 });
 
 const passed = results.filter(Boolean).length;

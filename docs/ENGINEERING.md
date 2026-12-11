@@ -190,8 +190,22 @@ Type checking does not apply: the project is plain JavaScript.
   - "Line" means a code line of which at least part ran. Declaration lines and
     closing braces count as run, so the number is a little generous. It was
     checked to report an unrun branch and an uncalled function as not run.
-  - The frontend (`src/`) has **no line coverage** measurement. The browser
-    tests cover it by behaviour.
+  - **Frontend logic** (Phase 2) is measured separately, never mixed into the
+    backend number. The measured part is the `src/lib` modules the Node
+    suites import directly (listed in
+    `tests/worker/coverage/frontend-scope.json`): 98% on 2026-12-09, floor
+    95% (`frontendMinLinePct`).
+    - Every other `src/lib` file is listed there with the reason it isn't
+      measured: it needs Vite or the browser, or it only holds constants.
+    - A new `src/lib` file fails the gate until it is put in one list.
+    - Components and pages are **not** line-measured. Their behaviour is
+      covered by `tests/worker/frontend-app.test.mjs` (the API client,
+      payment guard, photo helpers and `<Price>`, loaded through Vite) and by
+      the browser tests.
+    - **Tests for frontend code go in:**
+      - `tests/worker/frontend-lib.test.mjs` for plain logic;
+      - `tests/worker/frontend-app.test.mjs` for code that needs Vite
+        (`@/` imports) or for rendering a component with `react-dom/server`.
 - **Authorization: every endpoint has a declared access level** (public,
   session, full, admin) in `tests/worker/authz.test.mjs`. That suite checks
   each level against visitors, broken or forged tokens, waitlisted, suspended

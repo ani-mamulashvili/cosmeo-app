@@ -18,10 +18,14 @@ const shape = (row) => ({ ...row, is_read: bool(row.is_read) });
 // A notification that links to a listing ("/item/12") which can no longer be
 // opened (deleted, hidden, flagged, or its seller gone) is returned with
 // link: null and link_gone: true, so the app doesn't open a "not found" page.
+// The seller can always open their own listing (unless deleted), the same
+// rule as GET /api/listings/:id; so their link stays, e.g. on the "your listing
+// is hidden" notice (bug N14).
 const LINK_GONE_SQL = `(n.link LIKE '/item/%' AND NOT EXISTS (
     SELECT 1 FROM listings l JOIN users u ON u.id = l.seller_id
-    WHERE '/item/' || l.id = n.link AND l.status <> 'deleted' AND l.is_flagged = 0
-      AND (l.status = 'sold' OR l.is_active = 1) AND u.is_banned = 0 AND u.deleted_at IS NULL))`;
+    WHERE '/item/' || l.id = n.link AND l.status <> 'deleted'
+      AND (l.seller_id = n.user_id
+        OR (l.is_flagged = 0 AND (l.status = 'sold' OR l.is_active = 1) AND u.is_banned = 0 AND u.deleted_at IS NULL))))`;
 
 // GET /api/notifications — newest 50.
 notifications.get("/", async (c) => {
