@@ -24,6 +24,8 @@
 //   P12 weakening the API contract's checking code is reported (11 Dec 2026)
 //   P13 the fault-injection job runs on pull requests into integration/combine
 //       and CI result fails if it didn't pass there (11 Dec 2026)
+//   P14 the fault runner's copy keeps its linked node_modules out of git, so
+//       the secret scan can run in it on Linux (11 Dec 2026)
 // Local only: temporary folders and a throw-away git repository.
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -379,6 +381,41 @@ await test("P13 the fault-injection job runs on pull requests into integration/c
   for (const [faults, event, base, want] of cases) {
     assert.equal(verdict(faults, event, base), want, `CI result with faults ${faults} on ${event}${base ? ` into ${base}` : ""}`);
   }
+});
+
+// On GitHub's Linux runner the fault runner's copy linked node_modules with a
+// symlink, which .gitignore's "node_modules/" doesn't match: git tracked it,
+// the secret scan tried to read the folder (EISDIR), its control run failed
+// and three secret faults went unproven (found 11 Dec 2026, first GitHub run).
+await test("P14 the fault runner's copy keeps its linked node_modules out of git, so the secret scan can run in it", async () => {
+  const { gitSnapshot } = await import(pathToFileURL(path.join(REPO, "tests/faults/copy-git.mjs")).href);
+  const target = path.join(TMP, "p14-target");
+  write(path.join(target, "pkg", "index.js"), "module.exports = 1;\n");
+  const makeCopy = (name) => {
+    const dir = path.join(TMP, name);
+    write(path.join(dir, ".gitignore"), "node_modules/\n");
+    write(path.join(dir, "a.txt"), "hello\n");
+    write(path.join(dir, "tests/protection/secret-allowlist.json"), '{ "allowed": [] }\n');
+    let kind = "symlink";
+    try { fs.symlinkSync(target, path.join(dir, "node_modules"), "dir"); }
+    catch { kind = "junction"; linkDir(path.join(dir, "node_modules"), target); } // Windows without symlink rights
+    return { dir, kind };
+  };
+  // Control: plain git, as before the fix, tracks the symlink (on a junction it doesn't).
+  const plain = makeCopy("p14-plain");
+  git(plain.dir, "init", "-q");
+  git(plain.dir, "add", "-A");
+  const plainSees = git(plain.dir, "ls-files", "-co", "--exclude-standard").split("\n").includes("node_modules");
+  if (plain.kind === "symlink") assert.ok(plainSees, "control: plain git tracks a symlinked node_modules (the original bug)");
+  // The fix.
+  const fixed = makeCopy("p14-fixed");
+  gitSnapshot(fixed.dir);
+  const listed = git(fixed.dir, "ls-files", "-co", "--exclude-standard").split("\n").filter(Boolean);
+  assert.ok(!listed.some((f) => f === "node_modules" || f.startsWith("node_modules/")), `git can't see the link (${fixed.kind}): ${listed.join(", ")}`);
+  assert.ok(listed.includes("a.txt"), "the copy's own files are still tracked");
+  const scan = spawnSync(process.execPath, [path.join(REPO, "scripts/secret-scan.mjs"), "--dir", fixed.dir], { encoding: "utf8" });
+  assert.equal(scan.status, 0, `the secret scan runs in the copy (${fixed.kind}): ${(scan.stdout + scan.stderr).slice(-400)}`);
+  assert.ok(fs.existsSync(path.join(target, "pkg", "index.js")), "the link target is untouched");
 });
 
 const passed = results.filter(Boolean).length;

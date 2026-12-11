@@ -294,6 +294,7 @@ export function inventory(dir) {
     "tests/protection/inventory.mjs": null,
     "tests/protection/check.mjs": null,
     "tests/faults/fault-check.mjs": null,
+    "tests/faults/copy-git.mjs": null,
   };
   for (const [f, cut] of Object.entries(tooling)) {
     const src = read(f);

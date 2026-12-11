@@ -348,6 +348,18 @@
       "reason": "Same change as ci.result.script (2026-12-11): the step gained the BASE_REF environment value (the pull request's target branch, read only) and the stricter rule that the fault-injection job must pass on pull requests into integration/combine. No secret, no write permission, nothing else in the step changed.",
       "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1 without changing the default branch); written by Claude; owner confirmation pending",
       "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "Fault runner on Linux (2026-12-11): the copy's throw-away git repository is now made by tests/faults/copy-git.mjs, which also keeps the copy's linked node_modules out of git. On Linux it is a symlink, which .gitignore's node_modules/ does not match, so git tracked it, the secret scan read the folder (EISDIR), its control run failed and three secret faults went unproven on the first GitHub run. Same commands otherwise; every detector, fault and pass/fail rule unchanged. protection.test.mjs P14 and a Linux-style run (4 secret faults: 1 of 4 before, 4 of 4 after) prove it.",
+      "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1; investigate failures without weakening checks); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "Fault runner on Linux (2026-12-11), a fifth change to the inventory: tests/faults/copy-git.mjs (the fault runner's copy setup, split out of fault-check.mjs) counts as gate code too. Only an addition: nothing tracked before is dropped.",
+      "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1; investigate failures without weakening checks); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
     }
   ]
 }

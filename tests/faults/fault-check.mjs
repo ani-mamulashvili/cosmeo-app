@@ -26,6 +26,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gitSnapshot } from "./copy-git.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..", "..");
@@ -52,8 +53,9 @@ for (const dir of [PRISTINE, COPY]) {
   }
   fs.symlinkSync(path.join(REPO, "node_modules"), path.join(dir, "node_modules"), process.platform === "win32" ? "junction" : "dir");
 }
-const g = (...a) => execFileSync("git", ["-c", "user.name=fault-check", "-c", "user.email=fault-check@localhost", "-c", "core.autocrlf=false", ...a], { cwd: COPY, stdio: "ignore" });
-g("init", "-q"); g("add", "-A"); g("commit", "-q", "-m", "fault-check snapshot");
+// A throw-away git repository, with the linked node_modules kept out of git
+// (it is a symlink on Linux, which .gitignore's "node_modules/" doesn't match).
+gitSnapshot(COPY);
 console.log(`Copied ${files.length} files into ${ROOT}`);
 
 // ── fault helpers (they only ever touch COPY) ───────────────────────────────
