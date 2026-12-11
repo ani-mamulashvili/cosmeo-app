@@ -121,6 +121,12 @@ messages.get("/conversations", async (c) => {
     c.env.DB,
     `SELECT c.id, c.listing_id, c.created_at,
             l.title AS listing_title,
+            c.seller_id = ?1 AS i_am_seller,
+            l.status AS l_status, l.is_active AS l_active, l.is_flagged AS l_flagged, l.awaiting_payment AS l_awaiting,
+            su.is_banned AS l_seller_banned, su.deleted_at AS l_seller_deleted,
+            l.price AS l_price, l.rent_price AS l_rent_price, l.is_for_sale AS l_for_sale, l.is_for_rent AS l_for_rent,
+            (SELECT li.image_url FROM listing_images li WHERE li.listing_id = l.id
+              ORDER BY li.sort_order, li.id LIMIT 1) AS l_image,
             CASE WHEN c.buyer_id = ?1 THEN c.seller_id ELSE c.buyer_id END AS other_user_id,
             CASE WHEN ou.deleted_at IS NOT NULL THEN 'Deleted User' ELSE ou.username END AS other_username,
             CASE WHEN ou.deleted_at IS NOT NULL THEN NULL ELSE ou.avatar_url END AS other_avatar,
@@ -134,6 +140,7 @@ messages.get("/conversations", async (c) => {
             EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ?1 AND b.blocked_id = ou.id) AS blocked_by_me
      FROM conversations c
      JOIN listings l ON l.id = c.listing_id
+     JOIN users su ON su.id = l.seller_id
      JOIN users ou ON ou.id = CASE WHEN c.buyer_id = ?1 THEN c.seller_id ELSE c.buyer_id END
      LEFT JOIN messages lm ON lm.id = (
        SELECT m2.id FROM messages m2 WHERE m2.conversation_id = c.id
@@ -143,16 +150,35 @@ messages.get("/conversations", async (c) => {
     c.get("userId")
   );
   return c.json(
-    rows.map(({ last_body, last_has_photo, last_mine, ...r }) => ({
-      ...r,
-      last_message: last_body || (bool(last_has_photo) ? PHOTO_PREVIEW : null),
-      // A photo-only last message: the app shows its own translated label.
-      last_message_is_photo: !last_body && bool(last_has_photo),
-      // Did I send the last message? The inbox then shows "You: …" (P23).
-      last_message_mine: bool(last_mine),
-      unread_count: Number(r.unread_count) || 0,
-      blocked_by_me: bool(r.blocked_by_me),
-    }))
+    rows.map(({ last_body, last_has_photo, last_mine, l_status, l_active, l_flagged, l_awaiting, l_seller_banned, l_seller_deleted, l_price, l_rent_price, l_for_sale, l_for_rent, l_image, ...r }) => {
+      // The item this chat is about (P24, P25), with the item page's own
+      // visibility rule: a listing that is waiting for payment, hidden by
+      // moderation, switched off by its seller (sold stays visible) or whose
+      // seller is suspended or deleted is "unavailable", and only its seller
+      // still gets the photo and price. A deleted listing shows nothing.
+      const iAmSeller = bool(r.i_am_seller);
+      const deleted = l_status === "deleted";
+      const hidden = deleted || bool(l_awaiting) || bool(l_flagged) || (!bool(l_active) && l_status !== "sold") ||
+        bool(l_seller_banned) || Boolean(l_seller_deleted);
+      const showItem = !deleted && (!hidden || iAmSeller);
+      return {
+        ...r,
+        i_am_seller: iAmSeller,
+        listing_state: hidden ? "unavailable" : l_status === "sold" ? "sold" : "available",
+        listing_image: showItem ? l_image ?? null : null,
+        listing_price: showItem ? l_price ?? null : null,
+        listing_rent_price: showItem ? l_rent_price ?? null : null,
+        listing_is_for_sale: bool(l_for_sale),
+        listing_is_for_rent: bool(l_for_rent),
+        last_message: last_body || (bool(last_has_photo) ? PHOTO_PREVIEW : null),
+        // A photo-only last message: the app shows its own translated label.
+        last_message_is_photo: !last_body && bool(last_has_photo),
+        // Did I send the last message? The inbox then shows "You: …" (P23).
+        last_message_mine: bool(last_mine),
+        unread_count: Number(r.unread_count) || 0,
+        blocked_by_me: bool(r.blocked_by_me),
+      };
+    })
   );
 });
 

@@ -408,6 +408,12 @@
       "reason": "P23: the inbox answer gained one field, last_message_mine (did I send the last message?), so the inbox can show 'You:' before your own last message. M3's exact key list gains that one key and is otherwise unchanged: just as strict (an unexpected or missing field still fails). The new M3b checks the field's value from both sides and after a reply; the API contract (leaks C1) lists it as a boolean.",
       "approval": "the owner, in chat on 2026-12-11: chose 'first one' (the inbox 'You:' prefix) from the UX list; written by Claude",
       "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:messages.test.mjs::M3 :: lines removed or edited",
+      "reason": "P24/P25: the inbox answer also gains the item a chat is about: i_am_seller, listing_state (available, sold or unavailable), listing_image, listing_price, listing_rent_price, listing_is_for_sale, listing_is_for_rent. M3's exact key list gains these seven keys and is otherwise unchanged: just as strict. The new M3c checks every value per viewer, including that hidden and deleted listings give the buyer no photo or price; the API contract (leaks C1) lists the types.",
+      "approval": "the owner, in chat on 2026-12-12: asked to make the chat like Xianyu, then approved the four improvements Claude proposed (item photo in the inbox, Sold/Unavailable chip, item strip in the chat with the seller's Mark as sold, Sent/Read under your last message) and said not to add confirm-receipt or waiting-for-buyer steps because shipping is not connected; written by Claude",
+      "date": "2026-12-12"
     }
   ]
 }

@@ -16,7 +16,8 @@ import ConfirmModal from "@/components/ConfirmModal";
 import MemberSince from "@/components/MemberSince";
 import ReportSheet from "@/components/ReportSheet";
 import MemberMenu from "@/components/MemberMenu";
-import { appendNewMessages } from "@/lib/chatMessages";
+import { appendNewMessages, mergeMessages, refreshAfterId } from "@/lib/chatMessages";
+import { ChatItemStrip } from "./ChatItem";
 import { memberName, isDeletedMember } from "@/lib/memberName";
 
 // ─── Keyword → warning key map ────────────────────────────────────────────────
@@ -149,9 +150,11 @@ export default function Chat() {
       if (busy || document.visibilityState !== "visible") return;
       busy = true;
       try {
-        const lastId = messagesRef.current.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0);
-        const fresh = await api.messages.getMessages(id, lastId || undefined);
-        if (fresh?.length) setMessages((prev) => appendNewMessages(prev, fresh));
+        // From just before my oldest unread message, so "Sent" can turn
+        // into "Read" (P26); otherwise only newer messages.
+        const after = refreshAfterId(messagesRef.current, user?.id);
+        const fresh = await api.messages.getMessages(id, after || undefined);
+        if (fresh?.length) setMessages((prev) => mergeMessages(prev, fresh));
       } catch {
         // A missed refresh is fine; the next one catches up.
       } finally {
@@ -162,7 +165,7 @@ export default function Chat() {
     const onVisible = () => { if (document.visibilityState === "visible") poll(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
-  }, [id, loading, notFound]);
+  }, [id, loading, notFound, user?.id]);
 
   async function loadMessages() {
     try {
@@ -280,9 +283,26 @@ export default function Chat() {
     ? `/u/${encodeURIComponent(convMeta.other_username)}` : null;
   const otherAvatar  = convMeta?.other_avatar   || null;
   const otherInitial = otherName.slice(0, 2).toUpperCase();
-  const listingTitle = convMeta?.listing_title  || "";
   const otherUserId  = convMeta?.other_user_id  || null;
   const listingId    = convMeta?.listing_id     || null;
+
+  // The seller marks the item sold from the chat (P25), as on the item page.
+  const [marking, setMarking] = useState(false);
+  async function markSold() {
+    if (!listingId || marking) return;
+    setMarking(true);
+    setConvMeta((prev) => (prev ? { ...prev, listing_state: "sold" } : prev));
+    try {
+      await api.listings.markSold(listingId);
+      window.dispatchEvent(new Event("kosmeo:listingChanged"));
+      toast({ title: t("markedAsSold") });
+    } catch (err) {
+      setConvMeta((prev) => (prev ? { ...prev, listing_state: "available" } : prev));
+      toast({ title: t("error"), description: err.message, variant: "destructive" });
+    } finally {
+      setMarking(false);
+    }
+  }
 
   async function setBlock(block) {
     if (!otherUserId || blockBusy) return;
@@ -301,6 +321,8 @@ export default function Chat() {
   }
 
   const formatTime = (ts) => formatClock(ts);
+  // My newest message: the one that shows "Sent" or "Read".
+  const lastMineId = [...messages].reverse().find((m) => m.sender_id === user?.id)?.id;
 
   if (notFound) {
     return (
@@ -342,9 +364,6 @@ export default function Chat() {
 
           <div className="flex-1 min-w-0">
             <p className="font-extrabold text-foreground leading-tight truncate">{otherName}</p>
-            {listingTitle && (
-              <p className="text-xs text-primary font-bold truncate">{listingTitle}</p>
-            )}
             <MemberSince createdAt={convMeta?.other_created_at} sales={convMeta?.other_sales} />
           </div>
           </Link>
@@ -361,6 +380,11 @@ export default function Chat() {
             onUnblock={() => setBlock(false)}
           />
         </div>
+      </div>
+
+      {/* The item this chat is about (P25) */}
+      <div className="md:mt-3">
+        <ChatItemStrip meta={convMeta} onMarkSold={markSold} marking={marking} />
       </div>
 
       {/* Messages */}
@@ -381,6 +405,7 @@ export default function Chat() {
         ) : (
           messages.map((msg, i) => {
             const isMine = msg.sender_id === user?.id;
+            const isMyLast = isMine && msg.id === lastMineId;
             const showDate =
               i === 0 ||
               new Date(msg.created_at).toDateString() !==
@@ -444,6 +469,12 @@ export default function Chat() {
                     )}
                     <span className="text-[10px] text-muted-foreground font-medium px-1">
                       {formatTime(msg.created_at)}
+                      {/* My last message: "Sent", then "Read" once opened (P26). */}
+                      {isMyLast && (
+                        <span data-testid="chat-read-state" className={msg.is_read ? "font-bold text-primary" : ""}>
+                          {" · "}{msg.is_read ? t("msg_read") : t("msg_sent")}
+                        </span>
+                      )}
                     </span>
                   </div>
                 </motion.div>

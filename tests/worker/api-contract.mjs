@@ -71,6 +71,8 @@ export const CONTRACT = [
   { route: "GET /api/messages/conversations", as: "carol", list: true, fields: {
     id: "number", listing_id: "number|null", listing_title: "string|null", other_user_id: "number", other_username: "string",
     other_avatar: "string|null", last_message: "string|null", last_message_at: "string", last_message_is_photo: "boolean", last_message_mine: "boolean",
+    i_am_seller: "boolean", listing_state: "string", listing_image: "string|null", listing_price: "number|null", listing_rent_price: "number|null",
+    listing_is_for_sale: "boolean", listing_is_for_rent: "boolean",
     unread_count: "number", blocked_by_me: "boolean" } },
   { route: "GET /api/messages/conversations/:id", as: "carol", list: true, fields: {
     id: "number", sender_id: "number", recipient_id: "number", body: "string", created_at: "string", is_read: "boolean",

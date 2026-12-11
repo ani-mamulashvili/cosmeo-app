@@ -9,6 +9,8 @@ import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
 import { formatInboxTime } from "@/lib/dates";
 import { memberName } from "@/lib/memberName";
+import { getThumbUrl } from "@/lib/imageUtils";
+import { ItemStateChip } from "./ChatItem";
 
 export default function Messages() {
   const { t, i18n } = useTranslation();
@@ -132,7 +134,10 @@ export default function Messages() {
                         </span>
                       </div>
                       {chat.listing_title && (
-                        <p className="text-[11px] font-bold text-primary mb-1 truncate">{chat.listing_title}</p>
+                        <div className="mb-1 flex min-w-0 items-center gap-1.5">
+                          <p className="min-w-0 truncate text-[11px] font-bold text-primary">{chat.listing_title}</p>
+                          <ItemStateChip state={chat.listing_state} testId="inbox-item-state" />
+                        </div>
                       )}
                       {/* One line: your own last message starts with "You:" (P23;
                           without it your "Yes, it is!" looked like the other
@@ -147,6 +152,16 @@ export default function Messages() {
                         </span>
                       </p>
                     </div>
+
+                    {/* The item's photo, so you know the chat at a glance (P24). */}
+                    {chat.listing_image && (
+                      <img
+                        data-testid="inbox-item-photo"
+                        src={getThumbUrl(chat.listing_image)}
+                        alt=""
+                        className="h-14 w-14 shrink-0 rounded-2xl object-cover bg-muted"
+                      />
+                    )}
 
                   </div>
                 </Link>

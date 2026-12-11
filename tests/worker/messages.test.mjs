@@ -162,7 +162,7 @@ await test("M3", "inbox: both sides see it with the expected fields; unread_coun
   assert.equal(inbox.status, 200, inbox.text);
   assert.deepEqual(inbox.body.map((x) => x.id), [c1, c2], "newest activity first");
   const first = inbox.body[0];
-  assert.deepEqual(Object.keys(first).sort(), ["blocked_by_me", "created_at", "id", "last_message", "last_message_at", "last_message_is_photo", "last_message_mine", "listing_id", "listing_title", "other_avatar", "other_created_at", "other_sales", "other_user_id", "other_username", "unread_count"]);
+  assert.deepEqual(Object.keys(first).sort(), ["blocked_by_me", "created_at", "i_am_seller", "id", "last_message", "last_message_at", "last_message_is_photo", "last_message_mine", "listing_id", "listing_image", "listing_is_for_rent", "listing_is_for_sale", "listing_price", "listing_rent_price", "listing_state", "listing_title", "other_avatar", "other_created_at", "other_sales", "other_user_id", "other_username", "unread_count"]);
   assert.equal(first.listing_title, "Cape"); assert.equal(first.other_user_id, buyer.id); assert.equal(first.other_username, "buyer");
   assert.equal(first.other_avatar, "/api/media/avatar-buyer.webp");
   assert.equal(first.last_message, "still there?"); assert.equal(first.unread_count, 2);
@@ -187,6 +187,53 @@ await test("M3b", "inbox: last_message_mine is true only for the person who sent
   await reply(seller.token, cid, "yes");
   assert.equal(await mine(seller), true, "after the reply the seller wrote last");
   assert.equal(await mine(buyer), false);
+});
+
+// P24/P25: the inbox and the chat show which item a chat is about (photo,
+// price, sold or not), like a marketplace inbox. Hidden listings follow the
+// item page's rule: people other than the seller get no photo or price.
+await test("M3c", "inbox: the item's photo, price and state per viewer; sold stays visible; switched-off, admin-hidden and deleted listings show no photo or price to the buyer", async () => {
+  await resetDb();
+  const seller = await userWithToken("seller"); const buyer = await userWithToken("buyer");
+  const l = await listingOf(seller, "Cape");
+  await exec("UPDATE listings SET is_for_rent = 1, rent_price = 12.5 WHERE id = ?1", l.id);
+  await exec("INSERT INTO listing_images (listing_id, image_url, sort_order) VALUES (?1, '/api/media/second.webp', 1), (?1, '/api/media/first.webp', 0)", l.id);
+  const cid = (await start(buyer.token, l.id, "is it free?")).body.conversation_id;
+  const row = async (who) => (await call("GET", "/api/messages/conversations", undefined, who.token)).body.find((x) => x.id === cid);
+
+  let b = await row(buyer), s = await row(seller);
+  assert.equal(b.i_am_seller, false); assert.equal(s.i_am_seller, true);
+  assert.equal(b.listing_state, "available");
+  assert.equal(b.listing_image, "/api/media/first.webp", "the first photo by sort order");
+  assert.equal(b.listing_price, 50); assert.equal(b.listing_rent_price, 12.5);
+  assert.equal(b.listing_is_for_sale, true); assert.equal(b.listing_is_for_rent, true);
+
+  await exec("UPDATE listings SET status = 'sold', is_active = 0 WHERE id = ?1", l.id);
+  b = await row(buyer);
+  assert.equal(b.listing_state, "sold", "a sold item stays visible, as on the item page");
+  assert.equal(b.listing_image, "/api/media/first.webp");
+
+  for (const [what, sql] of [
+    ["switched off by its seller", "UPDATE listings SET status = 'active', is_active = 0, is_flagged = 0 WHERE id = ?1"],
+    ["hidden by an admin", "UPDATE listings SET status = 'active', is_active = 1, is_flagged = 1 WHERE id = ?1"],
+    ["waiting for payment", "UPDATE listings SET status = 'active', is_active = 1, is_flagged = 0, awaiting_payment = 1 WHERE id = ?1"],
+  ]) {
+    await exec(sql, l.id);
+    b = await row(buyer); s = await row(seller);
+    assert.equal(b.listing_state, "unavailable", what);
+    assert.equal(b.listing_image, null, `${what}: no photo for the buyer`);
+    assert.equal(b.listing_price, null, `${what}: no price for the buyer`);
+    assert.equal(b.listing_rent_price, null, `${what}: no rent price for the buyer`);
+    assert.equal(s.listing_state, "unavailable", `${what}: the seller sees it is not visible`);
+    assert.equal(s.listing_image, "/api/media/first.webp", `${what}: the seller still sees their own photo`);
+  }
+
+  await exec("UPDATE listings SET status = 'deleted', is_active = 0, is_flagged = 0, awaiting_payment = 0 WHERE id = ?1", l.id);
+  for (const who of [buyer, seller]) {
+    const r = await row(who);
+    assert.equal(r.listing_state, "unavailable", "deleted");
+    assert.equal(r.listing_image, null, "deleted: no photo for anyone");
+  }
 });
 
 // ═══ Reading a conversation ══════════════════════════════════════════════════

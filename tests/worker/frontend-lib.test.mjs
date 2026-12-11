@@ -174,6 +174,29 @@ await test("L10 phone tab bar: the same entries as the PC menu, with Messages be
   assert.equal(PHONE_NAV[2].highlight, true, "Sell stays the middle button");
 });
 
+const { mergeMessages, refreshAfterId } = await imp("src/lib/chatMessages.js");
+await test("L11 chat refresh: asks again from my oldest unread message, so 'Read' appears; merging updates read state and never duplicates (P26)", () => {
+  const me = 7;
+  const list = [
+    { id: 1, sender_id: 9, is_read: true }, { id: 2, sender_id: me, is_read: true },
+    { id: 3, sender_id: me, is_read: false }, { id: 4, sender_id: me, is_read: false }, { id: 5, sender_id: 9, is_read: false },
+  ];
+  assert.equal(refreshAfterId(list, me), 2, "from just before my oldest unread message (3)");
+  assert.equal(refreshAfterId(list.map((m) => ({ ...m, is_read: true })), me), 5, "all mine read: only newer messages");
+  assert.equal(refreshAfterId([{ id: 4, sender_id: 9, is_read: false }], me), 4, "the other person's unread messages don't count");
+  assert.equal(refreshAfterId([], me), 0);
+
+  const read = mergeMessages(list, [{ id: 3, sender_id: me, is_read: true }, { id: 4, sender_id: me, is_read: true }, { id: 6, sender_id: 9, is_read: false }]);
+  assert.deepEqual(read.map((m) => m.id), [1, 2, 3, 4, 5, 6], "new message added once, order kept");
+  assert.equal(read.find((m) => m.id === 3).is_read, true, "my message 3 is now read");
+  assert.equal(read.find((m) => m.id === 4).is_read, true);
+  assert.equal(mergeMessages(read, [{ id: 3, sender_id: me, is_read: true }]), read, "nothing changed: the same array");
+  assert.equal(mergeMessages(read, []), read);
+  assert.equal(mergeMessages(read, null), read);
+  const again = mergeMessages(read, [{ id: 6, sender_id: 9, is_read: false }]);
+  assert.equal(again.filter((m) => m.id === 6).length, 1, "never shown twice");
+});
+
 const passed = results.filter(Boolean).length;
 console.log(`\nFrontend logic tests: ${passed} passed, ${results.length - passed} failed (of ${results.length})`);
 process.exit(passed === results.length ? 0 : 1);
