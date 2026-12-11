@@ -18,6 +18,7 @@ import ReportSheet from "@/components/ReportSheet";
 import MemberMenu from "@/components/MemberMenu";
 import { appendNewMessages, mergeMessages, refreshAfterId } from "@/lib/chatMessages";
 import { ChatItemStrip } from "./ChatItem";
+import { MessengerLayout, useWideMessenger, conversationsChanged } from "./MessengerLayout";
 import { memberName, isDeletedMember } from "@/lib/memberName";
 
 // ─── Keyword → warning key map ────────────────────────────────────────────────
@@ -101,6 +102,8 @@ export default function Chat() {
   const { id } = useParams();
   const { user } = useAuth();
   const { toast } = useToast();
+  // Computers: the chat is the right side of the messenger (P27).
+  const wide = useWideMessenger();
   const [, setLocation] = useLocation();
   const { t, i18n } = useTranslation();
 
@@ -177,6 +180,8 @@ export default function Chat() {
       const meta = (convs || []).find((c) => String(c.id) === String(id));
       setConvMeta(meta || null);
       setBlocked(Boolean(meta?.blocked_by_me));
+      // Opening the chat marked its messages read: the sidebar's count follows.
+      conversationsChanged();
     } catch (err) {
       // 404 = not a conversation of this account. Other errors (offline, server
       // trouble) keep the chat as it was; the regular refresh tries again.
@@ -262,6 +267,7 @@ export default function Chat() {
       );
       // The refresh may already have brought this message: never show it twice.
       setMessages((prev) => appendNewMessages(prev, [msg]));
+      conversationsChanged();
       setText("");
       setActiveWarn(null);
       if (pendingImage?.previewUrl) URL.revokeObjectURL(pendingImage.previewUrl);
@@ -295,6 +301,7 @@ export default function Chat() {
     try {
       await api.listings.markSold(listingId);
       window.dispatchEvent(new Event("kosmeo:listingChanged"));
+      conversationsChanged();
       toast({ title: t("markedAsSold") });
     } catch (err) {
       setConvMeta((prev) => (prev ? { ...prev, listing_state: "available" } : prev));
@@ -325,7 +332,7 @@ export default function Chat() {
   const lastMineId = [...messages].reverse().find((m) => m.sender_id === user?.id)?.id;
 
   if (notFound) {
-    return (
+    const notFoundView = (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-8 text-center" data-testid="chat-not-found">
         <p className="text-lg font-black text-foreground">{t("chat_not_found_title")}</p>
         <p className="max-w-sm text-sm font-medium text-muted-foreground">{t("chat_not_found_body")}</p>
@@ -335,21 +342,23 @@ export default function Chat() {
         </button>
       </div>
     );
+    return wide ? <MessengerLayout activeId={id}>{notFoundView}</MessengerLayout> : notFoundView;
   }
 
-  return (
-    <div className="flex flex-col h-full bg-background page-col-narrow">
+  const chatView = (
+    <div className={wide ? "flex h-full min-h-0 flex-col" : "flex flex-col h-full bg-background page-col-narrow"}>
 
       {/* Header */}
-      <div className="page-header md:px-0" data-page-header>
+      <div className={wide ? "border-b border-border/40 px-4 py-3" : "page-header md:px-0"} data-page-header>
         <div className="flex items-center gap-3">
-          <button
+          {/* No back arrow in the messenger: the chats are on the left. */}
+          {!wide && <button
             onClick={() => setLocation("/messages")}
             aria-label={t("goBack")}
             className="h-10 w-10 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors shrink-0"
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
-          </button>
+          </button>}
 
           <Link
             href={profileHref || "#"}
@@ -383,12 +392,12 @@ export default function Chat() {
       </div>
 
       {/* The item this chat is about (P25) */}
-      <div className="md:mt-3">
+      <div className={wide ? "px-4 pt-3" : "md:mt-3"}>
         <ChatItemStrip meta={convMeta} onMarkSold={markSold} marking={marking} />
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 md:px-0 py-6 space-y-3">
+      <div data-testid="chat-messages" className={`flex-1 overflow-y-auto py-6 space-y-3 ${wide ? "px-4 min-h-0" : "px-4 md:px-0"}`}>
         {loading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -489,7 +498,7 @@ export default function Chat() {
       <SafetyBanner warnKey={activeWarn} onDismiss={dismissWarn} />
 
       {/* Input Bar */}
-      <div className="sticky bottom-0 bg-card/95 backdrop-blur-xl border-t border-border/20 px-4 md:px-0 pb-8 pt-3">
+      <div className={wide ? "border-t border-border/20 bg-card px-4 pb-4 pt-3" : "sticky bottom-0 bg-card/95 backdrop-blur-xl border-t border-border/20 px-4 md:px-0 pb-8 pt-3"}>
 
         {/* Pending image preview — shown above the input row while an image
             is attached, uploading, or failed. */}
@@ -608,4 +617,6 @@ export default function Chat() {
       />
     </div>
   );
+
+  return wide ? <MessengerLayout activeId={id}>{chatView}</MessengerLayout> : chatView;
 }

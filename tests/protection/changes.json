@@ -414,6 +414,24 @@
       "reason": "P24/P25: the inbox answer also gains the item a chat is about: i_am_seller, listing_state (available, sold or unavailable), listing_image, listing_price, listing_rent_price, listing_is_for_sale, listing_is_for_rent. M3's exact key list gains these seven keys and is otherwise unchanged: just as strict. The new M3c checks every value per viewer, including that hidden and deleted listings give the buyer no photo or price; the API contract (leaks C1) lists the types.",
       "approval": "the owner, in chat on 2026-12-12: asked to make the chat like Xianyu, then approved the four improvements Claude proposed (item photo in the inbox, Sold/Unavailable chip, item strip in the chat with the seller's Mark as sold, Sent/Read under your last message) and said not to add confirm-receipt or waiting-for-buyer steps because shipping is not connected; written by Claude",
       "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:e2e/chat.spec.mjs::inbox and chat page: title, messages, no duplicates after a refresh (SW4, SW6) :: lines removed or edited",
+      "reason": "P27: on computers the chat page now has the chats in a sidebar, whose row shows the last message as its preview, so the same text legitimately appears twice on the page. The checks now look inside the chat's message area (data-testid chat-messages): an earlier message is shown, and a sent message appears exactly once there, also after the 5-second refresh. Just as strict about duplicate messages; phones (no sidebar) are unchanged.",
+      "approval": "the owner, in chat on 2026-12-12: asked for the computer chat to be built like a desktop messenger with the chats in a sidebar on the left; written by Claude",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:e2e/chat-long-text.spec.mjs::chat page and inbox: a long link and a very long word stay inside the screen (N4) :: lines removed or edited",
+      "reason": "P27: on computers the sidebar's preview shows the same long link or word as the chat bubble, so a page-wide exact-text search found two elements. The bubble check now looks inside the chat's message area (data-testid chat-messages); it still requires the bubble to be on screen, and the inbox-preview and no-sideways-scroll checks are unchanged.",
+      "approval": "the owner, in chat on 2026-12-12: asked for the computer chat to be built like a desktop messenger with the chats in a sidebar on the left; written by Claude",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:site-sweep.test.mjs::S3 :: lines removed or edited",
+      "reason": "P27: the inbox rows, which show other members' names, moved from Messages.jsx into the shared ConversationList.jsx (used by the phone inbox and the computer sidebar); Messages.jsx no longer shows names itself. The guard now checks the file that does, ConversationList.jsx (3 memberName calls), together with Chat.jsx and SellerPage.jsx as before; just as strict.",
+      "approval": "the owner, in chat on 2026-12-12: asked for the computer chat to be built like a desktop messenger with the chats in a sidebar on the left; written by Claude",
+      "date": "2026-12-12"
     }
   ]
 }

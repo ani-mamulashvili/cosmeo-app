@@ -510,6 +510,8 @@
   "listing_unavailable_short": "Unavailable",
   "msg_sent": "Sent",
   "msg_read": "Read",
+  "msg_choose_chat": "Choose a chat",
+  "msg_choose_chat_body": "Pick a conversation on the left to open it.",
   "notif_link_gone": "This listing is no longer available.",
   "review_word_1": "Poor",
   "review_word_2": "Fair",

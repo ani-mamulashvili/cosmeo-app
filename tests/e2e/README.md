@@ -46,7 +46,7 @@ explicitly. A report with screenshots of failures is written to
 | `public.spec.mjs` | landing page, members-only pages closed to visitors, sign-in and terms pages |
 | `auth.spec.mjs` | wrong password, sign in through the form, sign out (desktop only: sign-ins are rate-limited) |
 | `marketplace.spec.mjs` | catalog with filters and search, item page, hearts and wishlist, toast on screen |
-| `chat.spec.mjs` | quick chat history, inbox, chat page, no duplicate messages, chat that isn't yours; your own last message starts with "You:" in your inbox, not in the other person's (P23); inbox item photo and Sold chip (P24), the item strip in the chat with the seller's Mark as sold (P25), Sent then Read under your last message (P26) |
+| `chat.spec.mjs` | quick chat history, inbox, chat page, no duplicate messages, chat that isn't yours; your own last message starts with "You:" in your inbox, not in the other person's (P23); inbox item photo and Sold chip (P24), the item strip in the chat with the seller's Mark as sold (P25), Sent then Read under your last message (P26); on computers the chats in a sidebar on the left with the open chat on the right, tablets and phones unchanged (P27) |
 | `profile-admin.spec.mjs` | profile listings row, settings, admin panel closed to members, admin dashboard |
 | `titles.spec.mjs` | browser-tab titles in English and Georgian, including not-found pages and editing a listing (B8) |
 | `labels.spec.mjs` | names for icon-only buttons and the sell form's on/off switches (B7) |

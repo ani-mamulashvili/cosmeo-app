@@ -79,7 +79,8 @@ test("S3", "deleted members get a translated label, never the server's English t
   }
   assert.ok(ka.deleted_member && en.deleted_member, "deleted_member exists in ka and en");
   // Pages that show other members' names go through the helper.
-  for (const f of ["src/pages/messages/Messages.jsx", "src/pages/messages/Chat.jsx", "src/pages/marketplace/SellerPage.jsx"]) {
+  // (The inbox rows live in ConversationList.jsx since P27: phone inbox and computer sidebar.)
+  for (const f of ["src/pages/messages/ConversationList.jsx", "src/pages/messages/Chat.jsx", "src/pages/marketplace/SellerPage.jsx"]) {
     assert.match(read(f), /memberName\(/, `${f} uses memberName()`);
   }
 });

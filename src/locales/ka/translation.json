@@ -510,6 +510,8 @@
   "listing_unavailable_short": "მიუწვდომელია",
   "msg_sent": "გაგზავნილია",
   "msg_read": "წაკითხულია",
+  "msg_choose_chat": "აირჩიე მიმოწერა",
+  "msg_choose_chat_body": "მარცხნივ აირჩიე საუბარი, რომ გახსნა.",
   "notif_link_gone": "ეს განცხადება აღარ არის ხელმისაწვდომი.",
   "review_word_1": "ცუდი",
   "review_word_2": "საშუალო",

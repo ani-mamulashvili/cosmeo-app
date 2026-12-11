@@ -40,7 +40,8 @@ test("chat page and inbox: a long link and a very long word stay inside the scre
   for (const text of [link, word]) {
     await page.getByPlaceholder(ka.typeMessage).fill(text);
     await page.getByRole("button", { name: ka.a11y_send }).click();
-    await expectInside(page, page.getByText(text, { exact: true }), `chat bubble (${text.slice(0, 12)}…)`);
+    // The bubble in the chat (on computers the sidebar shows the same text, P27).
+    await expectInside(page, page.getByTestId("chat-messages").getByText(text, { exact: true }), `chat bubble (${text.slice(0, 12)}…)`);
   }
   await expectNoSidewaysScroll(page, "chat page");
 

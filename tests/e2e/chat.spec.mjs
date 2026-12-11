@@ -26,15 +26,16 @@ test("inbox and chat page: title, messages, no duplicates after a refresh (SW4, 
   await expect(page).toHaveTitle(`${ka.nav_messages_short} — Cosmeo`);
   await page.getByText("alice", { exact: true }).first().click();
   await expect(page).toHaveURL(/\/chat\/\d+$/);
-  await expect(page.getByText(TEST_CHAT[1], { exact: true })).toBeVisible();
+  // In the chat itself: on computers the sidebar shows the last message too (P27).
+  await expect(page.getByTestId("chat-messages").getByText(TEST_CHAT[1], { exact: true })).toBeVisible();
 
   const text = `page ${testInfo.project.name} ${Date.now()}`;
   await page.getByPlaceholder(ka.typeMessage).fill(text);
   await page.getByRole("button", { name: ka.a11y_send }).click();
-  await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+  await expect(page.getByTestId("chat-messages").getByText(text, { exact: true })).toHaveCount(1);
   // Wait past the 5-second refresh: still exactly once.
   await page.waitForTimeout(6000);
-  await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+  await expect(page.getByTestId("chat-messages").getByText(text, { exact: true })).toHaveCount(1);
 });
 
 test("a chat that isn't yours says so and stops asking the server (SW3)", async ({ page }) => {
@@ -58,7 +59,7 @@ test("inbox: your own last message starts with You:, the other person's does not
   await expect(page).toHaveURL(/\/chat\/\d+$/);
   await page.getByPlaceholder(ka.typeMessage).fill(text);
   await page.getByRole("button", { name: ka.a11y_send }).click();
-  await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+  await expect(page.getByTestId("chat-messages").getByText(text, { exact: true })).toHaveCount(1);
 
   await page.goto("/messages");
   const mine = page.getByTestId("inbox-preview").filter({ hasText: text });
@@ -156,9 +157,60 @@ test("chat: your last message says Sent, then Read once the other person opens t
   const alice = await ctx.newPage();
   await signInAs(alice, "alice");
   await alice.goto(new URL(chatUrl).pathname);
-  await expect(alice.getByText(text, { exact: true })).toBeVisible();
+  await expect(alice.getByTestId("chat-messages").getByText(text, { exact: true })).toBeVisible();
   await ctx.close();
 
   // bob's open chat refreshes every few seconds.
   await expect(state).toContainText(ka.msg_read, { timeout: 15_000 });
+});
+
+// P27: on computers the inbox and the chat were separate pages in a narrow
+// middle column, so switching chats meant going back each time. Now (1024 px
+// and wider) the chats sit in a sidebar on the left and the open chat on the
+// right, like a desktop messenger. /messages opens no chat by itself (opening
+// one marks its messages read). Tablets and phones keep separate pages.
+test("computer: chats in a sidebar on the left, the open chat on the right; switching keeps the sidebar (P27)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/messages");
+  // A second chat (bob asks carol about listing 5), so there is one to switch to.
+  const tok = await page.evaluate(() => localStorage.getItem("kosmeo_token"));
+  const started = await page.request.post("/api/messages/conversations", {
+    headers: { Authorization: `Bearer ${tok}` }, data: { listing_id: 5, body: "Are the boots still for sale?" },
+  });
+  expect(started.ok(), await started.text()).toBe(true);
+  await page.reload();
+
+  const sidebar = page.getByTestId("messenger-sidebar");
+  await expect(sidebar).toBeVisible();
+  await expect(page.getByTestId("messenger-empty"), "no chat opens by itself").toBeVisible();
+  await expect(page).toHaveURL(/\/messages$/);
+
+  await sidebar.getByRole("link").filter({ hasText: "alice" }).first().click();
+  await expect(page).toHaveURL(/\/chat\/\d+$/);
+  const chat = page.getByTestId("chat-messages");
+  await expect(chat).toBeVisible();
+  const s = await sidebar.boundingBox(), c = await chat.boundingBox();
+  expect(s.x + s.width, "the sidebar is left of the chat").toBeLessThanOrEqual(c.x + 1);
+  expect(c.width, "the chat uses the room next to the sidebar").toBeGreaterThan(600);
+  await expect(sidebar.getByRole("link").filter({ hasText: "alice" }).first()).toHaveAttribute("aria-current", "page");
+
+  // Switch: the sidebar stays (same element), the chat changes.
+  await sidebar.evaluate((el) => { el.dataset.kept = "yes"; });
+  await sidebar.getByRole("link").filter({ hasText: "carol" }).first().click();
+  await expect(page.getByTestId("chat-item-strip")).toContainText("Sailor Moon boots");
+  await expect(sidebar.getByRole("link").filter({ hasText: "carol" }).first()).toHaveAttribute("aria-current", "page");
+  await expect(sidebar, "the sidebar was not rebuilt").toHaveAttribute("data-kept", "yes");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing scrolls sideways").toBe(true);
+});
+
+test("tablets and phones keep the inbox and the chat as separate pages (P27)", async ({ page }) => {
+  for (const [width, height] of [[820, 1000], [360, 780]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/messages");
+    await expect(page.getByTestId("inbox-preview").first()).toBeVisible();
+    await expect(page.getByTestId("messenger-sidebar"), `${width} px: no sidebar`).toHaveCount(0);
+    await page.goto("/chat/1");
+    await expect(page.getByTestId("chat-item-strip")).toBeVisible();
+    await expect(page.getByTestId("messenger-sidebar"), `${width} px: no sidebar in the chat`).toHaveCount(0);
+  }
 });
