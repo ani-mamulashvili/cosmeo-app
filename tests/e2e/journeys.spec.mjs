@@ -29,7 +29,15 @@ test.afterAll(async ({ playwright }, testInfo) => {
       await request.delete(`/api/follows/${u.id}`, auth("carol"));
     }
     const reports = await (await request.get("/api/admin/reports?status=open", auth("owner"))).json().catch(() => []);
-    for (const r of Array.isArray(reports) ? reports : reports.reports || []) if (String(r.detail).startsWith("journey report")) await request.patch(`/api/admin/reports/${r.id}`, { ...auth("owner"), data: { status: "dismissed" } });
+    // "ignored" closes a report (the API accepts only resolved or ignored; the
+    // old "dismissed" was refused with 400, so an open report stayed behind).
+    const notClosed = [];
+    for (const r of Array.isArray(reports) ? reports : reports.reports || []) {
+      if (!String(r.detail).startsWith("journey report")) continue;
+      const res = await request.patch(`/api/admin/reports/${r.id}`, { ...auth("owner"), data: { status: "ignored" } });
+      if (!res.ok()) notClosed.push(`report ${r.id}: HTTP ${res.status()}`);
+    }
+    if (notClosed.length) throw new Error(`clean-up could not close the open journey reports (${notClosed.join(", ")}); the next J3 run would be refused as "already reported"`);
   } finally {
     await request.dispose();
   }
@@ -175,7 +183,12 @@ test("J3 report a member, the admin finds the report and resolves it", async ({ 
       await admin.goto("/admin");
       await admin.getByTestId("admin-tab-reports").click();
       await admin.getByTestId(`button-expand-report-${reportId}`).click();
+      // Wait for the resolve request itself, so a failed or slow request is
+      // reported as such instead of as a status that never changed.
+      const resolveResponse = admin.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname === `/api/admin/reports/${reportId}`);
       await admin.getByTestId(`button-resolve-${reportId}`).click();
+      const resolved = await resolveResponse;
+      expect(resolved.status(), `the admin's resolve request succeeded (HTTP ${resolved.status()})`).toBe(200);
       await expect.poll(async () => {
         const all = await (await request.get("/api/admin/reports", auth("owner"))).json();
         return (Array.isArray(all) ? all : all.reports || []).find((r) => r.id === reportId)?.status;
@@ -185,7 +198,13 @@ test("J3 report a member, the admin finds the report and resolves it", async ({ 
     }
     reportId = null;
   } finally {
-    // An open report would block the next run ("already reported").
-    if (reportId) await request.patch(`/api/admin/reports/${reportId}`, { ...auth("owner"), data: { status: "dismissed" } });
+    // An open report would block the next run ("already reported"). "ignored"
+    // is a status the API accepts ("dismissed" was refused with 400, so the
+    // report stayed open and the phone run failed with 409 too). A soft check:
+    // a failed clean-up is reported without hiding the step that failed first.
+    if (reportId) {
+      const res = await request.patch(`/api/admin/reports/${reportId}`, { ...auth("owner"), data: { status: "ignored" } });
+      expect.soft(res.ok(), `clean-up: report ${reportId} closed as ignored (HTTP ${res.status()})`).toBe(true);
+    }
   }
 });
