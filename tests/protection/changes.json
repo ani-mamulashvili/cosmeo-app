@@ -384,6 +384,24 @@
       "reason": "P6: the added 'if (c.only)' only adds an assertion (no rent-price button) for the two listings marked only: true; it skips nothing. A new test in the same file also checks that the button opens the chat on a rent-only listing.",
       "approval": "consistency work approved by the owner (polish list P6, P15) and its integration requested by the owner, 2026-12-11 (PR #2 into integration/combine); written by Claude; owner confirmation pending",
       "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:scripts/verify.mjs :: changed",
+      "reason": "Phase 6: one step added after the Worker tests, `npm run seal -- status`, which only reports how the tree differs from the committed manifest and never fails (unsealed work is normal locally; the seal is enforced in CI on promotion branches). Every existing step, its order and the stamp logic are unchanged.",
+      "approval": "Phase 6 change control requested by the owner, 2026-12-11 (owner-signed SHA-256 seals; no weakening of existing protections); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "Phase 6: one detector added (seal: runs tests/worker/seal.test.mjs) for the five new seal-* faults. No detector, fault, control run or pass/fail rule was changed or removed.",
+      "approval": "Phase 6 change control requested by the owner, 2026-12-11 (owner-signed SHA-256 seals; no weakening of existing protections); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "Phase 6: two files added to the tracked gate code, scripts/seal.mjs (the seal verifier) and trust/allowed_signers.json (the owner's trust root), so changing either needs a recorded reason. Only additions: nothing tracked before is dropped.",
+      "approval": "Phase 6 change control requested by the owner, 2026-12-11 (owner-signed SHA-256 seals; no weakening of existing protections); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
     }
   ]
 }

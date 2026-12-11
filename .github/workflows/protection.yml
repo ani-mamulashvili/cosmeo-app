@@ -60,3 +60,17 @@ jobs:
             exit 0
           fi
           node tests/protection/check.mjs --base-dir . --current-dir ../pr --nested
+
+      # Change control (Phase 6, docs/CHANGE_CONTROL.md): the base branch's
+      # seal verifier, with the base branch's trust root, reads (never runs)
+      # the pull request's files and checks them against the owner-signed
+      # manifest. Only for promotions into integration/combine or main.
+      - name: Run the base branch's seal verifier on the pull request
+        if: github.base_ref == 'integration/combine' || github.base_ref == 'main'
+        working-directory: trusted
+        run: |
+          if [ ! -f scripts/seal.mjs ]; then
+            echo "The base branch has no seal verifier yet (before Phase 6): nothing to check."
+            exit 0
+          fi
+          node scripts/seal.mjs verify --reference-dir . --dir ../pr --bootstrap-ok

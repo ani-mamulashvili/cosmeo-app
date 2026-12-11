@@ -134,6 +134,7 @@ const DETECTORS = {
   "frontend-lib": () => worker("frontend-lib.test.mjs"),
   "frontend-app": () => worker("frontend-app.test.mjs"),
   leaks: () => worker("leaks.test.mjs"),
+  seal: () => worker("seal.test.mjs"),
   community: () => worker("community.test.mjs"),
   migrations: () => worker("migrations.test.mjs"),
   registry: () => worker("regression-registry.test.mjs"),

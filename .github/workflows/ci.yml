@@ -87,6 +87,48 @@ jobs:
           fi
           node tests/protection/check.mjs --base "$BASE"
 
+      # Owner-signed seal (Phase 6, docs/CHANGE_CONTROL.md). On the way into
+      # integration/combine or main, the files must match a manifest signed by
+      # a key from the REFERENCE's trust root, judged by the reference's own
+      # copy of the verifier (so a change can't weaken the verifier that judges
+      # it). Fails closed once the reference has a trust root; before the
+      # owner's first key is merged it reports NOT ENFORCED. Other branches
+      # (experiments) need no seal: status only.
+      - name: Seal (owner-signed manifest on promotion branches)
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          REFERENCE=""
+          TARGET=""
+          if [ "$EVENT" = "pull_request" ] && { [ "$BASE_REF" = "integration/combine" ] || [ "$BASE_REF" = "main" ]; }; then
+            REFERENCE="$PR_BASE"
+            TARGET="$PR_HEAD"
+          elif [ "$EVENT" = "push" ] && { [ "$REF" = "refs/heads/integration/combine" ] || [ "$REF" = "refs/heads/main" ]; }; then
+            REFERENCE="$BEFORE"
+            TARGET="$(git rev-parse HEAD)"
+            if [ -z "$REFERENCE" ] || [ "$REFERENCE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$REFERENCE^{commit}" 2>/dev/null; then
+              REFERENCE="$(git rev-parse HEAD^)"
+            fi
+          fi
+          if [ -z "$REFERENCE" ]; then
+            echo "Not a promotion into integration/combine or main: no seal is required here."
+            node scripts/seal.mjs status
+            exit 0
+          fi
+          VERIFIER="$RUNNER_TEMP/seal-reference.mjs"
+          if git show "$REFERENCE:scripts/seal.mjs" > "$VERIFIER" 2>/dev/null; then
+            echo "Verifier: the reference's own copy ($REFERENCE)"
+          else
+            echo "The reference has no verifier yet (before Phase 6): using this change's copy."
+            cp scripts/seal.mjs "$VERIFIER"
+          fi
+          node "$VERIFIER" verify --reference "$REFERENCE" --commit "$TARGET" --bootstrap-ok
+
       - name: Secret scan
         run: npm run secrets
 

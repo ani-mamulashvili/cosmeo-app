@@ -43,6 +43,7 @@ const SUITES = [
   "bootstrap-admin.test.mjs",
   "regression-registry.test.mjs",
   "protection.test.mjs",
+  "seal.test.mjs",
   "runtime-smoke.test.mjs",
 ];
 

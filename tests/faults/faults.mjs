@@ -10,7 +10,7 @@
 // check: faults.ids).
 //
 // Detectors (fault-check.mjs): authz, payments, messages, community,
-// migrations, registry, protection, secrets, e2e:<spec>.
+// migrations, registry, protection, secrets, seal, e2e:<spec>.
 //
 // `visible: true` turns it round: the safeguard must PASS and its output must
 // match `expect` (a justified weakening is allowed, but must be shown).
@@ -224,6 +224,23 @@ export const FAULTS = [
       f.json("tests/protection/secret-allowlist.json", (j) => { j.allowed.push({ file: "worker/lib/email.js", sha256: createHash("sha256").update(value).digest("hex"), why: "a perfectly reasonable sounding explanation" }); });
     },
     detect: [["secrets", /worker\/lib\/email\.js:\d+\s+secret-like assignment[\s\S]*refused: it is not for a test-only file/]] },
+
+  // ── Change control (Phase 6, scripts/seal.mjs): the verifier itself is weakened ──
+  { id: "seal-signature-unchecked", category: "change-control", what: "the seal verifier accepts a signature that does not verify",
+    apply: (f) => f.edit("scripts/seal.mjs", "if (!ok) throw new SealError(`${SIG_PATH}: the signature does not verify with ${signer.name}'s key`);", ""),
+    detect: [["seal", /FAIL S12/]] },
+  { id: "seal-trust-root-from-change", category: "change-control", what: "the seal trusts the keys the change itself brings instead of the reference's",
+    apply: (f) => f.edit("scripts/seal.mjs", 'signers = parseSigners(trustRoot, "reference");', 'signers = files.has(SIGNERS_PATH) ? parseSigners(files.get(SIGNERS_PATH), "change") : parseSigners(trustRoot, "reference");'),
+    detect: [["seal", /FAIL S11/]] },
+  { id: "seal-extra-files-ignored", category: "change-control", what: "files the signed manifest does not list are let through",
+    apply: (f) => f.edit("scripts/seal.mjs", "for (const p of files.keys()) if (!EXCLUDED.has(p) && !(p in manifest.files)) extra.push(p);", ""),
+    detect: [["seal", /FAIL S5/]] },
+  { id: "seal-reference-copy-skipped", category: "change-control", what: "the verifier no longer runs the reference's own copy, so a weakened verifier judges itself",
+    apply: (f) => f.edit("scripts/seal.mjs", "    runReferenceCopy(refSource, []);\n", ""),
+    detect: [["seal", /FAIL E4/]] },
+  { id: "seal-local-reference-accepted", category: "change-control", what: "a local, unpushed commit is accepted as the trusted reference, so a change can judge itself",
+    apply: (f) => f.edit("scripts/seal.mjs", "if (!onRemote) throw new SealError(", "if (false) throw new SealError("),
+    detect: [["seal", /FAIL E3/]] },
 
   // ── 13. Weaknesses found in the Phase 1 review (2026-12-08), now fixed ──
   { id: "review-a-linked-folder", category: "protection", what: "a pull request smuggles in a linked folder pointing outside the tree (with a token-like line)",
