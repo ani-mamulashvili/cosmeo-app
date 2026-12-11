@@ -4,6 +4,8 @@
 //       price and button come right after the title, before the seller box.
 //   P8  computers: a big empty area under the price card while the details sat
 //       below everything. Now the details follow the card in the right column.
+//   P18 computers: the photo was taller than the screen. Now it is square and
+//       capped so photo and thumbnails fit on the first screen.
 //   P17 prices show "12.50 ლ" for 12.5 (they were rounded to "13 ლ").
 import { test, expect, ka, signInAs, isPhone } from "./helpers.mjs";
 
@@ -47,6 +49,26 @@ test("computer: the details follow the price card in the right column (P8)", asy
   const gap = d.y - (c.y + c.height);
   expect(gap, "details right under the card").toBeGreaterThanOrEqual(0);
   expect(gap, "details right under the card").toBeLessThanOrEqual(40);
+});
+
+// P18: on a 1280x800 screen the 4:5 photo was 593x741 px and, with its
+// thumbnails, ended at 969 px, so it never fitted on the screen. Now it is
+// square and capped by the screen height: photo and thumbnails fit on the
+// first screen, also on a short laptop window. The layout depends only on the
+// window size, so both projects run it at computer sizes (no skip needed).
+test("computer-size windows: the photo and its thumbnails fit on the first screen (P18)", async ({ page }) => {
+  await signInAs(page, "alice");
+  for (const [width, height] of [[1280, 800], [1366, 650]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/item/4"); // bob's sword: several photos, so thumbnails show
+    await expect(page.getByTestId("item-photo")).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY), `${width}x${height}: nothing scrolled`).toBe(0);
+    const g = await page.getByTestId("item-gallery").boundingBox();
+    expect(Math.round(g.y + g.height), `${width}x${height}: gallery bottom on the first screen`).toBeLessThanOrEqual(height);
+    const p = await page.getByTestId("item-photo").boundingBox();
+    expect(p.height, `${width}x${height}: photo is not taller than it is wide`).toBeLessThanOrEqual(p.width + 1);
+    expect(p.height, `${width}x${height}: photo is still a real size`).toBeGreaterThanOrEqual(300);
+  }
 });
 
 test("a price of 12.5 lari shows as 12.50, not rounded to 13 (P17)", async ({ page }) => {

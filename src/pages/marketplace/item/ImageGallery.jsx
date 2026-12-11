@@ -12,7 +12,10 @@ import { getThumbUrl } from "@/lib/imageUtils";
 // thumbnails live below/beside it so a multi-photo listing never forces a
 // giant scroll before any info is visible. Phones and tablets (one column):
 // 4:3 and smaller thumbnails, so the title, price and button still fit on the
-// first screen (P7); computers: a tall 4:5 photo beside the card.
+// first screen (P7). Computers: a square photo beside the card, never taller
+// than the screen leaves below the header (15rem = header, back bar and the
+// thumbnail row), so photo and thumbnails fit on the first screen (P18; the
+// 4:5 photo was 741 px tall on a 1280x800 screen).
 export function ImageGallery({ images, title, isSold }) {
   const { t } = useTranslation();
   const [active, setActive] = useState(0);
@@ -23,7 +26,7 @@ export function ImageGallery({ images, title, isSold }) {
 
   return (
     <div>
-      <div className="relative w-full aspect-[4/3] lg:aspect-[4/5] rounded-3xl overflow-hidden bg-muted card-shadow">
+      <div data-testid="item-photo" className="relative w-full aspect-[4/3] lg:aspect-square lg:max-h-[max(20rem,calc(100svh_-_15rem))] rounded-3xl overflow-hidden bg-muted card-shadow">
         <AnimatePresence mode="wait">
           {activeSrc ? (
             <motion.img

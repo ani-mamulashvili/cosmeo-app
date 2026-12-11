@@ -77,8 +77,8 @@ export default function ItemDetail() {
     return (
       <div className="min-h-full bg-background animate-pulse">
         <div className="mx-auto w-full max-w-6xl px-4 pt-4 lg:px-8 lg:pt-8">
-          <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10">
-            <div className="w-full aspect-[4/3] lg:aspect-[4/5] rounded-3xl bg-muted" />
+          <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-10">
+            <div className="w-full aspect-[4/3] lg:aspect-square lg:max-h-[max(20rem,calc(100svh_-_15rem))] rounded-3xl bg-muted" />
             <div className="mt-5 lg:mt-0 space-y-4">
               <div className="h-8 bg-muted rounded-full w-2/3" />
               <div className="h-4 bg-muted rounded-full w-1/2" />
@@ -362,7 +362,7 @@ export default function ItemDetail() {
         {/* ── Gallery on the left; on the right the info card and, right under it,
             the details (P8: they used to sit below everything, leaving an empty
             area under the card). Phones: gallery, card, details. ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] lg:grid-rows-[auto_1fr] lg:gap-x-10 xl:gap-x-14 lg:items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-10 xl:gap-x-14 lg:items-start">
 
           {/* LEFT — image gallery (both rows) */}
           <div data-testid="item-gallery" className="lg:row-span-2">
