@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -9,8 +9,18 @@ import AuthLayout from "@/components/AuthLayout";
 
 export default function Login() {
   const { t, i18n } = useTranslation();
-  const { login } = useAuth();
+  const { login, user, loading: authLoading } = useAuth();
   const [, setLocation] = useLocation();
+
+  // P15: someone already signed in (an old bookmark, the back button) goes
+  // where signing in would take them, instead of seeing the form again.
+  // "/" sends members on to Home and waitlisted members to the landing page.
+  // Signing out clears the user before it navigates here, so it still lands
+  // on this form. The admin sign-in page is a separate component.
+  useEffect(() => {
+    if (!authLoading && user) setLocation("/", { replace: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
+  }, [authLoading, user]);
   const { toast } = useToast();
   const s = useAuthStyles();
 
@@ -39,6 +49,9 @@ export default function Login() {
       setLoading(false);
     }
   };
+
+  // Signed in: nothing to show while the effect above moves on (no form flash).
+  if (user) return null;
 
   return (
     <AuthLayout

@@ -132,7 +132,7 @@ export const ADMIN_EN = {
   "@{username} ვერიფიცირებულია 💗": "@{username} is verified 💗",
   "@{username} ვერიფიკაცია მოხსნილია": "@{username} is no longer verified",
   "@{username} — მოქმედება შესრულებულია": "@{username}: done",
-  "მოძებნე მომხმარებელი სახელით ან ემეილით…": "Search users by name or email…",
+  "მოძებნე მომხმარებელი სახელით ან ელ-ფოსტით…": "Search users by name or email…",
   "მომხმარებელი არ მოიძებნა": "No users found",
   "{n} განცხადება": "{n} listings",
   "{n} გაფრთხილება": "{n} warnings",

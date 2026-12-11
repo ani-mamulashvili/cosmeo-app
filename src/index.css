@@ -454,6 +454,24 @@
 .type-heading { font-size: 1.125rem;  line-height: 1.3;  font-weight: 800; } /* 18px */
 .type-body    { font-size: 0.9375rem; line-height: 1.5;  font-weight: 500; } /* 15px */
 .type-caption { font-size: 0.78rem;   line-height: 1.4;  font-weight: 600; } /* 12.5px */
+
+/* ── Page layout: one rule for every member page (C8, C20) ──────────────
+   page-header      the sticky bar at the top of a page: the same look and
+                    spacing everywhere. On computers it sticks just BELOW the
+                    fixed top menu (64px) instead of sliding under it.
+   page-col-wide    pages of cards (catalog, events, saved items): 1152px
+   page-col-narrow  everything else (messages, chat, profile, forms): 768px
+   A page uses the same column for its header and its content, so the title
+   lines up with what is under it. Phones: no effect (full width).
+   A page's own extra classes still win (utilities come after components).
+   From md up the header has no side padding of its own: its column has it,
+   exactly like the content's column, so the two line up at every width
+   (with both, tablets had the title 16px right of the content). */
+.page-header {
+  @apply sticky top-0 md:top-16 z-30 bg-card/95 backdrop-blur-xl px-4 md:px-0 pt-12 pb-4 md:pt-6 rounded-b-3xl shadow-sm;
+}
+.page-col-wide   { @apply md:mx-auto md:w-full md:max-w-6xl md:px-4; }
+.page-col-narrow { @apply md:mx-auto md:w-full md:max-w-3xl md:px-4; }
 }
 
 /* ── Pastel gradient ─────────────────────────────────────────────────────

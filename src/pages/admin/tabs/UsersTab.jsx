@@ -80,7 +80,7 @@ export function UsersTab({ toast }) {
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder={A("მოძებნე მომხმარებელი სახელით ან ემეილით…")}
+          placeholder={A("მოძებნე მომხმარებელი სახელით ან ელ-ფოსტით…")}
           className="w-full h-11 pl-10 pr-4 rounded-2xl bg-card border border-border text-[13.5px] font-medium outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
         />
       </div>

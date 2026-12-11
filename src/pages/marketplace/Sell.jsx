@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { useGoBack } from "@/hooks/useGoBack";
 import { motion } from "framer-motion";
 import { ChevronLeft, Sparkles, MailCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +25,7 @@ export default function Sell() {
   const initialEventId = /^\d{1,15}$/.test(eventParam || "") ? Number(eventParam) : null;
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const goBackOrLeave = useGoBack("/home");
   const { t } = useTranslation();
 
   // ── Active listing count (for 3-listing limit) ────────────────────────────
@@ -76,16 +79,18 @@ export default function Sell() {
     return (
       <div className="flex flex-col h-full bg-background">
         {/* Header */}
-        <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-11 pb-4 px-5 border-b border-border/20">
-          <div className="flex items-center gap-3">
+        <div className="page-header" data-page-header>
+          <div className="flex items-center gap-3 page-col-narrow">
             <button
-              onClick={() => { window.history.length > 1 ? window.history.back() : setLocation("/"); }}
+              onClick={goBackOrLeave}
               className="h-11 w-11 rounded-full bg-muted flex items-center justify-center shrink-0 hover:bg-muted/70 transition-colors"
               data-testid="button-go-back"
+              aria-label={t("goBack")}
             >
               <ChevronLeft className="h-5 w-5 text-foreground" />
             </button>
-            <h1 className="type-title text-foreground">{t("listAnItem")}</h1>
+            <h1 className="type-title text-foreground flex-1 min-w-0">{t("listAnItem")}</h1>
+            <span className="md:hidden"><LanguageSwitcher /></span>
           </div>
         </div>
 
@@ -158,7 +163,7 @@ export default function Sell() {
               </Button>
 
               <button
-                onClick={() => { window.history.length > 1 ? window.history.back() : setLocation("/"); }}
+                onClick={goBackOrLeave}
                 data-testid="button-go-back-gate"
                 className="text-[13.5px] text-muted-foreground font-semibold py-2 hover:text-foreground transition-colors"
               >
@@ -184,16 +189,18 @@ export default function Sell() {
     return (
       <div className="flex flex-col h-full bg-background">
         {/* Header */}
-        <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-11 pb-4 px-5 border-b border-border/20">
-          <div className="flex items-center gap-3">
+        <div className="page-header" data-page-header>
+          <div className="flex items-center gap-3 page-col-narrow">
             <button
-              onClick={() => { window.history.length > 1 ? window.history.back() : setLocation("/"); }}
+              onClick={goBackOrLeave}
               className="h-11 w-11 rounded-full bg-muted flex items-center justify-center shrink-0 hover:bg-muted/70 transition-colors"
               data-testid="button-go-back-limit"
+              aria-label={t("goBack")}
             >
               <ChevronLeft className="h-5 w-5 text-foreground" />
             </button>
-            <h1 className="type-title text-foreground">{t("listAnItem")}</h1>
+            <h1 className="type-title text-foreground flex-1 min-w-0">{t("listAnItem")}</h1>
+            <span className="md:hidden"><LanguageSwitcher /></span>
           </div>
         </div>
 
@@ -235,7 +242,7 @@ export default function Sell() {
                 {t("goToMyListings")}
               </Button>
               <button
-                onClick={() => { window.history.length > 1 ? window.history.back() : setLocation("/"); }}
+                onClick={goBackOrLeave}
                 data-testid="button-go-back-limit-link"
                 className="text-[13.5px] text-muted-foreground font-semibold py-2 hover:text-foreground transition-colors"
               >

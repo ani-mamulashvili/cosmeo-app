@@ -54,6 +54,7 @@ explicitly. A report with screenshots of failures is written to
 | `register.spec.mjs` | the simpler sign-up page, the required age box and a full sign-up through the form |
 | `journeys.spec.mjs` | desktop: complete journeys: list an item with a photo through the 3-step sell form → catalog → a follower is notified → edit → sold → back on sale → delete; follow / unfollow a member; report a member → the admin resolves it. Shared data is put back even when a step fails |
 | `item-buttons.spec.mjs` | item page action buttons fit inside their card on phones, in both languages (N3) |
+| `consistency.spec.mjs` | phone vs desktop consistency (C1–C24): bottom sheets not covered by the tab bar, tab bar hidden while selling, the same menu on phone and desktop, unread count on both, a way into and out of the admin panel, one rule for header buttons, one language button, back arrows that stay on Cosmeo, the same profile numbers as the public page, and on desktop: page titles on one of two columns with headers below the top menu |
 
 Two runs at the same time (e.g. two sessions in one folder) must not share port 8791: start the second with `$env:E2E_PORT = "8801"` (its own port, database and login file).
 

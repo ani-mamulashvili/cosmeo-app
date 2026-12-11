@@ -1,6 +1,7 @@
 // Sell form: all of the form's data and logic (photo uploads, checks,
 // publishing). The step components only display it; see SellForm.jsx.
 import { useState, useRef, useEffect } from "react";
+import { useGoBack } from "@/hooks/useGoBack";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -22,6 +23,7 @@ import { payNow } from "@/lib/payNow";
 export function useSellForm({ editId = null, extra = false, initialEventId = null } = {}) {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const leaveForm = useGoBack("/home");
   const { t } = useTranslation();
 
   const detailsSchema = z.object({
@@ -615,7 +617,7 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
     INCLUDED_ITEM_OPTIONS, CONDITION_OPTIONS, DELIVERY_OPTIONS, toggleIncludedItem, uploadedImages,
     uploadErrors, imageError, uploading, submitting, success, isUploading, priceErrors,
     setPriceErrors, listingTypeError, setListingTypeError, salePriceRef, rentPriceRef,
-    listingTypeRef, fileInputRef, register, getValues, errors, STEP_LABELS, goNext, goBack,
+    listingTypeRef, fileInputRef, register, getValues, errors, STEP_LABELS, goNext, goBack, leaveForm,
     handleFileSelect, removeImage, moveImage, makeCover, onPublish, activeCat, editId, loadingEdit,
     draftRestored, discardDraft,
   };

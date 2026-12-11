@@ -1,7 +1,8 @@
 import { useState, useCallback } from "react";
+import { useGoBack } from "@/hooks/useGoBack";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import { useLocation, useSearch } from "wouter";
+import { useSearch } from "wouter";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import InstagramLink from "@/components/InstagramLink";
 import {
@@ -106,7 +107,7 @@ function MeetupHubs({ className = "" }) {
 
 export default function TermsAndSafety() {
   const { t } = useTranslation();
-  const [, setLocation] = useLocation();
+  const goBackOrLeave = useGoBack("/");
   const search = useSearch();
 
   const initialTab = new URLSearchParams(search).get("tab") === "terms" ? "terms" : "safety";
@@ -126,7 +127,7 @@ export default function TermsAndSafety() {
       <div className="sticky top-0 md:top-16 z-40 bg-background/95 backdrop-blur-sm border-b border-border/40">
        <div className="mx-auto max-w-6xl px-4 md:px-8 py-3 flex items-center gap-3">
         <button
-          onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/")}
+          onClick={goBackOrLeave}
           aria-label={t("goBack")}
           className="h-11 w-11 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
         >
@@ -285,18 +286,6 @@ export default function TermsAndSafety() {
 
               {/* Meetup places: a small box after the tips, on every screen size */}
               <MeetupHubs />
-
-              <div className="rounded-2xl border border-gold bg-gold-soft px-4 py-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <Star size={15} className="text-gold-ink" />
-                  <p className="font-extrabold text-[13.5px] text-gold-ink">
-                    {t("tos_safety_trust_title")}
-                  </p>
-                </div>
-                <p className="text-[13px] text-gold-ink leading-relaxed">
-                  {t("tos_safety_trust_desc")}
-                </p>
-              </div>
               </aside>
             </motion.div>
           )}

@@ -11,6 +11,7 @@ import AccountTypeBadge from "@/components/AccountTypeBadge";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
+import BottomSheet from "@/components/BottomSheet";
 import { findBuyerConversation, appendNewMessages } from "@/lib/chatMessages";
 
 export function QuickChat({ listing, open, onClose }) {
@@ -109,28 +110,7 @@ export function QuickChat({ listing, open, onClose }) {
   return (
     <AnimatePresence>
       {open && (
-        <>
-          <motion.div
-            key="backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50"
-          />
-
-          <motion.div
-            key="panel"
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", damping: 30, stiffness: 300 }}
-            className="fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto z-50 bg-card rounded-t-[2rem] shadow-2xl flex flex-col"
-            style={{ maxHeight: "75vh" }}
-          >
-            <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1.5 rounded-full bg-muted-foreground/20" />
-            </div>
+          <BottomSheet key="quick-chat" onClose={onClose} label={listing.seller_username} className="flex flex-col" style={{ maxHeight: "75vh" }}>
 
             <div className="flex items-center justify-between px-5 py-3 border-b border-border/30">
               <div className="flex items-center gap-3">
@@ -223,8 +203,7 @@ export function QuickChat({ listing, open, onClose }) {
                 </motion.button>
               </div>
             </div>
-          </motion.div>
-        </>
+          </BottomSheet>
       )}
     </AnimatePresence>
   );

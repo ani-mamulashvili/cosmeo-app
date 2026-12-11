@@ -37,7 +37,7 @@ export function messageEmailContent(env, { sender, listingTitle, conversationId 
   const en = title ? `@${sender} sent you a message about "${title}".` : `@${sender} sent you a message.`;
   const text = [
     ka, "", `ჩატის გახსნა: ${chatLink}`, "",
-    "უსაფრთხოებისთვის შეტყობინების ტექსტს ელფოსტით არ ვაგზავნით — უპასუხე Cosmeo-ზე.",
+    "უსაფრთხოებისთვის შეტყობინების ტექსტს ელ-ფოსტით არ ვაგზავნით — უპასუხე Cosmeo-ზე.",
     "", "—", "", en, "", `Open the chat: ${chatLink}`, "",
     "For your safety we never put the message itself in emails — reply on Cosmeo.",
     "", `ამ წერილების გამორთვა / Turn these emails off: ${settingsLink}`,
@@ -51,7 +51,7 @@ export function messageEmailContent(env, { sender, listingTitle, conversationId 
         <p style="color:#374151;line-height:1.6;margin:0;">${esc(ka)}</p>
         <p style="color:#6b7280;line-height:1.6;margin:4px 0 0;font-size:14px;">${esc(en)}</p>
         <a href="${esc(chatLink)}" style="display:inline-block;margin:24px 0;padding:14px 32px;background:#5D4DBA;color:#fff;font-weight:700;font-size:16px;border-radius:16px;text-decoration:none;">ჩატის გახსნა · Open chat</a>
-        <p style="color:#6b7280;font-size:13px;line-height:1.5;">უსაფრთხოებისთვის შეტყობინების ტექსტს ელფოსტით არ ვაგზავნით — უპასუხე Cosmeo-ზე. Cosmeo არასდროს გთხოვს პაროლს ან ბარათის მონაცემებს.<br>
+        <p style="color:#6b7280;font-size:13px;line-height:1.5;">უსაფრთხოებისთვის შეტყობინების ტექსტს ელ-ფოსტით არ ვაგზავნით — უპასუხე Cosmeo-ზე. Cosmeo არასდროს გთხოვს პაროლს ან ბარათის მონაცემებს.<br>
         <span style="color:#6b7280;">For your safety we never put the message itself in emails. Cosmeo never asks for your password or card details.</span></p>
         <p style="color:#6b7280;font-size:12px;margin-top:24px;">ამ წერილების გამორთვა: <a href="${esc(settingsLink)}" style="color:#5D4DBA;">პარამეტრები</a> · Turn these emails off in <a href="${esc(settingsLink)}" style="color:#5D4DBA;">Settings</a></p>
       </div>`;

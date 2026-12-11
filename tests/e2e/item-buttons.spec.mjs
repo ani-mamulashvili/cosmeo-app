@@ -11,8 +11,10 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 3 = bob's cloak (rent only), 4 = bob's sword (sale and rent).
 const CASES = [
   { name: "sale only (buyer)", who: "bob", id: 1, buttons: ["messageSeller"] },
-  { name: "rent only (buyer)", who: "alice", id: 3, buttons: ["rentDay"] },
-  { name: "sale and rent (buyer)", who: "alice", id: 4, buttons: ["rentDay", "messageSeller"] },
+  // P6: every listing a buyer can contact has the same one "message the seller"
+  // button (rent-only listings used to show only a box repeating the price).
+  { name: "rent only (buyer)", who: "alice", id: 3, buttons: ["messageSeller"], only: true },
+  { name: "sale and rent (buyer)", who: "alice", id: 4, buttons: ["messageSeller"], only: true },
   { name: "own listing", who: "alice", id: 1, buttons: ["sl_edit_btn", "markAsSold", "deleteListing"] },
   { name: "own sold listing", who: "alice", id: 1, sold: true, buttons: ["markAsAvailable", "deleteListing"] },
 ];
@@ -35,8 +37,7 @@ for (const [lang, T] of [["ka", ka], ["en", en]]) {
         await page.setViewportSize({ width, height: page.viewportSize().height });
         await page.goto(`/item/${c.id}`);
         for (const key of c.buttons) {
-          // The rent button's name starts with "Rent/day" and goes on with the price.
-          const name = key === "rentDay" ? new RegExp("^" + escape(T.rentDay)) : T[key];
+                    const name = T[key];
           const button = page.getByRole("button", { name }).first();
           await expect(button, `${key} at ${width}px`).toBeVisible();
           // No scrolling into view: that can slide a clipped row sideways and
@@ -63,7 +64,19 @@ for (const [lang, T] of [["ka", ka], ["en", en]]) {
           const clipped = await button.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
           expect.soft(clipped, `${key} at ${width}px: text fits inside the button`).toBe(false);
         }
+        if (c.only) {
+          // ...and no second button that only repeats the rent price (P6).
+          await expect(page.getByRole("button", { name: new RegExp("^" + escape(T.rentDay)) }), `no rent-price button at ${width}px`).toHaveCount(0);
+        }
       }
     });
   }
 }
+
+// P6: on a rent-only listing the button opens the chat with the seller.
+test("rent-only listing: message the seller opens the chat (P6)", async ({ page }) => {
+  await signInAs(page, "alice");
+  await page.goto("/item/3");
+  await page.getByRole("button", { name: ka.messageSeller }).click();
+  await expect(page.getByPlaceholder(ka.id_message_placeholder)).toBeVisible();
+});

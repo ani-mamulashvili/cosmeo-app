@@ -3,6 +3,7 @@ import {
   ChevronLeft, Send, Loader2, AlertTriangle, X, ImagePlus, Ban,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { api } from "@/lib/api";
@@ -313,10 +314,10 @@ export default function Chat() {
   }
 
   return (
-    <div className="flex flex-col h-full bg-background md:max-w-3xl md:mx-auto md:w-full">
+    <div className="flex flex-col h-full bg-background page-col-narrow">
 
       {/* Header */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl border-b border-border/20 px-4 pt-12 pb-4">
+      <div className="page-header md:px-0" data-page-header>
         <div className="flex items-center gap-3">
           <button
             onClick={() => setLocation("/messages")}
@@ -346,6 +347,9 @@ export default function Chat() {
           </div>
           </Link>
 
+          {/* Phones: the one language button, as on every page (C6). */}
+          <span className="md:hidden"><LanguageSwitcher /></span>
+
           {/* Report / block: one quiet menu */}
           <MemberMenu
             blocked={blocked}
@@ -358,7 +362,7 @@ export default function Chat() {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 space-y-3">
+      <div className="flex-1 overflow-y-auto px-4 md:px-0 py-6 space-y-3">
         {loading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -452,7 +456,7 @@ export default function Chat() {
       <SafetyBanner warnKey={activeWarn} onDismiss={dismissWarn} />
 
       {/* Input Bar */}
-      <div className="sticky bottom-0 bg-card/95 backdrop-blur-xl border-t border-border/20 px-4 pb-8 pt-3">
+      <div className="sticky bottom-0 bg-card/95 backdrop-blur-xl border-t border-border/20 px-4 md:px-0 pb-8 pt-3">
 
         {/* Pending image preview — shown above the input row while an image
             is attached, uploading, or failed. */}

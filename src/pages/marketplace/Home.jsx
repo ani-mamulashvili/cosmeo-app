@@ -2,8 +2,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getThumbUrl } from "@/lib/imageUtils";
 import {
-  Search, X, ShieldCheck, Sparkles, LayoutGrid, Shirt, Waves, Footprints, Shield, Scissors, Gem,
-  Archive, ShoppingCart, CalendarDays, Paintbrush, ChevronRight,
+  Search, X, ShieldCheck, Sparkles, LayoutGrid, ShoppingCart, CalendarDays, Paintbrush, ChevronRight,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import ListingCard from "@/components/ListingCard";
@@ -11,6 +10,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
+import { CATEGORIES as SITE_CATEGORIES } from "@/lib/categories";
 import ListingCardSkeleton from "@/components/ListingCardSkeleton";
 import BrandMark from "@/components/BrandMark";
 import Logo from "@/components/Logo";
@@ -55,17 +55,9 @@ const MARKETPLACE_TYPES = [
 const SHOW_COMMISSION = false;
 const VISIBLE_TYPES = MARKETPLACE_TYPES.filter((type) => SHOW_COMMISSION || type.id !== "commission");
 
-// Categories: one lavender style for all (no random pastel per category).
-const CATEGORIES = [
-  { id: "all",          icon: LayoutGrid, tKey: "all" },
-  { id: "outfit",       icon: Shirt,      tKey: "outfits" },
-  { id: "wig",          icon: Waves,      tKey: "wigs" },
-  { id: "shoes",        icon: Footprints, tKey: "shoes" },
-  { id: "prop",         icon: Shield,     tKey: "props" },
-  { id: "accessories",  icon: Gem,        tKey: "accessories" },
-  { id: "crafting",     icon: Scissors,   tKey: "materials" },
-  { id: "collectibles", icon: Archive,    tKey: "collectibles" },
-];
+// Categories: "All" and the site's one category list (src/lib/categories.js, C11),
+// with one lavender style for all (no random pastel per category).
+const CATEGORIES = [{ id: "all", icon: LayoutGrid, labelKey: "all" }, ...SITE_CATEGORIES];
 const CATEGORY_ACTIVE = "bg-lavender-soft text-lavender-ink ring-1 ring-lavender";
 
 function SkeletonGrid({ count = 8 }) {
@@ -397,12 +389,15 @@ export default function Home() {
 
       {/* ── Main content: sidebar + feed grid ───────────────────────── */}
       <div
-        className="flex-1 px-4 pt-5 pb-20 md:px-8 md:pt-8 md:max-w-[1600px] md:w-full grid grid-cols-1 md:grid-cols-4 gap-6 items-start"
+        // The catalog's wide column (C8); the sidebar has a fixed width so its
+        // labels fit on tablets too (it was a quarter of the width: at 768px
+        // "ფეხსაცმელები" was cut off).
+        className="flex-1 px-4 pt-5 pb-20 md:pt-8 page-col-wide grid grid-cols-1 md:grid-cols-[13rem_minmax(0,1fr)] gap-6 items-start"
         ref={listingsRef}
       >
 
         {/* ── Sidebar (desktop: fixed column / mobile: compact bars) ──── */}
-        <div className="md:col-span-1 md:sticky md:top-28 flex flex-col gap-3 md:gap-4 -mx-4 px-4 md:mx-0 md:px-0">
+        <div className="md:sticky md:top-28 flex flex-col gap-3 md:gap-4 -mx-4 px-4 md:mx-0 md:px-0">
 
           {/* Nav actions — mobile: sleek segmented control / desktop: stacked list */}
           <div className="flex md:hidden items-center gap-1 bg-muted/70 rounded-2xl p-1">
@@ -425,10 +420,9 @@ export default function Home() {
               );
             })}
           </div>
+          {/* No heading: phones show these two without one, and "Browse" named
+              the catalog too (C13). */}
           <div className="hidden md:flex md:flex-col gap-2 md:bg-card md:card-shadow md:rounded-2xl md:p-3">
-            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-2 pb-1">
-              {t("browseLabel", "Browse")}
-            </span>
             {VISIBLE_TYPES.map(type => {
               const active = marketplaceType === type.id;
               return (
@@ -438,7 +432,7 @@ export default function Home() {
                   onClick={() => handleTypeChange(type.id)}
                   data-testid={`desktop-type-${type.id}`}
                   aria-pressed={active}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-2xl text-sm font-bold w-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-2xl text-sm font-bold w-full text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                     active ? type.desktopActiveClass : "text-muted-foreground hover:bg-muted/80"
                   }`}
                 >
@@ -466,7 +460,7 @@ export default function Home() {
                       : "border-border bg-card text-foreground active:bg-lavender-soft"
                   }`}
                 >
-                  {t(cat.tKey)}
+                  {t(cat.labelKey)}
                 </motion.button>
               );
             })}
@@ -484,14 +478,14 @@ export default function Home() {
                   onClick={() => handleCategoryClick(cat.id)}
                   data-testid={`desktop-cat-${cat.id}`}
                   aria-pressed={active}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold w-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold w-full text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                     active
                       ? CATEGORY_ACTIVE
                       : "text-muted-foreground hover:text-primary hover:bg-muted"
                   }`}
                 >
                   <cat.icon className="h-3.5 w-3.5 shrink-0" />
-                  {t(cat.tKey)}
+                  {t(cat.labelKey)}
                 </motion.button>
               );
             })}
@@ -499,7 +493,7 @@ export default function Home() {
         </div>
 
         {/* ── Product feed ─────────────────────────────────────────── */}
-        <div className="md:col-span-3 min-w-0">
+        <div className="min-w-0">
 
         {/* Safety card */}
         <AnimatePresence>
@@ -636,7 +630,7 @@ export default function Home() {
                     )}
                     <p className="type-heading text-foreground">
                       {activeCat && activeCategory !== "all"
-                        ? t(activeCat.tKey)
+                        ? t(activeCat.labelKey)
                         : t(activeType?.tKey || "typeBuy")}
                     </p>
                     {!loading && (
