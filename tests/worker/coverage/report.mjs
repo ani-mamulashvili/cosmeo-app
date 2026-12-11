@@ -102,9 +102,13 @@ const frontFiles = scope.measured.map((f) => path.join(REPO, f));
 const byUrl = new Map([...files, ...frontFiles].map((f) => [pathToFileURL(f).href.toLowerCase(), { file: f, src: fs.readFileSync(f, "utf8"), ran: null }]));
 
 let v8Files = 0;
+// A file that can't be read is lost coverage data, not untested code: it is
+// counted and fails the gate by name (protection.test.mjs P9). Skipping it
+// silently once made two overlapping runs look like a coverage drop.
+const unreadable = [];
 for (const f of fs.existsSync(v8Dir) ? fs.readdirSync(v8Dir) : []) {
   let data;
-  try { data = readJson(path.join(v8Dir, f)); } catch { continue; }
+  try { data = readJson(path.join(v8Dir, f)); } catch (e) { unreadable.push(`${f} (${String(e.message).split("\n")[0].slice(0, 80)})`); continue; }
   v8Files++;
   for (const script of data.result || []) {
     const entry = byUrl.get(String(script.url).toLowerCase());
@@ -155,6 +159,11 @@ show(`Line coverage of the measured frontend logic (${frontFiles.length} src/lib
 console.log(`Not line-measured in src/lib: ${Object.keys(scope.notMeasured).join(", ")}`);
 
 const thresholds = readJson(path.join(HERE, "thresholds.json"));
+if (unreadable.length) {
+  const msg = `${unreadable.length} V8 coverage file(s) could not be read (lost coverage data; was another test:worker run using this folder?): ${unreadable.slice(0, 5).join(", ")}${unreadable.length > 5 ? ", …" : ""}`;
+  console.log("\n" + msg);
+  problems.push(msg);
+}
 if (!v8Files) problems.push("no V8 coverage was collected (NODE_V8_COVERAGE not set?)");
 else {
   if (linePct < thresholds.minLinePct) problems.push(`line coverage ${linePct.toFixed(1)}% is below the floor of ${thresholds.minLinePct}% (tests/worker/coverage/thresholds.json)`);

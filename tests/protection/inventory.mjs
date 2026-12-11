@@ -278,6 +278,13 @@ export function inventory(dir) {
     "tests/worker/run-all.mjs": (s) => s.replace(/const SUITES = \[[\s\S]*?\]/, ""),
     "tests/worker/coverage/report.mjs": null,
     "tests/worker/coverage/route-recorder.mjs": null,
+    "tests/worker/coverage/run-lock.mjs": null,
+    // The contract's CHECKING code (contractProblems, frontendReads,
+    // bareRoute). Its declarations are tracked field by field above, so they
+    // are cut off here: adding a field is not a tooling change, but weakening
+    // the code that enforces them is (protection.test.mjs P12). If the marker
+    // is ever renamed, the whole file is hashed (stricter, never looser).
+    "tests/worker/api-contract.mjs": (s) => { const i = s.indexOf("export function contractProblems"); return i < 0 ? s : s.slice(i); },
     "tests/worker/regression-registry.test.mjs": null,
     "tests/e2e/helpers.mjs": null,
     "scripts/audit-check.mjs": null,

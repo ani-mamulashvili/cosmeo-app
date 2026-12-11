@@ -276,6 +276,60 @@
       "reason": "A third change (2026-12-11): the inventory's file reader turns CRLF line endings into LF before any fact is taken. On a Windows checkout (core.autocrlf) the impact-map pattern needs LF and read none of the 29 rules, so removing a test from a rule went unreported. Nothing tracked before is dropped: with LF files every fact is unchanged, and with CRLF files the impact facts are now read. protection.test.mjs P6 and fault impact-rule-weakened prove it.",
       "approval": "fix requested by the owner, 2026-12-11 (resolve the three issues from the Phase 2 transfer report); written by Claude; owner confirmation pending",
       "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/protection/check.mjs :: changed",
+      "reason": "Phase 2 PR review (2026-12-11, N23): every changes.json entry for a weakened key is now printed, not only the first, so later reviewed entries for the same file are shown. Stricter acceptance: a key counts as justified only if EVERY entry for it is complete (before, only the first was looked at). Nothing else in the checker changed. protection.test.mjs P8 proves it.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/worker/run-all.mjs :: changed",
+      "reason": "Phase 2 PR review (2026-12-11, N21): before deleting coverage/worker/, run-all takes a per-folder lock (tests/worker/coverage/run-lock.mjs), so a second test:worker run in the same folder stops with a clear message instead of deleting the first run's coverage data. Every suite still runs, the coverage gate is unchanged. protection.test.mjs P10 and an end-to-end run of two overlapping runs prove it.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/worker/coverage/report.mjs :: changed",
+      "reason": "Phase 2 PR review (2026-12-11, N22): a V8 coverage file that cannot be read is no longer skipped silently; it is counted, named and fails the coverage gate. Stricter only: every existing floor, the endpoint gate and the frontend scope checks are unchanged. protection.test.mjs P9 proves it.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "Phase 2 PR review (2026-12-11, N25), a fourth change to the inventory: two more files count as gate code: tests/worker/coverage/run-lock.mjs, and the checking code of tests/worker/api-contract.mjs (from contractProblems on; its declarations stay tracked field by field). Only additions: nothing tracked before is dropped. protection.test.mjs P12 proves it.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:protection.test.mjs::(setup) :: lines removed or edited",
+      "reason": "Phase 2 PR review (2026-12-11): the only edited setup line is the child_process import, extended with spawn for the new P10 case (a lock held by another live process). Every existing test P1 to P7 is unchanged; P8 to P12 are added.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/journeys-more.spec.mjs::J6 payment result pages: paid, failed and pending for the owner; nothing for another member :: lines removed or edited",
+      "reason": "Phase 2 PR review (2026-12-11): one assertion gained a message only (\"a failed payment shows the failed page\"), same locator and same check, so fault ui-payment-failed-shown-as-checking can match it exactly instead of any failure.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/notifications-blocks.spec.mjs::J8 notifications bell: unread badge, open a linked notification, gone link, dismiss, mark all read :: lines removed or edited",
+      "reason": "Phase 2 PR review (2026-12-11, N20): the time label is found by its test id instead of the text for 'now', so a row that is already a minute old on a slow run is still checked (same overlap check). Added: waiting until the list has finished opening before it is measured, and a check that it unfolds from its top-right corner (bug N20). No check was removed.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/notifications-blocks.spec.mjs::J8 notifications bell: unread badge, open a linked notification, gone link, dismiss, mark all read :: control flow added",
+      "reason": "Phase 2 PR review (2026-12-11): the added control flow is an expect.poll that waits until the list has finished opening (its measured width equals its layout width); it can only fail the test, never skip a check. The measurements after it are unchanged plus the new N20 check.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "pinned:e2e/notifications-blocks.spec.mjs::J9 block a member: their listings are hidden, they can't message you; unblock in Settings :: lines removed or edited",
+      "reason": "Phase 2 PR review (2026-12-11): one assertion gained a message only (\"a blocked member's listings are hidden on their page\"), same locator and same count, so fault ui-block-hides-nothing can match it exactly instead of any failure.",
+      "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
     }
   ]
 }

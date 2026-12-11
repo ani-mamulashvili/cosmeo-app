@@ -13,8 +13,17 @@
 //       (Windows checkouts), so a weakened impact rule is reported (10 Dec 2026)
 //   P7  the secret scan still reports secret-like values in documentation,
 //       also written as a label and a value in backticks (10 Dec 2026)
+//   P8  every changes.json justification for a key is printed, not only the
+//       first (11 Dec 2026)
+//   P9  an unreadable V8 coverage file fails the coverage gate by name
+//       (11 Dec 2026)
+//   P10 a second test:worker run in the same folder is refused before it
+//       deletes anything (11 Dec 2026)
+//   P11 the impact map's "all browser specs" and "all Worker suites" lists
+//       name every spec and suite on disk (11 Dec 2026)
+//   P12 weakening the API contract's checking code is reported (11 Dec 2026)
 // Local only: temporary folders and a throw-away git repository.
-import { spawnSync, execFileSync } from "node:child_process";
+import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
@@ -223,6 +232,115 @@ await test("P7 the secret scan still reports secret-like values in documentation
     assert.deepEqual(flagged, [2, 3, 4, 5], `${file}: reported lines`);
   }
   for (const v of [passphrase, tokenLike]) assert.ok(!r.stdout.includes(v) && !r.stderr.includes(v), "a value is never printed");
+});
+
+// When several changes.json entries justify the same key (one file changed in
+// several reviewed steps), the checker printed only the first entry's reason,
+// so the later ones were never shown for review (found 11 Dec 2026).
+await test("P8 every justification for a weakened key is printed for review, not only the first", () => {
+  const base = path.join(TMP, "p8-base"), cur = path.join(TMP, "p8-cur");
+  const key = "coverage.minLinePct :: lowered from 95 to 50";
+  write(path.join(base, "tests/worker/coverage/thresholds.json"), JSON.stringify({ minLinePct: 95 }) + "\n");
+  write(path.join(base, "tests/protection/changes.json"), JSON.stringify({ entries: [] }) + "\n");
+  write(path.join(cur, "tests/worker/coverage/thresholds.json"), JSON.stringify({ minLinePct: 50 }) + "\n");
+  const entries = [
+    { key, reason: "first reviewed step: the floor moved while the suites were reorganised", approval: "test approval one", date: "2026-12-11" },
+    { key, reason: "second reviewed step: a later change to the same floor, reviewed separately", approval: "test approval two", date: "2026-12-11" },
+  ];
+  write(path.join(cur, "tests/protection/changes.json"), JSON.stringify({ entries }, null, 2) + "\n");
+  const r = spawnSync(process.execPath, [path.join(REPO, "tests/protection/check.mjs"), "--base-dir", base, "--current-dir", cur], { encoding: "utf8" });
+  assert.equal(r.status, 0, "both entries are valid, so the weakening is justified: " + (r.stdout + r.stderr).slice(-600));
+  assert.match(r.stdout, /1 weakened \(1 justified\)/);
+  for (const e of entries) {
+    assert.ok(r.stdout.includes(`reason: ${e.reason}`), `reason shown: ${e.reason}\n${r.stdout.slice(-900)}`);
+    assert.ok(r.stdout.includes(`approval: ${e.approval}`), `approval shown: ${e.approval}`);
+  }
+});
+
+// The coverage report skipped a V8 coverage file it could not read without a
+// word, so lost coverage data looked like untested code (found 10 Dec 2026,
+// two test runs in one folder). An unreadable file must fail the gate by name.
+await test("P9 the coverage gate fails, naming the file, when a V8 coverage file can't be read", () => {
+  const dir = path.join(TMP, "p9");
+  write(path.join(dir, "v8", "coverage-ok.json"), JSON.stringify({ result: [] }));
+  write(path.join(dir, "v8", "coverage-broken.json"), '{"result": [ { "url": "file:///x.js", "functions"');
+  fs.mkdirSync(path.join(dir, "routes"), { recursive: true });
+  const r = spawnSync(process.execPath, [path.join(REPO, "tests/worker/coverage/report.mjs"), dir, "--check"], { encoding: "utf8", cwd: REPO });
+  assert.equal(r.status, 1, "the gate must fail");
+  assert.match(r.stdout, /1 V8 coverage file\(s\) could not be read[^\n]*coverage-broken\.json/, r.stdout.slice(-900));
+  assert.ok(!/could not be read[^\n]*coverage-ok\.json/.test(r.stdout), "the readable file is not reported");
+});
+
+// Two `npm run test:worker` runs in one folder deleted each other's coverage
+// data (each deletes coverage/worker/ when it starts and the raw V8 files when
+// it ends), so both coverage gates failed (found 10 Dec 2026). A second run in
+// the same folder must now stop before deleting anything.
+await test("P10 a second test:worker run in the same folder is refused before it deletes anything; a stale lock is taken over", async () => {
+  const { acquireRunLock } = await import(pathToFileURL(path.join(REPO, "tests/worker/coverage/run-lock.mjs")).href);
+  const lockFile = path.join(TMP, "p10", "worker.lock");
+  const first = acquireRunLock(lockFile);
+  assert.ok(fs.existsSync(lockFile), "the lock file is written");
+  assert.throws(() => acquireRunLock(lockFile), new RegExp(`already running[\\s\\S]*${process.pid}`), "a live holder refuses a second run");
+  first.release();
+  assert.ok(!fs.existsSync(lockFile), "release removes the lock");
+  const again = acquireRunLock(lockFile);
+  again.release();
+  // A lock left by a process that has ended (e.g. killed) is stale and taken over.
+  const ended = spawnSync(process.execPath, ["-e", ""]);
+  write(lockFile, JSON.stringify({ pid: ended.pid, started: "2026-12-11T00:00:00.000Z" }));
+  const takeover = acquireRunLock(lockFile);
+  assert.equal(JSON.parse(fs.readFileSync(lockFile, "utf8")).pid, process.pid, "the stale lock now names this process");
+  takeover.release();
+  // The real case: ANOTHER process that is still running holds the lock.
+  const other = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore" });
+  try {
+    write(lockFile, JSON.stringify({ pid: other.pid, started: new Date().toISOString() }));
+    assert.throws(() => acquireRunLock(lockFile), new RegExp(`Another test:worker run is already running[\\s\\S]*${other.pid}`), "a live other run refuses this one");
+    assert.equal(JSON.parse(fs.readFileSync(lockFile, "utf8")).pid, other.pid, "the other run's lock is left alone");
+  } finally { other.kill(); fs.rmSync(lockFile, { force: true }); }
+  // run-all.mjs must take the lock BEFORE it deletes the coverage folder.
+  const runAll = fs.readFileSync(path.join(REPO, "tests/worker/run-all.mjs"), "utf8");
+  const lockAt = runAll.indexOf("acquireRunLock("), deleteAt = runAll.indexOf("fs.rmSync(COVERAGE");
+  assert.ok(lockAt > 0 && deleteAt > 0 && lockAt < deleteAt, "run-all.mjs takes the lock before deleting coverage/worker/");
+});
+
+// The impact map's "everything" lists missed the two Phase 2 browser specs,
+// so rules that say "run every browser test" never suggested them (found in
+// the Phase 2 review, 11 Dec 2026). The protection inventory only records
+// these lists as "*all*", so nothing else would notice.
+await test("P11 the impact map's lists of all browser specs and all Worker suites name every one on disk", () => {
+  const map = fs.readFileSync(path.join(REPO, "scripts/impact-map.mjs"), "utf8");
+  const listOf = (name) => [...(map.match(new RegExp(`const ${name} = \\[([^\\]]*)\\]`))?.[1] || "").matchAll(/"([\w-]+)"/g)].map((m) => m[1]);
+  const specs = fs.readdirSync(path.join(REPO, "tests/e2e")).filter((f) => f.endsWith(".spec.mjs")).map((f) => f.replace(".spec.mjs", "")).sort();
+  const suites = fs.readdirSync(path.join(REPO, "tests/worker")).filter((f) => f.endsWith(".test.mjs")).map((f) => f.replace(".test.mjs", "")).sort();
+  assert.deepEqual([...listOf("ALL_E2E")].sort(), specs, "ALL_E2E = every tests/e2e/*.spec.mjs");
+  assert.deepEqual([...listOf("ALL_WORKER")].sort(), suites, "ALL_WORKER = every tests/worker/*.test.mjs");
+});
+
+// The inventory tracked the API contract's declarations but not the code that
+// enforces them, so e.g. `bareRoute = () => ":"` made test C2 pass whatever
+// the frontend read, unreported (found in the Phase 2 review, 11 Dec 2026).
+await test("P12 weakening the API contract's checking code is reported; adding a contracted field is not a tooling change", () => {
+  const real = fs.readFileSync(path.join(REPO, "tests/worker/api-contract.mjs"), "utf8");
+  const anchor = "export const bareRoute = (key) => key.replace(/:[A-Za-z_]*/g, \":\");";
+  assert.ok(real.includes(anchor), "bareRoute is where this test expects it");
+  const field = 'const MEMBER_ROW = { id: "number",';
+  assert.ok(real.includes(field), "MEMBER_ROW is where this test expects it");
+  const trees = {
+    base: real,
+    weakened: real.replace(anchor, "export const bareRoute = () => \":\";"),
+    widened: real.replace(field, 'const MEMBER_ROW = { id: "number", review_extra: "string",'),
+  };
+  const inv = {};
+  for (const [name, text] of Object.entries(trees)) {
+    write(path.join(TMP, `p12-${name}`, "tests/worker/api-contract.mjs"), text);
+    inv[name] = inventory(path.join(TMP, `p12-${name}`));
+  }
+  const key = "tooling:tests/worker/api-contract.mjs :: changed";
+  assert.ok(compare(inv.base, inv.weakened).weaker.map((w) => w.key).includes(key), "a change to the checking code is reported");
+  const widened = compare(inv.base, inv.widened);
+  assert.ok(!widened.weaker.map((w) => w.key).includes(key), "adding a field is not a tooling change");
+  assert.ok(widened.stronger.some((s) => /^contract\.fields :: added "review_extra:string"/.test(s)), "…it is a stronger contract: " + widened.stronger.join(", "));
 });
 
 const passed = results.filter(Boolean).length;

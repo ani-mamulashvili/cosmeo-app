@@ -49,6 +49,20 @@ test("J8 notifications bell: unread badge, open a linked notification, gone link
   await expect(list).toBeVisible();
   for (const id of [linked, plain, gone]) await expect(list.getByTestId(`notification-item-${id}`)).toBeVisible();
 
+  // Measure only once the opening animation has settled (it starts at 97 %
+  // size, which would make the list look narrower than it is).
+  await expect.poll(async () => {
+    const [b, w] = [await list.boundingBox(), await list.evaluate((el) => el.offsetWidth)];
+    return Math.abs(b.width - w) < 0.5;
+  }, { message: "the list finishes opening" }).toBe(true);
+
+  // It unfolds from its top-right corner, like the member menu (bug N20: the
+  // on-screen shift's style replaced the animation's, so it opened from its
+  // centre, without perspective).
+  const [originText, listWidth] = await list.evaluate((el) => [getComputedStyle(el).transformOrigin, el.getBoundingClientRect().width]);
+  const [ox, oy] = originText.split(" ").map(parseFloat);
+  expect(Math.abs(ox - listWidth) < 1 && Math.abs(oy) < 1, `the list unfolds from its top-right corner (transform-origin ${originText}, width ${listWidth})`).toBe(true);
+
   // The open list is fully on the screen (phones are 360 px wide).
   const box = await list.boundingBox();
   const width = page.viewportSize().width;
@@ -57,9 +71,11 @@ test("J8 notifications bell: unread badge, open a linked notification, gone link
 
   // Each row's time ("ახლა", "5 წთ წინ") is not covered by its dismiss button
   // (bug N16: the × always covered it on phones, and on hover on computers).
+  // Found by its test id, so a slow run where a row is already a minute old
+  // ("1 წთ წინ") still checks the same thing.
   for (const id of [linked, plain, gone]) {
     const row = list.getByTestId(`notification-item-${id}`);
-    const time = await row.getByText(ka.time_now, { exact: true }).boundingBox();
+    const time = await row.getByTestId("notification-time").boundingBox();
     const x = await row.getByRole("button", { name: ka.dismiss_notification }).boundingBox();
     const overlaps = time.x < x.x + x.width && x.x < time.x + time.width && time.y < x.y + x.height && x.y < time.y + time.height;
     expect(overlaps, `notification ${id}: the time is not under the × button`).toBe(false);
@@ -107,7 +123,7 @@ test("J9 block a member: their listings are hidden, they can't message you; unbl
     await page.getByTestId("menu-block").click();
     await page.getByRole("alertdialog").getByRole("button", { name: ka.block_btn_label }).click();
     await expect(page.getByTestId("seller-blocked")).toBeVisible();
-    await expect(cards(page)).toHaveCount(0);
+    await expect(cards(page), "a blocked member's listings are hidden on their page").toHaveCount(0);
 
     // alice's listings are hidden from carol in the catalog too.
     await page.goto("/browse");

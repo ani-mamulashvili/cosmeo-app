@@ -94,8 +94,11 @@ for (const e of newEntries) {
 }
 const accepted = [], refused = [];
 for (const w of weaker) {
-  const entry = newEntries.find((e) => e.key === w.key);
-  (entry && entry.reason?.length >= 30 && entry.approval ? accepted : refused).push({ ...w, entry });
+  // Every new entry for this key is kept and printed: one file may change in
+  // several reviewed steps, each with its own entry (protection.test.mjs P8).
+  // It counts as justified only if every one of them is complete.
+  const entries = newEntries.filter((e) => e.key === w.key);
+  (entries.length && entries.every((e) => e.reason?.length >= 30 && e.approval) ? accepted : refused).push({ ...w, entries });
 }
 // Keys are exact (no wildcards). Only entries NEW since the reference count,
 // so an approval that is already pushed can never cover a later weakening.
@@ -111,7 +114,8 @@ out(`  ${Object.keys(cur).length} safeguard facts; ${stronger.length} strengthen
 if (accepted.length) {
   out("\nJUSTIFIED WEAKENINGS — review these:");
   for (const a of accepted) {
-    out(`  - ${a.key}\n      reason: ${a.entry.reason}\n      approval: ${a.entry.approval} (${a.entry.date})`);
+    out(`  - ${a.key}`);
+    for (const e of a.entries) out(`      reason: ${e.reason}\n      approval: ${e.approval} (${e.date})`);
     for (const d of a.detail || []) out(`        ${d}`);
   }
 }

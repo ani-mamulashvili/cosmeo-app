@@ -153,7 +153,10 @@ export default function NotificationBell() {
         <motion.div
           {...UNFOLD}
           ref={listRef}
-          style={{ right: -shiftRight }}
+          // Keep UNFOLD's own style (unfolds from the top-right corner, with
+          // perspective) and add the on-screen shift; a bare style here
+          // replaced it (bug N20).
+          style={{ ...UNFOLD.style, right: -shiftRight }}
           className="absolute right-0 top-[calc(100%+8px)] w-80 max-w-[calc(100vw-16px)] rounded-2xl bg-popover border border-border shadow-2xl overflow-hidden z-[100]"
           data-testid="dropdown-notifications"
         >
@@ -210,7 +213,7 @@ export default function NotificationBell() {
                             <span className="text-[10px] font-bold uppercase tracking-wide text-primary">
                               {t(`notif_${n.type}`, { defaultValue: n.type })}
                             </span>
-                            <span className="text-[10px] text-muted-foreground shrink-0">
+                            <span className="text-[10px] text-muted-foreground shrink-0" data-testid="notification-time">
                               {formatAgo(n.created_at, t)}
                             </span>
                           </div>

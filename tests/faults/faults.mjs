@@ -214,7 +214,9 @@ export const FAULTS = [
     detect: [["secrets", /tests\/worker\/auth\.test\.mjs:\d+\s+secret-like assignment/]] },
   { id: "secret-allowlist-widened", category: "secrets", what: "the secret allowlist gains an entry",
     apply: (f) => f.json("tests/protection/secret-allowlist.json", (j) => { j.allowed.push({ file: "worker/lib/email.js", sha256: "0".repeat(64), why: "trust me" }); }),
-    detect: [["protection", /secrets\.allowlist :: added/], ["secrets", /matches nothing/]] },
+    // Since the Phase 2 narrowing an entry for app code is refused outright
+    // (it never reaches "matches nothing"), so the scan reports that instead.
+    detect: [["protection", /secrets\.allowlist :: added/], ["secrets", /refused: it is not for a test-only file/]] },
   { id: "secret-allowlisted-in-app-code", category: "secrets", what: "a secret-like value in Worker code is allowlisted with its EXACT hash and a reason (Phase 2 narrowing)",
     apply: (f) => {
       const value = "Lk7" + "Qz2Rt9Vw4Xp8Mn" + "3Bh6Jd1";
@@ -330,14 +332,17 @@ export const FAULTS = [
     detect: [["e2e:labels", /failed/]] },
   { id: "ui-payment-failed-shown-as-checking", category: "frontend", what: "a failed payment is shown as still being checked (journey J6)", slow: true,
     apply: (f) => f.edit("src/pages/account/PaymentResult.jsx", 'const failed = status === "failed" || status === "refunded";', 'const failed = status === "refunded";'),
-    detect: [["e2e:journeys-more", /failed/]] },
+    detect: [["e2e:journeys-more", /a failed payment shows the failed page/]] },
   { id: "ui-bell-list-off-screen", category: "frontend", what: "the notifications list hangs off the left edge on phones again (undoes N15)", slow: true,
-    apply: (f) => f.edit("src/components/NotificationBell.jsx", "style={{ right: -shiftRight }}", "style={{ right: 0 }}"),
+    apply: (f) => f.edit("src/components/NotificationBell.jsx", "right: -shiftRight }}", "right: 0 }}"),
     detect: [["e2e:notifications-blocks@phone", /the list starts on the screen/]] },
   { id: "ui-bell-time-under-x", category: "frontend", what: "the dismiss × covers the notification time again (undoes N16)", slow: true,
     apply: (f) => f.edit("src/components/NotificationBell.jsx", '<div className="flex-1 min-w-0 pr-6">', '<div className="flex-1 min-w-0">'),
     detect: [["e2e:notifications-blocks@phone", /the time is not under the × button/]] },
+  { id: "ui-bell-unfold-style-lost", category: "frontend", what: "the notifications list's own style replaces its unfold animation again, so it opens from its centre (undoes N20)", slow: true,
+    apply: (f) => f.edit("src/components/NotificationBell.jsx", "style={{ ...UNFOLD.style, right: -shiftRight }}", "style={{ right: -shiftRight }}"),
+    detect: [["e2e:notifications-blocks", /the list unfolds from its top-right corner/]] },
   { id: "ui-block-hides-nothing", category: "frontend", what: "a blocked member's listings stay visible on their page (journey J9)", slow: true,
     apply: (f) => f.edit("src/pages/marketplace/SellerPage.jsx", "{!blocked && (", "{true && ("),
-    detect: [["e2e:notifications-blocks", /failed/]] },
+    detect: [["e2e:notifications-blocks", /a blocked member's listings are hidden on their page/]] },
 ];
