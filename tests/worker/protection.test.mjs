@@ -22,6 +22,8 @@
 //   P11 the impact map's "all browser specs" and "all Worker suites" lists
 //       name every spec and suite on disk (11 Dec 2026)
 //   P12 weakening the API contract's checking code is reported (11 Dec 2026)
+//   P13 the fault-injection job runs on pull requests into integration/combine
+//       and CI result fails if it didn't pass there (11 Dec 2026)
 // Local only: temporary folders and a throw-away git repository.
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -341,6 +343,42 @@ await test("P12 weakening the API contract's checking code is reported; adding a
   const widened = compare(inv.base, inv.widened);
   assert.ok(!widened.weaker.map((w) => w.key).includes(key), "adding a field is not a tooling change");
   assert.ok(widened.stronger.some((s) => /^contract\.fields :: added "review_extra:string"/.test(s)), "…it is a stronger contract: " + widened.stronger.join(", "));
+});
+
+// The fault-injection job ran only on the weekly schedule and "Run workflow",
+// which GitHub offers on the default branch only; main had no workflow, so it
+// never ran on GitHub (found 11 Dec 2026, PR #1). It now also runs on pull
+// requests into integration/combine, and CI result must not accept it being
+// skipped there. The real CI result script from ci.yml is run on made-up job
+// results.
+await test("P13 the fault-injection job runs on pull requests into integration/combine, and CI result fails if it didn't pass there", () => {
+  const ci = yaml.load(fs.readFileSync(path.join(REPO, ".github/workflows/ci.yml"), "utf8"));
+  const cond = String(ci.jobs.faults.if);
+  for (const part of ["github.event_name == 'schedule'", "github.event_name == 'workflow_dispatch'", "(github.event_name == 'pull_request' && github.base_ref == 'integration/combine')"]) {
+    assert.ok(cond.includes(part), `faults runs when: ${part}\n(its if: ${cond})`);
+  }
+  assert.equal(ci.jobs.faults["runs-on"], "ubuntu-latest", "on GitHub's Linux runner");
+  assert.ok(ci.jobs.faults.steps.some((s) => s.run === "npm run faults"), "the full fault suite, not a subset");
+  const step = ci.jobs.result.steps.find((s) => s.name === "Every job passed");
+  const js = step.run.match(/node -e '([\s\S]*)'\s*$/)?.[1];
+  assert.ok(js, "the CI result script is where this test expects it");
+  const verdict = (faults, EVENT, BASE_REF = "") => spawnSync(process.execPath, ["-e", js], {
+    encoding: "utf8",
+    env: { ...process.env, EVENT, BASE_REF, RESULTS: JSON.stringify({ check: { result: "success" }, e2e: { result: "success" }, dependencies: { result: "success" }, faults: { result: faults } }) },
+  }).status === 0 ? "pass" : "fail";
+  const cases = [
+    ["skipped", "pull_request", "integration/combine", "fail"],
+    ["failure", "pull_request", "integration/combine", "fail"],
+    ["success", "pull_request", "integration/combine", "pass"],
+    ["skipped", "pull_request", "main", "pass"],
+    ["skipped", "push", "", "pass"],
+    ["skipped", "schedule", "", "fail"],
+    ["skipped", "workflow_dispatch", "", "fail"],
+    ["success", "schedule", "", "pass"],
+  ];
+  for (const [faults, event, base, want] of cases) {
+    assert.equal(verdict(faults, event, base), want, `CI result with faults ${faults} on ${event}${base ? ` into ${base}` : ""}`);
+  }
 });
 
 const passed = results.filter(Boolean).length;

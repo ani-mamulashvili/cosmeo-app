@@ -330,6 +330,24 @@
       "reason": "Phase 2 PR review (2026-12-11): one assertion gained a message only (\"a blocked member's listings are hidden on their page\"), same locator and same count, so fault ui-block-hides-nothing can match it exactly instead of any failure.",
       "approval": "change requested by the owner, 2026-12-11 (complete the Phase 2 pull request review, PR #1); written by Claude; owner confirmation pending",
       "date": "2026-12-11"
+    },
+    {
+      "key": "ci.job:ci.yml/faults :: changed",
+      "reason": "Fault-injection on pull requests (2026-12-11): the job's condition gained one case, pull requests into integration/combine (github.event_name == 'pull_request' && github.base_ref == 'integration/combine'). The schedule and manual cases are unchanged, and so are the runner (ubuntu-latest), timeout, steps and the full npm run faults command. It runs MORE often, never less. Needed because GitHub offers scheduled and manual runs only on the default branch (main), which has no workflow, so this job had never run. protection.test.mjs P13 proves it.",
+      "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1 without changing the default branch); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "ci.result.script :: changed",
+      "reason": "Fault-injection on pull requests (2026-12-11): CI result now also requires the fault-injection job to PASS on pull requests into integration/combine (before, a skip was accepted on every pull request). The rule for every other job, and for pushes, schedules and manual runs, is unchanged. Stricter only; protection.test.mjs P13 runs this exact script on made-up job results.",
+      "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1 without changing the default branch); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "ci.step:ci.yml/result/Every job passed :: changed",
+      "reason": "Same change as ci.result.script (2026-12-11): the step gained the BASE_REF environment value (the pull request's target branch, read only) and the stricter rule that the fault-injection job must pass on pull requests into integration/combine. No secret, no write permission, nothing else in the step changed.",
+      "approval": "change requested by the owner, 2026-12-11 (run the Linux fault-injection tests on PR #1 without changing the default branch); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
     }
   ]
 }

@@ -8,11 +8,17 @@
 # most stateful browser tests (flaky-test detection). That run catches what
 # changes without a push: accepted vulnerabilities expiring, new advisories,
 # tests that stopped catching their faults. GitHub runs scheduled workflows
-# on the default branch (main) only, so it starts once this file is on main.
+# (and offers "Run workflow") on the default branch (main) only, so those
+# start once this file is on main.
+#
+# The fault-injection check also runs on every pull request into
+# integration/combine (the branch where work is combined before main), so a
+# change can't land there with a safeguard that no longer catches its faults.
 #
 # For branch protection, require ONE status check: "CI result". It passes only
 # when every job below passed; a failed, cancelled or skipped job fails it
-# (the weekly-only job may be skipped on pushes and pull requests, nowhere else).
+# (the fault-injection job may be skipped only on pushes and on pull requests
+# into other branches).
 name: CI
 
 on:
@@ -157,10 +163,11 @@ jobs:
       - name: Dependency security gate
         run: npm run audit
 
-  # Weekly: inject the faults in tests/faults/faults.mjs into a temporary copy
-  # and check every one is still caught (tests/faults/fault-check.mjs).
+  # Weekly, on demand, and on every pull request into integration/combine:
+  # inject the faults in tests/faults/faults.mjs into a temporary copy and
+  # check every one is still caught (tests/faults/fault-check.mjs).
   faults:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'integration/combine')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -203,14 +210,18 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           node -e '
             const needs = JSON.parse(process.env.RESULTS);
-            const weekly = ["schedule", "workflow_dispatch"].includes(process.env.EVENT);
+            // Where the fault-injection job must run (and pass): the same
+            // condition as its "if" above. Anywhere else it may be skipped.
+            const faultsRun = ["schedule", "workflow_dispatch"].includes(process.env.EVENT)
+              || (process.env.EVENT === "pull_request" && process.env.BASE_REF === "integration/combine");
             const weeklyOnly = ["faults"];
             let bad = 0;
             for (const [job, r] of Object.entries(needs)) {
-              const ok = r.result === "success" || (r.result === "skipped" && weeklyOnly.includes(job) && !weekly);
+              const ok = r.result === "success" || (r.result === "skipped" && weeklyOnly.includes(job) && !faultsRun);
               console.log(`${ok ? "PASS" : "FAIL"}  ${job}: ${r.result}`);
               if (!ok) bad++;
             }
