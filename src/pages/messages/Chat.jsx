@@ -79,7 +79,9 @@ function SafetyBanner({ warnKey, onDismiss }) {
           </div>
           <button
             onClick={onDismiss}
-            className="shrink-0 text-info-ink hover:opacity-80 transition-opacity"
+            // 28 px tap area around the same small ×; the negative margin
+            // keeps the notice its old size (N7: it was 13×13 px).
+            className="shrink-0 -m-1.5 h-7 w-7 flex items-center justify-center rounded-full text-info-ink hover:opacity-80 transition-opacity"
             aria-label={t("dismiss")}
           >
             <X size={13} />
@@ -478,9 +480,12 @@ export default function Chat() {
                 type="button"
                 onClick={removePendingImage}
                 aria-label={t("removeImageAttachment")}
-                className="absolute top-0.5 right-0.5 h-5 w-5 rounded-full bg-black/60 flex items-center justify-center"
+                className="absolute top-0 right-0 h-7 w-7 flex items-start justify-end p-0.5"
               >
-                <X className="h-3 w-3 text-white" />
+                {/* Same 20 px circle as before; the tap area around it is 28 px (N7). */}
+                <span className="h-5 w-5 rounded-full bg-black/60 flex items-center justify-center">
+                  <X className="h-3 w-3 text-white" />
+                </span>
               </button>
             </div>
             <span className="text-xs font-medium text-muted-foreground">

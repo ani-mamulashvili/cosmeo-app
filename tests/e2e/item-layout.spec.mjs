@@ -71,6 +71,22 @@ test("computer-size windows: the photo and its thumbnails fit on the first scree
   }
 });
 
+// P20: the main photo was cropped to fill its frame (4:3 on phones, square
+// on computers), so a tall costume photo lost the head or the shoes. Now the
+// whole photo shows, on a soft blurred copy of itself that fills the frame.
+test("item page: the main photo shows whole, on a blurred fill (P20)", async ({ page }) => {
+  await signInAs(page, "alice");
+  await page.goto("/item/4");
+  const frame = page.getByTestId("item-photo");
+  await expect(frame).toBeVisible();
+  const photo = frame.getByTestId("item-photo-main");
+  await expect(photo).toBeVisible();
+  expect(await photo.evaluate((el) => getComputedStyle(el).objectFit), "whole photo, not cropped").toBe("contain");
+  const fill = frame.getByTestId("item-photo-fill");
+  await expect(fill).toHaveAttribute("aria-hidden", "true");
+  expect(await fill.evaluate((el) => getComputedStyle(el).filter), "the fill is blurred").toContain("blur");
+});
+
 test("a price of 12.5 lari shows as 12.50, not rounded to 13 (P17)", async ({ page }) => {
   await signInAs(page, "bob");
   // Show listing 1 with a decimal price without changing the test data.

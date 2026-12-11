@@ -15,7 +15,8 @@ import { getThumbUrl } from "@/lib/imageUtils";
 // first screen (P7). Computers: a square photo beside the card, never taller
 // than the screen leaves below the header (15rem = header, back bar and the
 // thumbnail row), so photo and thumbnails fit on the first screen (P18; the
-// 4:5 photo was 741 px tall on a 1280x800 screen).
+// 4:5 photo was 741 px tall on a 1280x800 screen). The photo itself is never
+// cropped to the frame (P20); a blurred copy fills the space around it.
 export function ImageGallery({ images, title, isSold }) {
   const { t } = useTranslation();
   const [active, setActive] = useState(0);
@@ -29,16 +30,30 @@ export function ImageGallery({ images, title, isSold }) {
       <div data-testid="item-photo" className="relative w-full aspect-[4/3] lg:aspect-square lg:max-h-[max(20rem,calc(100svh_-_15rem))] rounded-3xl overflow-hidden bg-muted card-shadow">
         <AnimatePresence mode="wait">
           {activeSrc ? (
-            <motion.img
+            // The whole photo (never cropped: a costume keeps its head and
+            // shoes, P20) on a blurred, enlarged copy that fills the frame.
+            <motion.div
               key={activeSrc}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
-              src={activeSrc}
-              alt={title}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
+              className="absolute inset-0"
+            >
+              <img
+                data-testid="item-photo-fill"
+                src={activeSrc}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl opacity-60"
+              />
+              <img
+                data-testid="item-photo-main"
+                src={activeSrc}
+                alt={title}
+                className="absolute inset-0 h-full w-full object-contain"
+              />
+            </motion.div>
           ) : (
             <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-lavender-soft to-info-soft">
               <Package className="h-16 w-16 text-muted-foreground/20" />

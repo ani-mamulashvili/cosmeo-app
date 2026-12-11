@@ -46,3 +46,31 @@ test("member pages: catalog sort menu and Settings links (B9)", async ({ page },
   await expectTappable(page.getByTestId("btn-logout-all"), "sign out everywhere");
   await expectTappable(page.getByTestId("button-delete-account"), "delete account");
 });
+
+// N7 / polish #14b: in a chat, the safety notice's close button was 13×13 px
+// and the button that removes an attached photo 20×20 px. Both now meet the
+// 24 px minimum; the look stays the same. No skip: the window is set to a
+// phone size here, so both projects check it.
+test("chat: the safety notice's close button and the photo remove button can be tapped (N7)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signInAs(page, "bob");
+  await page.goto("/messages");
+  await page.getByText("alice", { exact: true }).first().click();
+  await expect(page).toHaveURL(/\/chat\/\d+$/);
+  // Typing a link raises the notice (nothing is sent).
+  await page.getByPlaceholder(ka.typeMessage).fill("https://example.com");
+  await expect(page.getByText(ka.chatWarn_link)).toBeVisible();
+  const close = page.getByRole("button", { name: ka.dismiss, exact: true });
+  await expectTappable(close, "notice close button");
+  await close.click();
+  await expect(page.getByText(ka.chatWarn_link)).toBeHidden();
+  await page.getByPlaceholder(ka.typeMessage).fill("");
+
+  // Attach a photo (a 1×1 PNG) without sending it, then remove it.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: png });
+  const remove = page.getByRole("button", { name: ka.removeImageAttachment, exact: true });
+  await expectTappable(remove, "photo remove button");
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+});
