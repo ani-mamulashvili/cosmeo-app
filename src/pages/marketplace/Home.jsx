@@ -72,12 +72,12 @@ function SkeletonGrid({ count = 8 }) {
 
 function SectionHeader({ title, count, onViewAll, t }) {
   return (
-    <div className="flex items-center justify-between mb-5 px-1">
-      <h2 className="type-heading text-foreground">{title}</h2>
+    <div className="flex items-center justify-between gap-3 mb-5 px-1">
+      <h2 className="type-heading text-foreground min-w-0">{title}</h2>
       {count > 4 && onViewAll && (
         <button
           onClick={onViewAll}
-          className="flex items-center gap-1 text-sm font-bold text-primary hover:text-primary/70 transition-colors"
+          className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-bold text-primary hover:text-primary/70 transition-colors"
         >
           {t("viewAll")} <ChevronRight className="h-4 w-4" />
         </button>
@@ -444,7 +444,7 @@ export default function Home() {
           </div>
 
           {/* Categories — mobile: horizontal-scroll pill bar / desktop: stacked list */}
-          <div className="flex overflow-x-auto whitespace-nowrap gap-2 py-2 no-scrollbar md:hidden">
+          <div data-testid="chip-row-categories" className="flex overflow-x-auto whitespace-nowrap gap-2 py-2 pr-8 no-scrollbar fade-end-x md:hidden">
             {CATEGORIES.map(cat => {
               const active = activeCategory === cat.id;
               return (
@@ -534,9 +534,11 @@ export default function Home() {
                 {/* Upcoming events — shown only when there are some */}
                 {events.length > 0 && (
                   <section data-testid="home-events">
-                    <div className="flex items-center justify-between mb-4 px-1">
-                      <h2 className="type-heading text-foreground">{t("events_upcoming")}</h2>
-                      <Link href="/events" className="flex items-center gap-1 type-body font-bold text-primary">
+                    <div className="flex items-center justify-between gap-3 mb-4 px-1">
+                      <h2 className="type-heading text-foreground min-w-0">{t("events_upcoming")}</h2>
+                      {/* One line, never wrapped (P9): the heading wraps first.
+                          text-sm like every other "see all" on Home. */}
+                      <Link href="/events" className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-bold text-primary">
                         {t("viewAll")} <ChevronRight className="h-4 w-4" />
                       </Link>
                     </div>

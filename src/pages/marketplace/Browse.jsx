@@ -212,7 +212,7 @@ export default function Browse() {
         </div>
 
         {/* ── Filter chips: one scrolling row with room for their edges ── */}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 py-1.5" role="tablist">
+        <div data-testid="chip-row-filters" className="flex gap-2 overflow-x-auto no-scrollbar fade-end-x -mx-4 pl-4 pr-8 py-1.5" role="tablist">
           {FILTERS.map(f => {
             const active = activeFilter === f.id;
             return (

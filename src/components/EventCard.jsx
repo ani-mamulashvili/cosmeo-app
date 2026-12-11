@@ -9,6 +9,7 @@ export default function EventCard({ event, compact = false }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "en" ? "en" : "ka";
   const badge = dateBadge(event.starts_on, lang);
+  const multiDay = Boolean(event.ends_on) && event.ends_on !== event.starts_on;
   return (
     <Link href={`/events/${event.id}`}
       className={`group block overflow-hidden rounded-3xl bg-card card-shadow transition-transform active:scale-[0.985] ${compact ? "w-[240px] shrink-0 snap-start" : ""}`}
@@ -25,7 +26,11 @@ export default function EventCard({ event, compact = false }) {
       </div>
       <div className="p-3.5">
         <h3 className="type-heading text-foreground line-clamp-1">{event.title}</h3>
-        <p className="mt-0.5 type-caption text-muted-foreground line-clamp-1">{formatEventDates(event.starts_on, event.ends_on, lang)}</p>
+        {/* The badge already shows the day; repeat the dates only when the
+            event runs several days, because the range is new (P19). */}
+        {multiDay && (
+          <p data-testid="event-card-dates" className="mt-0.5 type-caption text-muted-foreground line-clamp-1">{formatEventDates(event.starts_on, event.ends_on, lang)}</p>
+        )}
         <p className="mt-0.5 flex items-center gap-1 type-caption text-muted-foreground">
           <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span className="truncate">{event.place}</span>

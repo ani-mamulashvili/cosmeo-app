@@ -195,3 +195,95 @@ test("signed-in member opening /login goes to Home (P15)", async ({ page }) => {
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByTestId("input-login-email")).toHaveCount(0);
 });
+
+// P9: on a 360 px phone the Home "see all" link next to "upcoming events"
+// wrapped onto two lines (45 px tall in Georgian). It stays on one line.
+test("Home: the events 'see all' link stays on one line on narrow phones (P9)", async ({ page }) => {
+  await signInAs(page, "alice");
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    await page.goto("/home");
+    const link = page.getByTestId("home-events").locator('a[href="/events"]');
+    await expect(link).toBeVisible();
+    const box = await link.boundingBox();
+    expect(box.height, `${width} px: one line (about 23 px), not two`).toBeLessThan(32);
+  }
+});
+
+// P10: the search hint was cut mid-word on phones (Georgian 270 px of text in
+// a 230 px box at 360 px; English at 320 px). A shorter hint fits at 320 px.
+test("Home and catalog: the search hint fits its box on a 320 px phone, both languages (P10)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await signInAs(page, "alice");
+  for (const lang of ["ka", "en"]) {
+    for (const path of ["/home", "/browse"]) {
+      await page.goto(path);
+      await page.evaluate((l) => localStorage.setItem("kosmeo_lang", l), lang);
+      await page.reload();
+      const input = page.locator("input[placeholder]").filter({ visible: true }).first();
+      await expect(input).toBeVisible();
+      const fits = await input.evaluate((el) => {
+        const before = el.value;
+        el.value = el.placeholder;
+        const ok = el.scrollWidth <= el.clientWidth;
+        el.value = before;
+        return { ok, hint: el.placeholder };
+      });
+      expect(fits.ok, `${lang} ${path}: "${fits.hint}" fits`).toBe(true);
+    }
+  }
+});
+
+// P11: the filter chips scroll sideways, but nothing showed there were more.
+// Both chip rows now fade out at the end edge, and the end padding is wider
+// than the fade, so the last chip is fully visible once scrolled to the end.
+test("catalog and Home chip rows fade at the edge, and the last chip is clear at the end (P11)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await signInAs(page, "alice");
+  for (const [path, rowTestId] of [["/browse", "chip-row-filters"], ["/home", "chip-row-categories"]]) {
+    await page.goto(path);
+    const row = page.getByTestId(rowTestId);
+    await expect(row).toBeVisible();
+    const r = await row.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const mask = `${cs.maskImage} ${cs.webkitMaskImage}`;
+      const more = el.scrollWidth > el.clientWidth;
+      el.scrollLeft = el.scrollWidth;
+      const last = el.lastElementChild.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return { mask, more, gap: Math.round(box.right - last.right) };
+    });
+    expect(r.more, `${path}: the row really scrolls at 360 px`).toBe(true);
+    expect(r.mask, `${path}: the row fades at the edge`).toContain("linear-gradient");
+    expect(r.gap, `${path}: last chip clear of the 24 px fade at the end`).toBeGreaterThanOrEqual(24);
+  }
+});
+
+// P19: event cards showed the date twice ("21 დეკ" in the badge and
+// "21 დეკემბერი" under the title). A one-day event shows the badge only; a
+// longer event keeps the line, because the range ("21–23 დეკემბერი") is new.
+test("event cards: one-day events show the date once, longer events show the range (P19)", async ({ page }) => {
+  await signInAs(page, "alice");
+  await page.goto("/events");
+  const card = page.locator('[data-testid^="event-card-"]').first();
+  await expect(card).toBeVisible();
+  // The test event (scripts/test-site.mjs) is one day, with no digits in its
+  // name, kind or place: the day number shows once, in the badge.
+  expect((await card.innerText()).match(/\d+/g), "the day appears once").toHaveLength(1);
+  await expect(card.getByTestId("event-card-dates")).toHaveCount(0);
+
+  await page.route(/\/api\/events$/, async (route) => {
+    const res = await route.fetch();
+    const list = await res.json();
+    const longer = list.map((e) => {
+      const end = new Date(`${e.starts_on}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + 2);
+      return { ...e, ends_on: end.toISOString().slice(0, 10) };
+    });
+    await route.fulfill({ response: res, json: longer });
+  });
+  await page.goto("/events");
+  const dates = page.locator('[data-testid^="event-card-"]').first().getByTestId("event-card-dates");
+  await expect(dates).toBeVisible();
+  await expect(dates).toContainText("–");
+});

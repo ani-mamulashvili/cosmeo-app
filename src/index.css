@@ -339,6 +339,14 @@
   scrollbar-width: none;
 }
 
+/* Sideways chip rows: fade out at the end edge, so it is clear there are
+   more chips (P11). Give the row end padding wider than the fade (pr-8), so
+   the last chip is fully clear once scrolled to the end. */
+.fade-end-x {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+}
+
 /* ── Card shadow ─────────────────────────────────────────────────────────
    Light: soft purple glow + lavender border line.
    Dark:  vivid purple atmospheric glow — cards appear to float.          */
