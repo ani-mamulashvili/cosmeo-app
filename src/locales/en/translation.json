@@ -605,6 +605,7 @@
   "sl_err_price_invalid": "Please enter a valid price.",
   "sl_err_deposit_missing": "Please enter a refundable security deposit.",
   "sl_err_deposit_invalid": "Please enter a valid deposit amount.",
+  "sl_err_price_decimals": "Use at most 2 digits after the point (e.g. 12.50).",
   "sl_err_duration_missing": "Please choose a rental duration.",
   "sl_err_duration_custom": "Please write the rental duration.",
   "sl_err_handover": "Please choose how the buyer gets the item.",

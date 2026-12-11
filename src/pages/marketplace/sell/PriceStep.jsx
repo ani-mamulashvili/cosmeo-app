@@ -58,7 +58,7 @@ export function PriceStep({ form }) {
                   ref={salePriceRef}
                   type="number"
                   min="0"
-                  step="1"
+                  step="0.01"
                   value={salePrice}
                   onChange={e => { setSalePrice(e.target.value); if (priceErrors.sale) setPriceErrors(p => ({ ...p, sale: "" })); }}
                   placeholder="0"
@@ -108,7 +108,7 @@ export function PriceStep({ form }) {
                   ref={rentPriceRef}
                   type="number"
                   min="0"
-                  step="1"
+                  step="0.01"
                   value={rentPrice}
                   onChange={e => { setRentPrice(e.target.value); if (priceErrors.rent) setPriceErrors(p => ({ ...p, rent: "" })); }}
                   placeholder="0"

@@ -14,6 +14,7 @@
 // preview instead, with a 404 status so search engines drop the address.
 // Opening the page itself still needs a member login.
 import { first } from "./db.js";
+import { lariAmount } from "../../shared/price.js";
 
 const START = "<!-- share:start";
 const END = "<!-- share:end -->";
@@ -28,7 +29,7 @@ const clip = (s, n) => {
 const lari = (v) => {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return null;
-  return `${Number.isInteger(n) ? n : n.toFixed(2)} ლ`;
+  return `${lariAmount(n)} ლ`; // the same rule as the site (shared/price.js)
 };
 
 export function siteUrl(env) {

@@ -78,7 +78,7 @@ export default function ItemDetail() {
       <div className="min-h-full bg-background animate-pulse">
         <div className="mx-auto w-full max-w-6xl px-4 pt-4 lg:px-8 lg:pt-8">
           <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10">
-            <div className="w-full aspect-square sm:aspect-[4/5] rounded-3xl bg-muted" />
+            <div className="w-full aspect-[4/3] lg:aspect-[4/5] rounded-3xl bg-muted" />
             <div className="mt-5 lg:mt-0 space-y-4">
               <div className="h-8 bg-muted rounded-full w-2/3" />
               <div className="h-4 bg-muted rounded-full w-1/2" />
@@ -359,17 +359,19 @@ export default function ItemDetail() {
 
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
 
-        {/* ── Two-column hero: gallery (left, ~58%) + sticky info panel (right) ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] lg:gap-10 xl:gap-14">
+        {/* ── Gallery on the left; on the right the info card and, right under it,
+            the details (P8: they used to sit below everything, leaving an empty
+            area under the card). Phones: gallery, card, details. ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] lg:grid-rows-[auto_1fr] lg:gap-x-10 xl:gap-x-14 lg:items-start">
 
-          {/* LEFT — image gallery */}
-          <div>
+          {/* LEFT — image gallery (both rows) */}
+          <div data-testid="item-gallery" className="lg:row-span-2">
             <ImageGallery images={images} title={listing.title} isSold={isSold} />
           </div>
 
-          {/* RIGHT — sticky listing info panel */}
+          {/* RIGHT — listing info card */}
           <div className="mt-5 lg:mt-0">
-            <div className="lg:sticky lg:top-6 rounded-3xl bg-card/70 backdrop-blur-md border border-border/40 card-shadow p-5 sm:p-6 space-y-5">
+            <div data-testid="item-card" className="rounded-3xl bg-card/70 backdrop-blur-md border border-border/40 card-shadow p-5 sm:p-6 space-y-5">
 
               {/* Badges */}
               <div className="flex items-center gap-2 flex-wrap">
@@ -442,7 +444,34 @@ export default function ItemDetail() {
                 )}
               </div>
 
-              {/* Seller profile preview + trust indicators */}
+              {/* Price */}
+              <div className="flex items-center gap-3 flex-wrap" data-testid="item-price">
+                {listing.is_for_sale && listing.price && (
+                  <div className="flex flex-col">
+                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">{t("priceLabel")}</span>
+                    <span className="text-3xl font-black text-primary"><Price value={listing.price} /></span>
+                  </div>
+                )}
+                {listing.is_for_rent && listing.rent_price && (
+                  <div className={`flex flex-col ${listing.is_for_sale ? "ml-2 pl-4 border-l border-border" : ""}`}>
+                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">{t("rentDay")}</span>
+                    <span className="text-2xl font-black text-secondary"><Price value={listing.rent_price} /></span>
+                  </div>
+                )}
+              </div>
+
+              {/* Main CTA */}
+              {ctaBlock}
+
+              {/* One short safety line (details and handover are in the card below) */}
+              <p className="flex items-center gap-1.5 px-1 text-[12px] font-semibold text-muted-foreground flex-wrap">
+                <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" />
+                {t("safetyMeetReminder")}
+                <Link href="/terms" className="font-bold text-primary hover:underline">{t("id_safety_tips")}</Link>
+              </p>
+
+              {/* Seller profile preview + trust indicators. After the price and the
+                  button (P7): on phones those come first, on the first screen. */}
               <Link
                 href={`/u/${encodeURIComponent(listing.seller_username || "")}`}
                 className="flex items-center gap-3 p-3 rounded-2xl bg-muted/40 border border-border/30 hover:bg-muted/70 transition-colors"
@@ -472,39 +501,14 @@ export default function ItemDetail() {
                 </div>
                 <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
               </Link>
-
-              {/* Price */}
-              <div className="flex items-center gap-3 flex-wrap">
-                {listing.is_for_sale && listing.price && (
-                  <div className="flex flex-col">
-                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">{t("priceLabel")}</span>
-                    <span className="text-3xl font-black text-primary"><Price value={listing.price} /></span>
-                  </div>
-                )}
-                {listing.is_for_rent && listing.rent_price && (
-                  <div className={`flex flex-col ${listing.is_for_sale ? "ml-2 pl-4 border-l border-border" : ""}`}>
-                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">{t("rentDay")}</span>
-                    <span className="text-2xl font-black text-secondary"><Price value={listing.rent_price} /></span>
-                  </div>
-                )}
-              </div>
-
-              {/* Main CTA */}
-              {ctaBlock}
-
-              {/* One short safety line (details and handover are in the card below) */}
-              <p className="flex items-center gap-1.5 px-1 text-[12px] font-semibold text-muted-foreground flex-wrap">
-                <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" />
-                {t("safetyMeetReminder")}
-                <Link href="/terms" className="font-bold text-primary hover:underline">{t("id_safety_tips")}</Link>
-              </p>
-
             </div>
           </div>
-        </div>
 
-        {/* ── Below-the-fold sections (item/ListingDetails.jsx) ── */}
-        <ListingDetails listing={listing} />
+          {/* RIGHT, under the card — the details (item/ListingDetails.jsx) */}
+          <div className="lg:col-start-2">
+            <ListingDetails listing={listing} />
+          </div>
+        </div>
       </div>
 
       {/* ── Quick chat with the seller (item/QuickChat.jsx) ── */}

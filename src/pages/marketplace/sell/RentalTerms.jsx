@@ -52,7 +52,7 @@ export function RentalTerms({ form }) {
                 <input
                   type="number"
                   min="0"
-                  step="1"
+                  step="0.01"
                   value={depositAmount}
                   onChange={e => { setDepositAmount(e.target.value); if (rentalErrors.deposit) setRentalErrors(p => ({ ...p, deposit: "" })); }}
                   placeholder={t("sl_ph_deposit")}

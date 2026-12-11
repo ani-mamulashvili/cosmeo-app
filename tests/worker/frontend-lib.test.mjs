@@ -5,6 +5,7 @@
 //   L4 server-message translation              L5 in-app back navigation
 //   L6 device id           L7 chat helpers (edge cases beyond site-sweep)
 //   L8 main menu list and categories (consistency sweep C4, C11)
+//   L9 lari amounts (P17)
 // Usage: node tests/worker/frontend-lib.test.mjs  (or npm run test:worker)
 import { pathToFileURL, fileURLToPath } from "node:url";
 import path from "node:path";
@@ -149,6 +150,19 @@ await test("L8 main menu and categories: one list each; a menu entry is active o
   // C11: seven categories, each with an icon and its one name key.
   assert.deepEqual(CATEGORIES.map((c) => c.id), ["outfit", "wig", "shoes", "prop", "crafting", "accessories", "collectibles"]);
   for (const c of CATEGORIES) assert.ok(c.icon && c.labelKey === "cat_" + c.id, c.id);
+});
+
+const { lariAmount, hasTooManyDecimals } = await imp("shared/price.js");
+await test("L9 lari amounts: whole lari without decimals, anything else with two; more than two decimals is refused (P17)", () => {
+  assert.equal(lariAmount(13), "13");
+  assert.equal(lariAmount(12.5), "12.50", "12.5 was shown as 13 (N5)");
+  assert.equal(lariAmount(0.4), "0.40", "0.4 was shown as 0 (N5)");
+  assert.equal(lariAmount(1000000), "1000000");
+  for (const ok of [13, 12.5, 12.55, 0.01, 0.1 + 0.2, 999999.99]) assert.equal(hasTooManyDecimals(ok), false, String(ok));
+  for (const bad of [12.555, 0.001, 7.125]) assert.equal(hasTooManyDecimals(bad), true, String(bad));
+  // The site (Price.jsx) and the link preview (sharePreview.js) use this one rule.
+  assert.match(fs.readFileSync(path.join(REPO, "src/components/Price.jsx"), "utf8"), /shared\/price\.js/);
+  assert.match(fs.readFileSync(path.join(REPO, "worker/lib/sharePreview.js"), "utf8"), /shared\/price\.js/);
 });
 
 const passed = results.filter(Boolean).length;

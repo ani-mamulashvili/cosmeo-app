@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { MAX_IMAGES_PER_LISTING } from "@/lib/imageUtils";
 import { useTranslation } from "react-i18next";
 import { validateListingTitle } from "../../../../shared/titleValidation.js";
+import { hasTooManyDecimals } from "../../../../shared/price.js";
 import { CATEGORIES } from "./sellOptions";
 import { useAuth } from "@/hooks/useAuth";
 import { loadDraft, saveDraft, clearDraft } from "./sellDraft";
@@ -162,14 +163,16 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
   const rentPriceRef = useRef(null);
   const listingTypeRef = useRef(null);
 
-  // "missing" | "invalid" | "" for a price-like input.
+  // "missing" | "invalid" | "decimals" | "" for a price-like input.
+  // "decimals": more than 2 after the point (P17; the server refuses it too).
   const priceProblem = (raw) => {
     if (raw === "" || raw === null || raw === undefined) return "missing";
     const num = Number(raw);
-    return !Number.isFinite(num) || num <= 0 ? "invalid" : "";
+    if (!Number.isFinite(num) || num <= 0) return "invalid";
+    return hasTooManyDecimals(num) ? "decimals" : "";
   };
   const validatePriceValue = (raw) =>
-    ({ missing: t("sl_err_price_missing"), invalid: t("sl_err_price_invalid") })[priceProblem(raw)] || "";
+    ({ missing: t("sl_err_price_missing"), invalid: t("sl_err_price_invalid"), decimals: t("sl_err_price_decimals") })[priceProblem(raw)] || "";
 
   const scrollToAndFocus = (ref) => {
     ref?.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
@@ -437,7 +440,7 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
       const rErrors = {};
       const depositProblem = priceProblem(depositAmount);
       if (depositProblem) {
-        rErrors.deposit = depositProblem === "missing" ? t("sl_err_deposit_missing") : t("sl_err_deposit_invalid");
+        rErrors.deposit = { missing: t("sl_err_deposit_missing"), decimals: t("sl_err_price_decimals") }[depositProblem] || t("sl_err_deposit_invalid");
       }
       if (!rentalDuration) {
         rErrors.duration = t("sl_err_duration_missing");

@@ -38,7 +38,7 @@ export function ListingDetails({ listing }) {
   const isRental = !!listing.is_for_rent;
 
   return (
-    <div className="mt-6 lg:mt-10 lg:max-w-2xl" data-testid="listing-details">
+    <div className="mt-6" data-testid="listing-details">
       <InfoSection icon={Sparkles} title={t("id_details")} hasContent>
         {description && (
           <div className="mb-3">

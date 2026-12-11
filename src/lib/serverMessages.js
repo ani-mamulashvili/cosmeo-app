@@ -84,6 +84,7 @@ const EXACT = {
   "Must be listed for sale or for rent (or both)": "აირჩიე: იყიდება, ქირავდება ან ორივე",
   "Sale price required when listing for sale": "მიუთითე გასაყიდი ფასი",
   "Daily rental price required when listing for rent": "მიუთითე ქირის დღიური ფასი",
+  "Prices can have at most 2 decimal places": "ფასს წერტილის შემდეგ მაქსიმუმ 2 ციფრი შეიძლება ჰქონდეს",
   "Refundable security deposit is required for rental listings": "ქირავდებისას საჭიროა დასაბრუნებელი დეპოზიტი",
   "Rental duration is required for rental listings": "მიუთითე ქირის ვადა",
   "Please specify the custom rental duration": "მიუთითე ქირის ვადა",

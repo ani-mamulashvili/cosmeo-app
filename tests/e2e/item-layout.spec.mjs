@@ -1,0 +1,80 @@
+// Item page layout (owner's polish list, 11 Dec 2026).
+//   P7  phones: the photo filled the first screen, so the "message the seller"
+//       button sat about 110 px below it. Now the photo is shorter and the
+//       price and button come right after the title, before the seller box.
+//   P8  computers: a big empty area under the price card while the details sat
+//       below everything. Now the details follow the card in the right column.
+//   P17 prices show "12.50 ლ" for 12.5 (they were rounded to "13 ლ").
+import { test, expect, ka, signInAs, isPhone } from "./helpers.mjs";
+
+// Test data (scripts/test-site-data.mjs): 1 = alice's costume (sale only),
+// 3 = bob's cloak (rent only), 4 = bob's sword (sale and rent).
+const BUYER_VIEWS = [["bob", 1], ["alice", 3], ["alice", 4]];
+
+for (const [who, id] of BUYER_VIEWS) {
+  test(`phone: title, price and the message button fit on the first screen, before the seller box (P7), item ${id}`, async ({ page }, testInfo) => {
+    test.skip(!isPhone(testInfo), "phone layout");
+    await signInAs(page, who);
+    await page.goto(`/item/${id}`);
+    const button = page.getByRole("button", { name: ka.messageSeller });
+    await expect(button).toBeVisible();
+    const height = page.viewportSize().height;
+    expect(await page.evaluate(() => window.scrollY), "nothing scrolled").toBe(0);
+    for (const [what, locator] of [["title", page.locator("h1")], ["price", page.getByTestId("item-price")], ["button", button]]) {
+      const box = await locator.boundingBox();
+      expect(box, what).not.toBeNull();
+      expect(Math.round(box.y + box.height), `${what}: bottom edge on the first screen`).toBeLessThanOrEqual(height);
+    }
+    // Price and button come before the seller box.
+    const buttonBox = await button.boundingBox();
+    const sellerBox = await page.getByTestId("seller-link").boundingBox();
+    expect(buttonBox.y, "button above the seller box").toBeLessThan(sellerBox.y);
+  });
+}
+
+test("computer: the details follow the price card in the right column (P8)", async ({ page }, testInfo) => {
+  test.skip(isPhone(testInfo), "desktop layout");
+  await signInAs(page, "bob");
+  await page.goto("/item/1");
+  const card = page.getByTestId("item-card");
+  const details = page.getByTestId("listing-details");
+  await expect(details).toBeVisible();
+  const c = await card.boundingBox();
+  const d = await details.boundingBox();
+  const photo = await page.getByTestId("item-gallery").boundingBox();
+  expect(Math.abs(d.x - c.x), "details start where the card starts").toBeLessThanOrEqual(2);
+  expect(d.x, "details are right of the photo").toBeGreaterThan(photo.x + photo.width);
+  const gap = d.y - (c.y + c.height);
+  expect(gap, "details right under the card").toBeGreaterThanOrEqual(0);
+  expect(gap, "details right under the card").toBeLessThanOrEqual(40);
+});
+
+test("a price of 12.5 lari shows as 12.50, not rounded to 13 (P17)", async ({ page }) => {
+  await signInAs(page, "bob");
+  // Show listing 1 with a decimal price without changing the test data.
+  await page.route(/\/api\/listings\/1$/, async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    await route.fulfill({ response: res, json: { ...body, price: 12.5 } });
+  });
+  await page.goto("/item/1");
+  await expect(page.getByTestId("item-price")).toContainText("12.50");
+  await expect(page.getByTestId("item-price")).not.toContainText("13");
+});
+
+test("sell form: a price with 3 decimals is refused with a clear message (P17)", async ({ page }) => {
+  await signInAs(page, "alice");
+  let saved = false;
+  await page.route(/\/api\/listings\/1$/, async (route) => {
+    if (route.request().method() === "PATCH") saved = true;
+    await route.continue();
+  });
+  await page.goto("/sell/1");
+  await page.getByRole("button", { name: ka.nextDetails }).click();
+  await page.getByRole("button", { name: ka.nextSetPrice }).click();
+  await expect(page.getByRole("heading", { name: ka.setYourPrice })).toBeVisible();
+  await page.locator('input[type="number"]').first().fill("12.555");
+  await page.getByRole("button", { name: ka.sl_save_changes }).click();
+  await expect(page.getByText(ka.sl_err_price_decimals).first()).toBeVisible();
+  expect(saved, "nothing sent to the server").toBe(false);
+});

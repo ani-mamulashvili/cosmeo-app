@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { lariAmount } from "../../shared/price.js";
 
 // Prices across Cosmeo. Georgian: "45 ლ" (how Georgians usually write it),
 // English: "45 GEL". The unit is a soft, slightly smaller mark after the
@@ -36,11 +37,12 @@ export function LariAdornment({ className = "", suffix = null }) {
   );
 }
 
-// <Price value={45} /> → 45 ლ. Renders nothing for an empty value.
-export default function Price({ value, decimals = 0, className = "" }) {
+// <Price value={45} /> → 45 ლ, <Price value={12.5} /> → 12.50 ლ (one rule with
+// the link preview: shared/price.js, P17). Renders nothing for an empty value.
+export default function Price({ value, className = "" }) {
   if (value === null || value === undefined || value === "") return null;
   const n = Number(value);
-  const text = Number.isFinite(n) ? n.toFixed(decimals) : String(value);
+  const text = Number.isFinite(n) ? lariAmount(n) : String(value);
   return (
     <span className={`whitespace-nowrap ${className}`}>
       {text}

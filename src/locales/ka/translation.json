@@ -605,6 +605,7 @@
   "sl_err_price_invalid": "მიუთითე სწორი ფასი.",
   "sl_err_deposit_missing": "მიუთითე დასაბრუნებელი დეპოზიტი.",
   "sl_err_deposit_invalid": "მიუთითე სწორი დეპოზიტის თანხა.",
+  "sl_err_price_decimals": "წერტილის შემდეგ მაქსიმუმ 2 ციფრი (მაგ. 12.50).",
   "sl_err_duration_missing": "აირჩიე ქირის ვადა.",
   "sl_err_duration_custom": "ჩაწერე ქირის ვადა.",
   "sl_err_handover": "აირჩიე, როგორ მიიღებს მყიდველი ნივთს.",
