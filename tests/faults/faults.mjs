@@ -10,7 +10,8 @@
 // check: faults.ids).
 //
 // Detectors (fault-check.mjs): authz, payments, messages, community,
-// migrations, registry, protection, secrets, seal, e2e:<spec>.
+// migrations, registry, protection, secrets, seal, seal-history (6.3: the
+// real project history), audit (6.3: the enforcement audit), e2e:<spec>.
 //
 // `visible: true` turns it round: the safeguard must PASS and its output must
 // match `expect` (a justified weakening is allowed, but must be shown).
@@ -297,6 +298,52 @@ export const FAULTS = [
   { id: "trusted-action-unpinned", category: "change-control", what: "an action in the trusted workflow is referenced by a movable tag instead of a full commit SHA",
     apply: (f) => f.edit(".github/workflows/trusted-checks.yml", "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0", "      - uses: actions/setup-node@v4"),
     detect: [["seal", /FAIL T8/]] },
+  // Phase 6.3: the workflows' real seal steps, judged on the real project history
+  // (tests/worker/seal-history.test.mjs, detector "seal-history").
+  { id: "history-trusted-seal-step-ignores-pin", category: "change-control", what: "the trusted workflow's seal step stops passing the owner's pin to the verifier, so the pin no longer decides who may bootstrap or recover",
+    apply: (f) => f.edit(".github/workflows/trusted-checks.yml", 'node scripts/seal.mjs verify --reference-dir . --repo-dir ../pr --pin "$PIN" --bootstrap-ok', 'node scripts/seal.mjs verify --reference-dir . --repo-dir ../pr --pin "" --bootstrap-ok'),
+    detect: [["seal-history", /FAIL (B2|B3|L4)/]] },
+  { id: "history-trusted-seal-step-fails-open-without-verifier", category: "change-control", what: "with the owner's key pinned, the trusted workflow passes a base branch that has no seal verifier",
+    apply: (f) => f.edit(".github/workflows/trusted-checks.yml", '            if [ -n "$PIN" ]; then\n              echo "SEAL FAILED: the owner\'s key is pinned, but the base branch has no seal verifier."', '            if false; then\n              echo "SEAL FAILED: the owner\'s key is pinned, but the base branch has no seal verifier."'),
+    detect: [["seal-history", /FAIL R4/]] },
+  { id: "history-ci-seal-step-uses-pr-verifier", category: "change-control", what: "ci.yml's seal step runs the pull request's own verifier even when the reference has one",
+    apply: (f) => f.edit(".github/workflows/ci.yml", 'if git show "$REFERENCE:scripts/seal.mjs" > "$VERIFIER" 2>/dev/null; then', 'if false; then'),
+    detect: [["seal-history", /FAIL B4/]] },
+  // Phase 6.3: the enforcement audit must never call a weak or unverified setup "enforced".
+  { id: "audit-ignores-app-binding", category: "change-control", what: "the enforcement audit accepts cosmeo/trusted-checks from any source even when the status app is expected (spoofable status counted as enforced)",
+    apply: (f) => f.edit("scripts/enforcement-audit.mjs", 'src.size === 1 && src.has(String(appId)) ? "PASS" : "FAIL"', '"PASS"'),
+    detect: [["audit", /FAIL (A10|A11)/]] },
+  { id: "audit-unverified-counts-as-enforced", category: "change-control", what: "the enforcement audit reports ENFORCED although some requirements could not be verified",
+    apply: (f) => f.edit("scripts/enforcement-audit.mjs", "return { checks, enforced: !failed && !open };", "return { checks, enforced: !failed };"),
+    detect: [["audit", /FAIL (A2|U1|U3)/]] },
+  { id: "audit-can-write", category: "change-control", what: "the enforcement audit's API client no longer refuses non-GET requests (an audit that can change settings)",
+    apply: (f) => f.edit("scripts/enforcement-audit.mjs", 'if (method !== "GET") throw new Error(`enforcement-audit is read-only: refused ${method} ${p}`);', ""),
+    detect: [["audit", /FAIL G2/]] },
+  { id: "audit-misses-pull-request-target", category: "change-control", what: "the enforcement audit no longer notices a pull_request_target workflow on the default branch",
+    apply: (f) => f.edit("scripts/enforcement-audit.mjs", 'if (p.startsWith(".github/workflows/") && workflowEvents(doc).includes("pull_request_target")) prt.push(p);', ""),
+    detect: [["audit", /FAIL (A6|A7|A26|A27)/]] },
+  { id: "audit-accepts-unpinned-actions", category: "change-control", what: "the enforcement audit accepts actions referenced by movable tags, branches or docker tags on the default branch",
+    apply: (f) => f.edit("scripts/enforcement-audit.mjs", "if (why) unpinned.push(`${p}: ${u} (${why})`);", ""),
+    detect: [["audit", /FAIL (A21|A22|A28|A29|A30|A31)/]] },
+  // From the independent Phase 6.3 review: bypass lists, the app key as a plain secret, the step's env mapping.
+  { id: "audit-ignores-ruleset-bypass", category: "change-control", what: "the enforcement audit ignores who may bypass a ruleset (a bypassable trusted check counted as enforced)",
+    apply: (f) => f.edit("scripts/enforcement-audit.mjs", "bypass: rs.json.bypass_actors.length > 0,", "bypass: false,"),
+    detect: [["audit", /FAIL (A23|A24)/]] },
+  { id: "audit-ignores-app-key-secret", category: "change-control", what: "the enforcement audit no longer notices the status app's key stored as a repository or organization secret (any branch's workflow could post the trusted status)",
+    apply: (f) => { f.edit("scripts/enforcement-audit.mjs", 'if (rsec.status === 200) where.push("a repository secret");', 'if (false) where.push("a repository secret");'); f.edit("scripts/enforcement-audit.mjs", '{ where.push("an organization secret"); break; }', "{ break; }"); },
+    detect: [["audit", /FAIL (A34|A35)/]] },
+  { id: "audit-skips-local-actions", category: "change-control", what: "the enforcement audit no longer follows local actions (an unpinned action hidden in ./tools/… counted as pinned)",
+    apply: (f) => f.edit("scripts/enforcement-audit.mjs", ' if (u.startsWith("./")) queue.push({ paths: localTargets(u), from: p }); }', " }"),
+    detect: [["audit", /FAIL (A38|A39)/]] },
+  { id: "audit-ignores-container-images", category: "change-control", what: "the enforcement audit accepts container and service images by movable tag",
+    apply: (f) => f.edit("scripts/enforcement-audit.mjs", "for (const img of imageRefs(doc)) if (!/@sha256:[0-9a-f]{64}$/.test(img))", "for (const img of imageRefs(doc)) if (false)"),
+    detect: [["audit", /FAIL (A40|A41)/]] },
+  { id: "audit-ignores-other-environments", category: "change-control", what: "the enforcement audit no longer notices the app key in another environment",
+    apply: (f) => f.edit("scripts/enforcement-audit.mjs", "if (es.status === 200) where.push(`a secret of environment ${e.name}`);", "if (false) where.push(`a secret of environment ${e.name}`);"),
+    detect: [["audit", /FAIL A42/]] },
+  { id: "history-trusted-seal-step-pin-env-emptied", category: "change-control", what: "the trusted workflow's seal step gets an empty PIN through its env: mapping (the run: text unchanged)",
+    apply: (f) => f.edit(".github/workflows/trusted-checks.yml", "          PIN: ${{ vars.SEAL_OWNER_KEY }}\n        run: |\n          if [ ! -f scripts/seal.mjs ]; then", "          PIN: \"\"\n        run: |\n          if [ ! -f scripts/seal.mjs ]; then"),
+    detect: [["seal-history", /FAIL (S0|B2|R4|L4)/]] },
 
   // ── 13. Weaknesses found in the Phase 1 review (2026-12-08), now fixed ──
   { id: "review-a-linked-folder", category: "protection", what: "a pull request smuggles in a linked folder pointing outside the tree (with a token-like line)",

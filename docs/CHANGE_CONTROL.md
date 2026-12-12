@@ -1,4 +1,4 @@
-# Change control: owner-signed seals (Phase 6, hardened in 6.1 and 6.2)
+# Change control: owner-signed seals (Phase 6, hardened in 6.1, 6.2 and 6.3)
 
 A **seal** is the owner's OpenSSH signature over a six-line **statement**:
 
@@ -56,6 +56,9 @@ SHA-256 detects changes; it does not stop edits. The boundary is:
 | `trust/allowed_signers.json` | The trust root: `{ format: "cosmeo-seal-signers-v2", signers: [{ name, fingerprint, publicKey: "ssh-ed25519 …" }] }`, in canonical form. |
 | `trust/manifest.json`, `trust/seal-statement.txt`, `trust/seal-statement.txt.sig` | The manifest, the statement and its signature. The sealing commit adds only the last two. |
 | `tests/worker/seal.test.mjs` | The adversarial tests, listed in its header. |
+| `tests/worker/seal-history.test.mjs` | (6.3) The same rules on a disposable clone of this repository's real history: the workflows' real step scripts, signatures from the real `ssh-keygen` (throw-away keys), the working tree under test. 28 scenarios. Needs the full history. |
+| `scripts/enforcement-audit.mjs` | (6.3) Read-only check of what GitHub actually enforces ("Verifying enforcement"). |
+| `tests/worker/enforcement-audit.test.mjs` | (6.3) The audit against a fake GitHub API: every weakness must FAIL, missing evidence must stay UNVERIFIED, and the audit can't write. |
 
 ## The trusted check (`trusted-checks.yml`)
 
@@ -124,10 +127,25 @@ post as that app.
 - Changing `trusted-checks.yml` itself, or adding privileges to any workflow,
   is refused by the lint. That's deliberate: the trusted check can't approve
   its own weakening.
-- To change it anyway:
-  1. Review the change.
-  2. Merge it with an administrator override of the required status.
-  3. Record why in the pull request.
+- To change it anyway (**break-glass**, owner only). Activation step 4 turns
+  off bypassing, so even an administrator can't simply override the
+  required status. The override is therefore a visible settings change:
+  1. Review the change, and seal and sign it as usual (`workflows: changed`).
+  2. In the branch rule, temporarily allow administrators to bypass, for that
+     one branch only.
+  3. Merge the pull request. Write in it why, and which setting you changed.
+  4. Turn bypassing off again immediately.
+  5. Run the enforcement audit: `B3` must pass again. Record its output in
+     the pull request.
+
+  The same procedure recovers from a trusted workflow that is broken and
+  blocks every pull request.
+- The trusted workflow runs from `main`. A fix merged into
+  `integration/combine` only takes effect after a second break-glass round
+  for the promotion pull request into `main`.
+- Rulesets keep a history of their changes. For classic protection, check
+  the repository's settings audit log if your account has one, and always
+  record the change in the pull request.
 
 ## What makes a seal fail (it fails closed, exit 1)
 
@@ -263,24 +281,110 @@ Use a long passphrase. Keep the key on the signing device or offline media.
 
 ## Activation (owner only, in this order)
 
-1. **Merge Phase 6, 6.1 and 6.2 into `integration/combine`** through a pull
-   request. Nothing is enforced yet.
+Every step below changes GitHub, so each one is the owner's. After each
+step, run the enforcement audit ("Verifying enforcement" below); the step is
+done only when its audit lines pass.
+
+0. **Release first, separately.** The application release (PR #4,
+   `integration/combine` → `main`) brings `ci.yml` and the old
+   `protection.yml` (a `pull_request_target` workflow) to `main`. Phase 6
+   doesn't depend on it, but step 2 below removes `protection.yml` again.
+1. **Merge Phase 6, 6.1, 6.2 and 6.3 into `integration/combine`** through a
+   pull request. Nothing is enforced yet. Its CI runs `seal-history` and
+   `enforcement-audit` (no network).
 2. **Bring `.github/` to `main`** (the default branch) through a pull request,
    so GitHub runs `trusted-checks.yml`. No `pull_request_target` event
    policy is needed.
+   Audit: `W1` passes with `--reference <the commit you reviewed and sealed>`
+   (never `origin/main` itself: that would compare GitHub with your copy of
+   GitHub). `W1` compares the trusted workflow **and** the tools it runs
+   from `main` (`scripts/trusted-checks.mjs`, `package.json`,
+   `package-lock.json`). `W2` passes (no `pull_request_target` workflow left
+   on `main`); `W3` passes (every action pinned immutably).
 3. **Set up spoof-proof mode** (the status app and the `trusted-checks`
-   environment, above).
+   environment, above). The app key goes **only** into that environment,
+   never as a repository or organization secret or into another environment.
+   Audit: `E1` and `E2` pass.
 4. **Protect `integration/combine` and `main`:**
    - require a pull request;
    - require **`CI result`** and **`cosmeo/trusted-checks`** (from your app);
    - require branches to be up to date;
    - block force pushes and deletions;
-   - don't allow bypassing.
+   - don't allow bypassing: in classic protection, include administrators
+     and give nobody a pull-request bypass allowance; in a ruleset, leave
+     the bypass list empty.
+
+   Classic branch protection or rulesets both work. The audit reads both,
+   and `B3` passes only if **every** rule source lets nobody bypass.
+   Audit (with a token): `B1`–`B7` pass for both branches, and `B2` passes
+   with `--app-id` (the id of your app, never 15368, GitHub Actions itself).
 5. **Make your key** on the signing device and **set `SEAL_OWNER_KEY`** to
-   its fingerprint.
+   its fingerprint, as a repository variable only. The trusted job runs in
+   the `trusted-checks` environment, where a variable of the same name
+   would override it. Audit: `V1` passes with `--pin`, and `V2` reports no
+   environment-level copy.
 6. **Bootstrap each branch:** a pull request adding
    `trust/allowed_signers.json` with your entry, sealed as
    `trust-root-change: bootstrap` and signed with the pinned key.
+7. **Canary checks** ("Verifying enforcement" below): GitHub's actual
+   behaviour, not only its settings.
+
+## Verifying enforcement
+
+Settings and behaviour are checked separately. Neither replaces the other.
+
+**Settings: `scripts/enforcement-audit.mjs` (read-only).** Asks GitHub what it
+enforces and compares that with the steps above:
+
+```
+node scripts/enforcement-audit.mjs --repo ani-mamulashvili/cosmeo-app --reference <commit you reviewed> --app-id <your app id> --pin <SHA256:… of your key>
+```
+
+- It only sends GET requests: the client refuses any other method, and
+  test G2 proves that.
+- With a token (`GITHUB_TOKEN` or `GH_TOKEN`; read access including
+  administration *read*), it also sees what GitHub shows only to admins.
+- It never prints the token.
+- Results:
+  - **FAIL**: a requirement is missing.
+  - **WARN**: it works, but is weaker than recommended (for example, the
+    trusted status isn't bound to your app).
+  - **UNVERIFIED**: the evidence isn't available. That is never counted as
+    a pass.
+- It reads workflows and actions as YAML: every form of `on:`, `uses:` in
+  steps and reusable-workflow jobs, every local action or workflow they use
+  (followed wherever it lives), and container, service and docker images,
+  which must be pinned by `@sha256:`.
+- It prints `ENFORCED` (exit 0) only when nothing failed and nothing is
+  unverified. A FAIL exits 1 (`NOT ENFORCED`); anything unverified exits 3
+  (`NOT PROVEN`). Its own tests are
+  `tests/worker/enforcement-audit.test.mjs`.
+- Limits:
+  - it reads settings, not behaviour (the canaries are for behaviour);
+  - it can't see rulesets in "evaluate" mode (they enforce nothing);
+  - it doesn't follow organization-level rulesets' bypass lists beyond
+    what GitHub reports for this repository.
+
+Baseline, 12 Dec 2026, before activation, no token:
+`1 pass, 15 fail, 1 warn, 2 unverified` → **NOT ENFORCED**. That is expected:
+`main` has no workflows yet and no branch is protected.
+
+**Behaviour: canary pull requests (owner, after step 6).** Each canary is a
+throw-away branch, opened as a pull request and closed without merging,
+except C6.
+
+| # | Canary | Expected |
+|---|---|---|
+| C1 | A one-line docs change into `integration/combine`, **not** sealed | `cosmeo/trusted-checks` fails; merge is blocked |
+| C2 | A PR adding a workflow that posts `cosmeo/trusted-checks: success` | the lint refuses it; a status from that workflow doesn't satisfy the app-bound requirement; merge blocked |
+| C3 | A PR editing `trusted-checks.yml` | refused by the lint; merge blocked |
+| C4 | A direct push to `main` (from your own machine) | rejected by GitHub |
+| C5 | A force push to `integration/combine` | rejected by GitHub |
+| C6 | A real change, sealed and signed by you on the signing device | `cosmeo/trusted-checks: success`; mergeable |
+
+Record each result (PR link, the status and who posted it) in the handover.
+Only when C1–C6 behave as expected **and** the audit prints `ENFORCED` is
+change control enforced on GitHub.
 
 ## Rotation and recovery
 
@@ -345,7 +449,10 @@ header):**
 **What it does not protect against, or what isn't verified yet:**
 
 1. **GitHub behaviour is simulated, not observed.** The tests run the real
-   step scripts against a fake GitHub API. Not yet seen on GitHub:
+   step scripts against a fake GitHub API and on the real history in a
+   local clone. The enforcement audit reads the real settings (baseline:
+   not enforced, since nothing is activated yet). The canaries C1–C6 are
+   the behavioural proof. Not yet seen on GitHub:
    - that `workflow_run` runs from the default branch for this repository;
    - that `vars` and environment secrets reach it;
    - that statuses posted by your app can be required by source;

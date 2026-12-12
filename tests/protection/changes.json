@@ -1224,6 +1224,18 @@
       "reason": "Correction of entry #154 (append-only; that entry is left as written): the 6.1 entry said Phase 6's non-canonical cases moved to new S9; \"not JSON\" and \"unknown format\" were NOT tested in 6.1. Phase 6.2 restores them as S16. The verifier refused these cases throughout; only their tests were missing.",
       "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
       "date": "2026-12-12"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "Phase 6.3: two detectors added: \"audit\" (runs tests/worker/enforcement-audit.test.mjs) and \"seal-history\" (runs tests/worker/seal-history.test.mjs with SEAL_HISTORY_REPO pointing at this checkout, because the copy has no git history). A detector may now pass extra environment variables (only seal-history uses it). No detector, fault, control run or pass/fail rule was changed or removed.",
+      "approval": "Phase 6.3 (remaining activation readiness, enforcement verification) requested by the owner, 2026-12-12 (autonomous anti-regression roadmap); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/faults/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 :: changed",
+      "reason": "Phase 6.3: the fault-injection job checks out the full history (fetch-depth: 0) instead of one commit, because the new seal-history detector replays the real project history (it needs commit 766b70a); with a shallow checkout its control run would fail on every PR into integration/combine (found by the independent 6.3 review). Same action, same pinned SHA; only more history is fetched. Nothing is skipped or loosened.",
+      "approval": "Phase 6.3 (remaining activation readiness, enforcement verification) requested by the owner, 2026-12-12 (autonomous anti-regression roadmap); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
     }
   ]
 }

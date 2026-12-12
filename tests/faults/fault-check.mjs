@@ -135,6 +135,9 @@ const DETECTORS = {
   "frontend-app": () => worker("frontend-app.test.mjs"),
   leaks: () => worker("leaks.test.mjs"),
   seal: () => worker("seal.test.mjs"),
+  audit: () => worker("enforcement-audit.test.mjs"),
+  // The copy has no git history: the history comes from this checkout, the files from the copy.
+  "seal-history": () => [process.execPath, [path.join(COPY, "tests/worker/seal-history.test.mjs")], 600_000, { SEAL_HISTORY_REPO: REPO }],
   community: () => worker("community.test.mjs"),
   migrations: () => worker("migrations.test.mjs"),
   registry: () => worker("regression-registry.test.mjs"),
@@ -154,7 +157,9 @@ function runDetector(name) {
     env = { ...env, E2E_PORT: "8841" };
   } else {
     if (!DETECTORS[name]) throw new Error(`unknown detector ${name}`);
-    [cmd, cmdArgs, timeout] = DETECTORS[name]();
+    let extraEnv;
+    [cmd, cmdArgs, timeout, extraEnv] = DETECTORS[name]();
+    if (extraEnv) env = { ...env, ...extraEnv };
   }
   const t0 = Date.now();
   const r = spawnSync(cmd, cmdArgs, { cwd: COPY, env, encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
