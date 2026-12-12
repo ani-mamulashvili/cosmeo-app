@@ -9,6 +9,14 @@
 // the run. Removing a fault from this list is itself a weakening (protection
 // check: faults.ids).
 //
+// `onlyOn: "win32"` (with `onlyOnWhy`) marks a fault whose only detector can
+// run on that platform alone, e.g. the owner's Windows signing preflight
+// (Authenticode, System32). On other platforms it is still applied (so a
+// stale anchor still fails) but reported as "not applicable", never as
+// detected; it must be detected on its own platform. Adding `onlyOn` or
+// `knownEscape` to a fault is a weakening (protection check:
+// faults.exceptions) that needs a recorded reason.
+//
 // Detectors (fault-check.mjs): authz, payments, messages, community,
 // migrations, registry, protection, secrets, seal, seal-history (6.3: the
 // real project history), audit (6.3: the enforcement audit), e2e:<spec>.
@@ -266,10 +274,19 @@ export const FAULTS = [
     detect: [["seal", /FAIL E8/]] },
   { id: "seal-preflight-any-location", category: "change-control", what: "the owner's signing preflight accepts a Microsoft-signed ssh-keygen copied anywhere (e.g. planted ahead in PATH)",
     apply: (f) => f.edit("docs/CHANGE_CONTROL.md", "if ($full -ne [IO.Path]::GetFullPath($ExpectedPath)) { throw", "if ($false) { throw"),
-    detect: [["seal", /FAIL K5/]] },
+    detect: [["seal", /FAIL K5/]],
+    onlyOn: "win32", onlyOnWhy: "seal test K5 runs the owner's Windows signing preflight, which needs Windows PowerShell's Authenticode check and System32; elsewhere K5 reports \"not run\"" },
   { id: "seal-preflight-any-publisher", category: "change-control", what: "the owner's signing preflight accepts a validly signed program from any publisher",
     apply: (f) => f.edit("docs/CHANGE_CONTROL.md", "if ($sig.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { throw", "if ($false) { throw"),
-    detect: [["seal", /FAIL K5/]] },
+    detect: [["seal", /FAIL K5/]],
+    onlyOn: "win32", onlyOnWhy: "seal test K5 runs the owner's Windows signing preflight, which needs Windows PowerShell's Authenticode check and System32; elsewhere K5 reports \"not run\"" },
+  // PR #5 follow-up: a fault exception (onlyOn / knownEscape) must stay visible to the protection check.
+  { id: "protection-fault-exceptions-untracked", category: "change-control", what: "the protection check stops recording which faults are exempt (onlyOn / knownEscape), so a fault could be quietly exempted",
+    apply: (f) => f.edit("tests/protection/inventory.mjs", 'if (faults) fact("faults.exceptions", faultExceptions(faults));', ""),
+    detect: [["protection-suite", /FAIL P15/]] },
+  { id: "protection-fault-exception-not-weaker", category: "change-control", what: "adding an exemption to a fault no longer counts as a weakening",
+    apply: (f) => f.edit("tests/protection/inventory.mjs", '"secrets.allowlist", "faults.exceptions"].includes(kind)', '"secrets.allowlist"].includes(kind)'),
+    detect: [["protection-suite", /FAIL P15/]] },
   // Phase 6.2: rollback, declared workflow changes, the trusted workflow (workflow_run) and its tools.
   { id: "seal-rollback-allowed", category: "change-control", what: "an older sealed state (not containing the trusted reference) can be promoted again",
     apply: (f) => f.edit("scripts/seal.mjs", "if (fresh.status !== 0) throw new SealError(", "if (false) throw new SealError("),

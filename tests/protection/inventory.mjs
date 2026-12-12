@@ -314,6 +314,10 @@ export function inventory(dir) {
   // ── Fault-injection list (P1.2): removing a fault lowers what is re-proven ──
   const faults = read("tests/faults/faults.mjs");
   if (faults) fact("faults.ids", [...faults.matchAll(/\bid:\s*"([\w-]+)"/g)].map((m) => m[1]));
+  // Faults allowed not to be caught (knownEscape) or not run on some
+  // platforms (onlyOn): adding one lowers what is re-proven, so it is a
+  // weakening that needs a recorded reason (found on PR #5, 12 Dec 2026).
+  if (faults) fact("faults.exceptions", faultExceptions(faults));
 
   // ── Secret-scan allowlist ──
   const sec = read("tests/protection/secret-allowlist.json");
@@ -339,6 +343,22 @@ export const RISKY_ADDED_LINE = new RegExp([
   String.raw`^(?:assert|expect|test)\s*=`,
   String.raw`^import\b.*\b(?:assert|expect|test)\b.*from\s+["'](?!node:assert\/strict["']|@playwright\/test["']|\.\/helpers\.mjs["'])`,
 ].join("|"));
+
+// Every exception marked on a fault in tests/faults/faults.mjs, as
+// "<id> knownEscape" or "<id> onlyOn <platform>". A fault starts at
+// `{ id: "…"` and runs to the next one; a marker that isn't a plain string
+// (e.g. a variable) is still recorded, as "?".
+export function faultExceptions(text) {
+  const starts = [...text.matchAll(/\{\s*id:\s*"([\w-]+)"/g)];
+  const out = [];
+  starts.forEach((m, i) => {
+    const body = text.slice(m.index, i + 1 < starts.length ? starts[i + 1].index : text.length);
+    for (const e of body.matchAll(/\b(knownEscape|onlyOn)\s*:\s*(?:"([^"]*)")?/g)) {
+      out.push(e[1] === "onlyOn" ? `${m[1]} onlyOn ${e[2] ?? "?"}` : `${m[1]} knownEscape`);
+    }
+  });
+  return out;
+}
 
 // What counts as weaker, per fact. Returns a list of { key, what } for every
 // weakening from `base` to `cur`, and { key, what } for strengthenings.
@@ -376,7 +396,7 @@ export function compare(base, cur) {
       continue;
     }
     // Sets where an addition is weaker
-    if (["coverage.exceptions", "coverage.frontend-not-measured", "contract.not-contracted", "migrations.reviewedDataChanges", "secrets.allowlist"].includes(kind)) {
+    if (["coverage.exceptions", "coverage.frontend-not-measured", "contract.not-contracted", "migrations.reviewedDataChanges", "secrets.allowlist", "faults.exceptions"].includes(kind)) {
       const { added, removed } = setDiff(b, c || []);
       for (const x of added) W(key, `added "${x}"`);
       for (const x of removed) S(key, `removed "${x}"`);

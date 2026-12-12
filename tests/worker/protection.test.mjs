@@ -418,6 +418,34 @@ await test("P14 the fault runner's copy keeps its linked node_modules out of git
   assert.ok(fs.existsSync(path.join(target, "pkg", "index.js")), "the link target is untouched");
 });
 
+// Only fault ids were recorded, so a fault could be exempted (knownEscape, or
+// onlyOn another platform) without the check noticing. Two Windows-only
+// faults escaped on Linux CI (PR #5, 12 Dec 2026); they are now marked
+// onlyOn win32, and every such mark is a recorded weakening.
+await test("P15 exempting a fault (onlyOn another platform, or knownEscape) is reported as a weakening; today only the two Windows preflight faults are exempt", () => {
+  const real = fs.readFileSync(path.join(REPO, "tests/faults/faults.mjs"), "utf8");
+  const anchor = '{ id: "authz-waitlist-gate",';
+  assert.ok(real.includes(anchor), "the first fault is where this test expects it");
+  const trees = {
+    base: real,
+    onlyOn: real.replace(anchor, `${anchor} onlyOn: "darwin", onlyOnWhy: "x",`),
+    known: real.replace(anchor, `${anchor} knownEscape: "not caught",`),
+  };
+  const inv = {};
+  for (const [name, text] of Object.entries(trees)) {
+    write(path.join(TMP, `p15-${name}`, "tests/faults/faults.mjs"), text);
+    inv[name] = inventory(path.join(TMP, `p15-${name}`));
+  }
+  const exempt = inv.base["faults.exceptions"];
+  assert.ok(Array.isArray(exempt), "the fault exemptions are recorded");
+  assert.deepEqual([...exempt].sort(), ["seal-preflight-any-location onlyOn win32", "seal-preflight-any-publisher onlyOn win32"],
+    "only the two Windows preflight faults are exempt (adding one needs a recorded reason in changes.json and an update here)");
+  const weaker = (name) => compare(inv.base, inv[name]).weaker.map((w) => w.key);
+  assert.ok(weaker("onlyOn").includes('faults.exceptions :: added "authz-waitlist-gate onlyOn darwin"'), "onlyOn added is a weakening: " + weaker("onlyOn").join(", "));
+  assert.ok(weaker("known").includes('faults.exceptions :: added "authz-waitlist-gate knownEscape"'), "knownEscape added is a weakening: " + weaker("known").join(", "));
+  assert.ok(compare(inv.onlyOn, inv.base).stronger.some((s) => s.startsWith('faults.exceptions :: removed "authz-waitlist-gate onlyOn darwin"')), "removing an exemption is stronger");
+});
+
 const passed = results.filter(Boolean).length;
 console.log(`\nProtection-checker tests: ${passed} passed, ${results.length - passed} failed (of ${results.length})`);
 process.exit(passed === results.length ? 0 : 1);

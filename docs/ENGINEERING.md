@@ -101,6 +101,18 @@ It compares them with a **trusted reference**: a commit already on GitHub (the
 pushed upstream branch locally; the pull request's base or the previous push
 in CI). Only the owner can push, so a local session can't change it.
 
+- **A branch without an upstream** is compared with where it left `main`, not
+  with the branch its pull request will go into. Before committing work meant
+  for a pull request, also run the check against that PR's base, on the final
+  tree:
+
+  ```powershell
+  node tests/protection/check.mjs --base <the PR base commit>
+  ```
+
+  Otherwise a weakening can pass locally and fail in the PR's CI (PR #5, 12 Dec
+  2026: a secret-allowlist entry added after the last PR-base comparison).
+
 - **Refused references:**
   - a commit that isn't on any remote branch (e.g. `--base HEAD` after a local
     commit);
@@ -127,6 +139,7 @@ in CI). Only the owner can push, so a local session can't change it.
   Adding plain lines, such as new assertions, is free.
 - a floor lowered;
 - an exception, accepted vulnerability or secret allowlist entry added;
+- a fault exempted: marked `knownEscape`, or `onlyOn` one platform;
 - an access level relaxed;
 - a checklist row removed;
 - a locked migration edited;
@@ -182,6 +195,14 @@ The faults cover:
 - tampering with the checker and the justification log;
 - secrets;
 - two screen bugs.
+
+A fault whose only safeguard can run on one platform alone is marked `onlyOn`
+with a reason. Today that is the two faults in the owner's Windows signing
+preflight, which Linux can't run. Elsewhere such a fault is still applied, so
+a stale anchor still fails, but it is reported as **not applicable**, never as
+detected. It must be detected on its own platform: run `npm run faults` on
+Windows before relying on those two. Marking a fault this way is a recorded
+weakening (`faults.exceptions`).
 
 Results go to `coverage/faults/results.md`. When you fix a bug, add its fault
 to the list. The count of faults caught says those faults are caught; it

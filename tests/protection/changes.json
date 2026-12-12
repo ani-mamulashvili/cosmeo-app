@@ -1236,6 +1236,36 @@
       "reason": "Phase 6.3: the fault-injection job checks out the full history (fetch-depth: 0) instead of one commit, because the new seal-history detector replays the real project history (it needs commit 766b70a); with a shallow checkout its control run would fail on every PR into integration/combine (found by the independent 6.3 review). Same action, same pinned SHA; only more history is fetched. Nothing is skipped or loosened.",
       "approval": "Phase 6.3 (remaining activation readiness, enforcement verification) requested by the owner, 2026-12-12 (autonomous anti-regression roadmap); written by Claude; owner confirmation pending",
       "date": "2026-12-12"
+    },
+    {
+      "key": "secrets.allowlist :: added \"tests/worker/enforcement-audit.test.mjs 53e830439da5e21c5add7a6301503c996982e8ca2a8e9978dce6040011b9b4c5\"",
+      "reason": "Phase 6.3: test G3 of the enforcement audit passes a made-up value (\"not-a-fingerprint-\" plus random text) as the SEAL_OWNER_KEY variable, to prove the audit never prints a variable value that isn't a public key fingerprint. The secret scan flags that variable name with a value; the value is not a secret. The entry pins the file's SHA-256, so any later edit to the file is scanned again. This entry was missing when 2220519 was committed (the local check had compared against main; found by the PR #5 CI run).",
+      "approval": "Phase 6 activation step 1b (fix for the failed PR #5 CI run) approved by the owner, 2026-12-12 (\"Yes, prepare 1b\"); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "faults.exceptions :: added \"seal-preflight-any-location onlyOn win32\"",
+      "reason": "The fault's only detector is seal test K5, which runs the owner's Windows signing preflight (Windows PowerShell Authenticode check, System32 path) and reports \"not run\" elsewhere; on Linux CI (PR #5) the fault therefore escaped. It is now applied and restored on every platform (a stale anchor still fails) and reported as not applicable off Windows, never as detected. It is still detected on Windows, where the owner signs (local runs). Tracking fault exemptions is new in this change (protection test P15).",
+      "approval": "Phase 6 activation step 1b (fix for the failed PR #5 CI run) approved by the owner, 2026-12-12 (\"Yes, prepare 1b\"); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "faults.exceptions :: added \"seal-preflight-any-publisher onlyOn win32\"",
+      "reason": "Same as seal-preflight-any-location: the only detector, seal test K5, needs Windows (Authenticode publisher check), so off Windows the fault is applied, restored and reported as not applicable, never as detected; on Windows it is still detected.",
+      "approval": "Phase 6 activation step 1b (fix for the failed PR #5 CI run) approved by the owner, 2026-12-12 (\"Yes, prepare 1b\"); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "PR #5 follow-up: the inventory now also records fault exemptions (faults.exceptions: every knownEscape or onlyOn mark in tests/faults/faults.mjs), and adding one counts as a weakening. Before, only fault ids were recorded, so a fault could be exempted unnoticed. Stricter only: no fact is dropped and no comparison loosened. Proven by protection test P15 and two new faults.",
+      "approval": "Phase 6 activation step 1b (fix for the failed PR #5 CI run) approved by the owner, 2026-12-12 (\"Yes, prepare 1b\"); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "PR #5 follow-up: a fault may be marked onlyOn a platform (with a reason). Elsewhere it is applied and restored (so a stale anchor still fails) and reported on its own line as not applicable, never as detected; a malformed mark fails the run. Every other fault, the control run and the pass/fail rules are unchanged. Marking a fault is itself a recorded weakening (faults.exceptions).",
+      "approval": "Phase 6 activation step 1b (fix for the failed PR #5 CI run) approved by the owner, 2026-12-12 (\"Yes, prepare 1b\"); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
     }
   ]
 }
