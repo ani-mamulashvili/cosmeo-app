@@ -1,15 +1,10 @@
 // Sell form: categories, example photos, brands and the step animation.
-import { Shirt, Waves, Footprints, Shield, Scissors } from "lucide-react";
+import { CATEGORIES as SITE_CATEGORIES } from "@/lib/categories";
 
-// One lavender style for every category (no random colour per category).
+// Every category the site has (src/lib/categories.js): the Sell form used to
+// offer only 5 of the 7 (C11). One lavender style for every category.
 const CAT_STYLE = { bg: "bg-lavender-soft", border: "border-lavender", text: "text-lavender-ink", activeBg: "bg-lavender-soft" };
-export const CATEGORIES = [
-  { id: "outfit",   icon: Shirt,      labelKey: "cat_outfit",   ...CAT_STYLE },
-  { id: "wig",      icon: Waves,      labelKey: "cat_wig",      ...CAT_STYLE },
-  { id: "shoes",    icon: Footprints, labelKey: "cat_shoes",    ...CAT_STYLE },
-  { id: "prop",     icon: Shield,     labelKey: "cat_prop",     ...CAT_STYLE },
-  { id: "crafting", icon: Scissors,   labelKey: "cat_crafting", ...CAT_STYLE },
-];
+export const CATEGORIES = SITE_CATEGORIES.map((c) => ({ ...c, ...CAT_STYLE }));
 
 export const PLACEHOLDER = {
   outfit:   "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=600&q=80",

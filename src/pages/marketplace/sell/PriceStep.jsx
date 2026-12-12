@@ -40,6 +40,9 @@ export function PriceStep({ form }) {
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={isForSale}
+            aria-label={t("forSale")}
             onClick={() => { setIsForSale(v => !v); setListingTypeError(false); }}
             className={`w-12 h-6 rounded-full transition-colors relative ${isForSale ? "bg-primary" : "bg-muted"}`}
           >
@@ -55,7 +58,7 @@ export function PriceStep({ form }) {
                   ref={salePriceRef}
                   type="number"
                   min="0"
-                  step="1"
+                  step="0.01"
                   value={salePrice}
                   onChange={e => { setSalePrice(e.target.value); if (priceErrors.sale) setPriceErrors(p => ({ ...p, sale: "" })); }}
                   placeholder="0"
@@ -87,6 +90,9 @@ export function PriceStep({ form }) {
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={isForRent}
+            aria-label={t("forRent")}
             onClick={() => { setIsForRent(v => !v); setListingTypeError(false); }}
             className={`w-12 h-6 rounded-full transition-colors relative ${isForRent ? "bg-secondary" : "bg-muted"}`}
           >
@@ -102,7 +108,7 @@ export function PriceStep({ form }) {
                   ref={rentPriceRef}
                   type="number"
                   min="0"
-                  step="1"
+                  step="0.01"
                   value={rentPrice}
                   onChange={e => { setRentPrice(e.target.value); if (priceErrors.rent) setPriceErrors(p => ({ ...p, rent: "" })); }}
                   placeholder="0"
@@ -167,7 +173,7 @@ export function PriceStep({ form }) {
       </div>
 
       {/* Publish */}
-      <motion.div whileTap={{ scale: 0.97 }}>
+      <motion.div>
         <Button
           type="button"
           onClick={onPublish}

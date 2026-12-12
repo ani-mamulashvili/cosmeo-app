@@ -93,7 +93,7 @@ export function PhotoStep({ form }) {
                   <span className="h-5 w-5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
                 </div>
               )}
-              <button type="button" onClick={() => removeImage(i)} className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/50 flex items-center justify-center">
+              <button type="button" onClick={() => removeImage(i)} aria-label={t("removeImageAttachment")} className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/50 flex items-center justify-center">
                 <X className="h-3 w-3 text-white" />
               </button>
               {/* Cover badge / make cover, and move left / right */}
@@ -160,7 +160,7 @@ export function PhotoStep({ form }) {
               <motion.button
                 key={cat.id}
                 type="button"
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.985 }}
                 onClick={() => setCategory(cat.id)}
                 aria-pressed={active}
                 className={`h-10 px-3.5 rounded-full border-2 flex items-center gap-1.5 text-sm font-bold transition-colors ${

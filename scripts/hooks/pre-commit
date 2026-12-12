@@ -1,0 +1,5 @@
+#!/bin/sh
+# Cosmeo pre-commit hook (opt-in: npm run hooks:install). Refuses a commit
+# that differs from what the last full `npm run verify` checked.
+# See scripts/verified-tree.mjs and docs/ENGINEERING.md.
+exec node scripts/verified-tree.mjs --pre-commit

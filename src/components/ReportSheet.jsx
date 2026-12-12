@@ -8,6 +8,7 @@ import {
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
 
 const REPORT_REASONS = [
   "report_reason_scam",
@@ -20,6 +21,7 @@ const REPORT_REASONS = [
 
 export default function ReportSheet({ open, onClose, conversationId, reportedUserId, listingId }) {
   const { t } = useTranslation();
+  useEscapeKey(open, onClose);
   const { toast } = useToast();
   const [step, setStep] = useState("pick");
   const [reason, setReason] = useState(null);
@@ -39,6 +41,14 @@ export default function ReportSheet({ open, onClose, conversationId, reportedUse
       return () => { document.body.style.overflow = prev; };
     }
   }, [open]);
+
+  // Escape closes the dialog (keyboard users), like every other dialog.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === "Escape" && !submitting) onClose?.(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, submitting, onClose]);
 
   async function submit() {
     setSubmitting(true);
@@ -96,6 +106,9 @@ export default function ReportSheet({ open, onClose, conversationId, reportedUse
             className="w-full max-w-sm bg-background rounded-3xl shadow-2xl flex flex-col mx-4"
             style={{ maxHeight: "90dvh" }}
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("report_sheet_title")}
           >
             {/* Scrollable body */}
             <div className="overflow-y-auto overscroll-contain flex-1">
@@ -104,7 +117,7 @@ export default function ReportSheet({ open, onClose, conversationId, reportedUse
                 <div className="px-5 pt-5 pb-6">
                   <div className="flex items-center justify-between mb-3">
                     <h2 className="type-heading">{t("report_sheet_title")}</h2>
-                    <button onClick={onClose} className="p-1.5 rounded-xl hover:bg-muted">
+                    <button type="button" onClick={onClose} aria-label={t("dismiss")} className="p-1.5 rounded-xl hover:bg-muted">
                       <X size={18} className="text-muted-foreground" />
                     </button>
                   </div>

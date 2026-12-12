@@ -1,138 +1,117 @@
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { MapPin, Search, ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+// Known cities, stored by their English name ("Tbilisi") and shown translated.
+// Older listings and profiles may hold any of these, so all stay translatable,
+// but only the two cities where the cosplay community actually is are offered
+// as quick choices; everyone else types their own.
 export const CITIES = [
-  { key: "city_tbilisi", en: "Tbilisi",  flag: "🏙️" },
-  { key: "city_batumi",  en: "Batumi",   flag: "🌊" },
-  { key: "city_kutaisi", en: "Kutaisi",  flag: "🏛️" },
-  { key: "city_rustavi", en: "Rustavi",  flag: "🏗️" },
-  { key: "city_zugdidi", en: "Zugdidi",  flag: "🌿" },
-  { key: "city_poti",    en: "Poti",     flag: "⚓" },
-  { key: "city_gori",    en: "Gori",     flag: "🏔️" },
+  { key: "city_tbilisi", en: "Tbilisi" },
+  { key: "city_batumi",  en: "Batumi" },
+  { key: "city_kutaisi", en: "Kutaisi" },
+  { key: "city_rustavi", en: "Rustavi" },
+  { key: "city_zugdidi", en: "Zugdidi" },
+  { key: "city_poti",    en: "Poti" },
+  { key: "city_gori",    en: "Gori" },
+  { key: "city_akhaltsikhe", en: "Akhaltsikhe" },
 ];
+const QUICK = ["Tbilisi", "Batumi"];
+const CITY_MAX = 100; // the profile column allows 100 characters
 
-export default function CityPicker({ value, onChange, showAny = false }) {
+const findCity = (value, t) => {
+  const v = String(value || "").trim().toLowerCase();
+  if (!v) return null;
+  return CITIES.find((c) => c.en.toLowerCase() === v || t(c.key).toLowerCase() === v) || null;
+};
+
+// Cities are stored by their English name ("Tbilisi"); show them in the
+// site's language. Anything else (a typed-in town) is shown as typed.
+export function cityLabel(value, t) {
+  if (!value) return "";
+  const city = CITIES.find((c) => c.en.toLowerCase() === String(value).trim().toLowerCase());
+  return city ? t(city.key) : value;
+}
+
+// A typed city that is one of the known ones ("tbilisi", "თბილისი") is saved
+// as its English name, so it matches the catalog's city filter.
+const normalise = (value, t) => findCity(value, t)?.en || String(value || "").trim().slice(0, CITY_MAX);
+
+/**
+ * Small city choice: [Tbilisi] [Batumi] [Other…] — "Other" opens a text box.
+ * Optional everywhere: tapping the selected button again clears it.
+ *   showAny    → adds an "Any city" button first (catalog filter)
+ *   allowOther → false hides "Other" (the catalog filter only knows the two cities)
+ */
+export default function CityPicker({ value, onChange, showAny = false, allowOther = true }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const current = String(value || "");
+  const isQuick = QUICK.some((c) => c.toLowerCase() === current.trim().toLowerCase());
+  const [otherOpen, setOtherOpen] = useState(allowOther && !!current && !isQuick);
+  const inputRef = useRef(null);
 
-  const filtered = CITIES.filter(c =>
-    t(c.key).toLowerCase().includes(query.toLowerCase()) ||
-    c.en.toLowerCase().includes(query.toLowerCase())
-  );
+  // A value loaded later (e.g. the listing being edited) opens "Other" when needed.
+  useEffect(() => {
+    if (allowOther && current && !isQuick) setOtherOpen(true);
+  }, [allowOther, current, isQuick]);
 
-  const selected = CITIES.find(c => c.en === value);
+  const chip = (active) =>
+    `h-9 px-3.5 rounded-full text-[13px] font-bold border transition-colors ${
+      active ? "bg-primary border-primary text-primary-foreground" : "bg-muted border-transparent text-foreground hover:bg-muted/70"
+    }`;
 
-  function pick(city) {
-    onChange(city ? city.en : "");
-    setOpen(false);
-    setQuery("");
-  }
+  const pickQuick = (en) => {
+    setOtherOpen(false);
+    onChange(current === en ? "" : en);
+  };
+
+  const openOther = () => {
+    if (otherOpen) { setOtherOpen(false); onChange(""); return; }
+    setOtherOpen(true);
+    if (isQuick) onChange("");
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
 
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(v => !v)}
-        className={`w-full h-12 rounded-xl bg-muted border-none px-4 flex items-center justify-between text-sm font-medium transition-all ${
-          open ? "ring-2 ring-primary/30" : ""
-        }`}
-      >
-        <span className="flex items-center gap-2.5">
-          <MapPin className={`h-4 w-4 shrink-0 ${selected ? "text-primary" : "text-muted-foreground"}`} />
-          {selected ? (
-            <span className="text-foreground font-bold">
-              {selected.flag} {t(selected.key)}
-            </span>
-          ) : (
-            <span className="text-muted-foreground">
-              {showAny ? t("anyCity") : t("selectCity")}
-            </span>
-          )}
-        </span>
-        <motion.div animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.2 }}>
-          <ChevronDown className="h-4 w-4 text-muted-foreground" />
-        </motion.div>
-      </button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.98 }}
-            transition={{ duration: 0.15, ease: "easeOut" }}
-            className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-card rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] border border-border/30 overflow-hidden"
-          >
-            <div className="px-3 pt-3 pb-2">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                <input
-                  autoFocus
-                  type="text"
-                  value={query}
-                  onChange={e => setQuery(e.target.value)}
-                  placeholder={t("searchCities")}
-                  className="w-full h-9 pl-8 pr-3 rounded-xl bg-muted text-sm font-medium outline-none placeholder:text-muted-foreground"
-                />
-              </div>
-            </div>
-
-            <div className="max-h-52 overflow-y-auto no-scrollbar pb-2">
-              {showAny && !query && (
-                <button
-                  type="button"
-                  onClick={() => pick(null)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors ${
-                    !value
-                      ? "bg-primary/8 text-primary"
-                      : "hover:bg-muted/60 text-foreground"
-                  }`}
-                >
-                  <span className="text-lg leading-none">🌍</span>
-                  <p className={`text-sm font-bold leading-tight ${!value ? "text-primary" : "text-foreground"}`}>
-                    {t("anyCity")}
-                  </p>
-                  {!value && <span className="ml-auto text-xs font-black text-primary">✓</span>}
-                </button>
-              )}
-
-              {filtered.length === 0 ? (
-                <p className="text-center text-xs text-muted-foreground py-4 font-medium">{t("noCitiesFound")}</p>
-              ) : (
-                filtered.map(city => {
-                  const isActive = city.en === value;
-                  return (
-                    <button
-                      key={city.key}
-                      type="button"
-                      onClick={() => pick(city)}
-                      className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors ${
-                        isActive
-                          ? "bg-primary/8 text-primary"
-                          : "hover:bg-muted/60 text-foreground"
-                      }`}
-                    >
-                      <span className="text-lg leading-none">{city.flag}</span>
-                      <div className="flex-1 min-w-0">
-                        <p className={`text-sm font-bold leading-tight ${isActive ? "text-primary" : "text-foreground"}`}>
-                          {t(city.key)}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground font-medium">{city.en}</p>
-                      </div>
-                      {isActive && (
-                        <span className="text-xs font-black text-primary">✓</span>
-                      )}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </motion.div>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2" role="group">
+        {showAny && (
+          <button type="button" className={chip(!current && !otherOpen)} aria-pressed={!current && !otherOpen}
+            onClick={() => { setOtherOpen(false); onChange(""); }}>
+            {t("anyCity")}
+          </button>
         )}
-      </AnimatePresence>
+        {QUICK.map((en) => {
+          const active = !otherOpen && current.toLowerCase() === en.toLowerCase();
+          return (
+            <button key={en} type="button" className={chip(active)} aria-pressed={active} onClick={() => pickQuick(en)}>
+              {cityLabel(en, t)}
+            </button>
+          );
+        })}
+        {allowOther && (
+          <button type="button" className={chip(otherOpen)} aria-pressed={otherOpen} onClick={openOther}>
+            {t("city_other")}
+          </button>
+        )}
+      </div>
+      {allowOther && otherOpen && (
+        <input
+          ref={inputRef}
+          type="text"
+          value={cityLabel(current, t) === current ? current : cityLabel(current, t)}
+          maxLength={CITY_MAX}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={() => {
+            const v = normalise(current, t);
+            if (v !== current) onChange(v);
+            // Typed "Batumi" / "ბათუმი"? Show it as the Batumi button instead.
+            if (QUICK.includes(v)) setOtherOpen(false);
+          }}
+          placeholder={t("city_other_placeholder")}
+          aria-label={t("city_other_placeholder")}
+          className="w-full h-11 rounded-xl bg-muted border-none px-4 text-sm font-medium outline-none focus:ring-2 focus:ring-primary/25 placeholder:text-muted-foreground"
+        />
+      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import AuthCosmicBackground from "@/components/AuthCosmicBackground";
 import { useTranslation } from "react-i18next";
+import InstagramLink from "@/components/InstagramLink";
 
 /**
  * Shared auth shell — matches the Secret Admin Gate visual design.
@@ -145,7 +146,9 @@ export default function AuthLayout({
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.25 }}
-                className={`font-black leading-tight text-center ${compact ? "mb-1 text-lg" : "mb-1.5 text-2xl"}`}
+                // Compact with no subtitle (the sign-up form): the heading needs
+                // its own gap above the first field, which the subtitle gave before.
+                className={`font-black leading-tight text-center ${compact ? `${subtitle ? "mb-1" : "mb-4"} text-lg` : "mb-1.5 text-2xl"}`}
                 style={{
                   color: isDark ? "#ffffff" : "#221E3A",
                   textShadow: isDark ? "0 0 40px rgba(185,167,245,0.3)" : "none",
@@ -220,6 +223,10 @@ export default function AuthLayout({
 
       {/* ── Bottom wordmark ────────────────────────────────────────── */}
       <div className={`relative z-10 text-center shrink-0 ${compact ? "pb-2" : "pb-4"}`}>
+        <InstagramLink
+          className="mb-1 text-[12px]"
+          style={{ color: isDark ? "rgba(195,180,248,0.9)" : "#6D5BD0" }}
+        />
         <p
           className="text-[12px] font-semibold"
           style={{ color: isDark ? "rgba(255,255,255,0.6)" : "#605D76" }}

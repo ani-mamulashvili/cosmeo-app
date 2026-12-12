@@ -20,10 +20,26 @@ import usersRoutes from "./routes/users.js";
 import followsRoutes from "./routes/follows.js";
 import eventsRoutes from "./routes/events.js";
 import paymentsRoutes, { paymentsConfig } from "./routes/payments.js";
-import { sharePage, listingPreview, memberPreview } from "./lib/sharePreview.js";
+import { listingPreview, memberPreview } from "./lib/sharePreview.js";
+import { previewPage, sitePage, sitemap } from "./lib/seo.js";
+import { addBaseHeaders } from "./lib/securityHeaders.js";
 
 export function createApp() {
   const app = new Hono();
+
+  // Security headers on every response (worker/lib/securityHeaders.js).
+  // Responses from the static assets have read-only headers, so the response
+  // is copied first. Runs after errors too (onError sets c.res before this
+  // continues).
+  app.use("*", async (c, next) => {
+    await next();
+    const res = c.res;
+    if (!res || res.status === 101) return;
+    const copy = new Response(res.body, res);
+    addBaseHeaders(copy.headers);
+    c.res = undefined;
+    c.res = copy;
+  });
 
   // Public, no database.
   app.get("/api/health", (c) => c.json({ ok: true, ts: new Date().toISOString() }));
@@ -75,15 +91,22 @@ export function createApp() {
   // Unknown /api paths: JSON 404 — never the frontend's index.html.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 
+  // Pages (worker/lib/seo.js). Every address except /assets/* and /fonts/*
+  // runs the Worker first (wrangler.jsonc "run_worker_first"), so each page
+  // can tell search engines its title, its official address, or "not found".
   // Item and member pages: index.html with that item's / member's link preview
-  // (photo, title, price) for Messenger, Instagram and other apps. These two
-  // paths run the Worker first (wrangler.jsonc "run_worker_first").
-  app.get("/item/:id", sharePage(listingPreview, "id"));
-  app.get("/u/:username", sharePage(memberPreview, "username"));
+  // (photo, title, price) for Messenger, Instagram and other apps.
+  app.get("/item/:id", previewPage(listingPreview, "id"));
+  app.get("/u/:username", previewPage(memberPreview, "username"));
+  app.get("/sitemap.xml", sitemap);
 
-  // Non-API requests normally never reach the Worker (the static-asset layer
-  // answers them first). If one does, hand it to the assets.
-  app.all("*", (c) => (c.env?.ASSETS ? c.env.ASSETS.fetch(c.req.raw) : c.text("Not found", 404)));
+  // Files (anything with an extension: robots.txt, favicon.ico, …) come from
+  // the static assets as before; every other GET is a page of the app.
+  app.all("*", (c) => {
+    if (!c.env?.ASSETS) return c.text("Not found", 404);
+    const isPage = ["GET", "HEAD"].includes(c.req.method) && !/\.[a-z0-9]+$/i.test(new URL(c.req.url).pathname);
+    return isPage ? sitePage(c) : c.env.ASSETS.fetch(c.req.raw);
+  });
 
   // Never leak internals in error responses.
   app.onError((err, c) => {

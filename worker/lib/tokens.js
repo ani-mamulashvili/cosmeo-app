@@ -43,7 +43,9 @@ export async function generateToken(env, user, scope = "user") {
   const now = Math.floor(Date.now() / 1000);
   const lifetime = scope === "admin" ? ADMIN_SESSION_SECONDS : SESSION_SECONDS;
   return sign(
-    { userId: user.id, sv: user.session_version, scope: scope === "admin" ? "admin" : "user", iat: now, exp: now + lifetime },
+    // jti: a random id, so two logins in the same second still get different
+    // tokens (logging out one device must not log out the other).
+    { userId: user.id, sv: user.session_version, scope: scope === "admin" ? "admin" : "user", iat: now, exp: now + lifetime, jti: randomHex(12) },
     getJwtSecret(env),
     "HS256"
   );

@@ -1,6 +1,7 @@
 // Sell form: all of the form's data and logic (photo uploads, checks,
 // publishing). The step components only display it; see SellForm.jsx.
 import { useState, useRef, useEffect } from "react";
+import { useGoBack } from "@/hooks/useGoBack";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,6 +11,7 @@ import { api } from "@/lib/api";
 import { MAX_IMAGES_PER_LISTING } from "@/lib/imageUtils";
 import { useTranslation } from "react-i18next";
 import { validateListingTitle } from "../../../../shared/titleValidation.js";
+import { hasTooManyDecimals } from "../../../../shared/price.js";
 import { CATEGORIES } from "./sellOptions";
 import { useAuth } from "@/hooks/useAuth";
 import { loadDraft, saveDraft, clearDraft } from "./sellDraft";
@@ -22,6 +24,7 @@ import { payNow } from "@/lib/payNow";
 export function useSellForm({ editId = null, extra = false, initialEventId = null } = {}) {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const leaveForm = useGoBack("/home");
   const { t } = useTranslation();
 
   const detailsSchema = z.object({
@@ -150,26 +153,6 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
     (img) => img.status === "done" && !isValidMediaUrl(img.url)
   );
 
-  // ── DIAGNOSTIC: trace every uploadedImages state change ───────────────
-  // Fires on mount (empty []) and on every subsequent change so we can
-  // pinpoint exactly when/where the array becomes empty unexpectedly.
-  const stepRef = useRef(step);
-  useEffect(() => { stepRef.current = step; });
-  useEffect(() => {
-    console.debug(
-      `[sell:images] state change — step=${stepRef.current} count=${uploadedImages.length}`,
-      uploadedImages.map(i => ({
-        id: i.id?.slice(0, 8),
-        status: i.status,
-        url: i.url,
-        previewUrl: i.previewUrl?.slice(0, 40),
-      }))
-    );
-  }, [uploadedImages]);
-  useEffect(() => {
-    console.debug(`[sell:step] step changed → ${step} | uploadedImages.length=${uploadedImages.length}`);
-  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // ── Pricing / listing-type field-level validation ─────────────────────
   // Mirrors the toast (which can be missed/dismissed) with a persistent
   // inline message + highlighted field, and scrolls/focuses the first
@@ -180,14 +163,16 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
   const rentPriceRef = useRef(null);
   const listingTypeRef = useRef(null);
 
-  // "missing" | "invalid" | "" for a price-like input.
+  // "missing" | "invalid" | "decimals" | "" for a price-like input.
+  // "decimals": more than 2 after the point (P17; the server refuses it too).
   const priceProblem = (raw) => {
     if (raw === "" || raw === null || raw === undefined) return "missing";
     const num = Number(raw);
-    return !Number.isFinite(num) || num <= 0 ? "invalid" : "";
+    if (!Number.isFinite(num) || num <= 0) return "invalid";
+    return hasTooManyDecimals(num) ? "decimals" : "";
   };
   const validatePriceValue = (raw) =>
-    ({ missing: t("sl_err_price_missing"), invalid: t("sl_err_price_invalid") })[priceProblem(raw)] || "";
+    ({ missing: t("sl_err_price_missing"), invalid: t("sl_err_price_invalid"), decimals: t("sl_err_price_decimals") })[priceProblem(raw)] || "";
 
   const scrollToAndFocus = (ref) => {
     ref?.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
@@ -202,9 +187,12 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
   // step entirely.
   const navigatingRef = useRef(false);
 
+  // "onTouched": checked when leaving a field, then again on every change, so
+  // an error (e.g. a too-vague title) disappears as soon as it's fixed instead
+  // of staying until the next blur.
   const { register, trigger, getValues, reset, watch, formState: { errors } } = useForm({
     resolver: zodResolver(detailsSchema),
-    mode: "onBlur",
+    mode: "onTouched",
   });
 
   const STEP_LABELS = [t("stepCategory"), t("stepDetails"), t("stepPricing")];
@@ -243,7 +231,6 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
         const ok = await trigger(["title", "description"]);
         if (!ok) return;
       }
-      console.debug(`[sell:nav] goNext step=${step}→${step + 1} | uploadedImages:`, uploadedImages.map(i => ({ id: i.id?.slice(0, 8), status: i.status, url: i.url })));
       setDir(1);
       setStep(s => s + 1);
     } finally {
@@ -419,8 +406,6 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
   }, [editId]);
 
   const onPublish = async () => {
-    console.debug('[sell:publish] onPublish fired — step=%d | uploadedImages:', step,
-      uploadedImages.map(i => ({ id: i.id?.slice(0, 8), status: i.status, url: i.url, previewUrl: i.previewUrl?.slice(0, 40) })));
     // Guard: images are required — this should normally be caught on step 0,
     // but defend here too so the backend rule is never silently bypassed.
     if (uploadedImages.length === 0) {
@@ -455,7 +440,7 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
       const rErrors = {};
       const depositProblem = priceProblem(depositAmount);
       if (depositProblem) {
-        rErrors.deposit = depositProblem === "missing" ? t("sl_err_deposit_missing") : t("sl_err_deposit_invalid");
+        rErrors.deposit = { missing: t("sl_err_deposit_missing"), decimals: t("sl_err_price_decimals") }[depositProblem] || t("sl_err_deposit_invalid");
       }
       if (!rentalDuration) {
         rErrors.duration = t("sl_err_duration_missing");
@@ -550,7 +535,8 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
       setSuccess(true);
       toast({ title: t("listingPublished"), description: t("itemIsLive") });
       window.dispatchEvent(new Event("kosmeo:listingChanged"));
-      setTimeout(() => setLocation("/"), 2200);
+      // Straight to the new listing, so the seller sees it live and can share it.
+      setTimeout(() => setLocation(created?.id ? `/item/${created.id}` : "/home"), 1600);
     } catch (err) {
       if (err.message === "listing_limit_reached") {
         toast({ title: t("listingLimitTitle"), description: t("listingLimitBody"), variant: "destructive" });
@@ -634,7 +620,7 @@ export function useSellForm({ editId = null, extra = false, initialEventId = nul
     INCLUDED_ITEM_OPTIONS, CONDITION_OPTIONS, DELIVERY_OPTIONS, toggleIncludedItem, uploadedImages,
     uploadErrors, imageError, uploading, submitting, success, isUploading, priceErrors,
     setPriceErrors, listingTypeError, setListingTypeError, salePriceRef, rentPriceRef,
-    listingTypeRef, fileInputRef, register, getValues, errors, STEP_LABELS, goNext, goBack,
+    listingTypeRef, fileInputRef, register, getValues, errors, STEP_LABELS, goNext, goBack, leaveForm,
     handleFileSelect, removeImage, moveImage, makeCover, onPublish, activeCat, editId, loadingEdit,
     draftRestored, discardDraft,
   };

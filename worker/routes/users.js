@@ -7,13 +7,13 @@
 // GET /api/listings/user/:id and their reviews from GET /api/reviews/:id.
 // Behind apiGate (logged-in members with full access, or all once PUBLIC_LAUNCH).
 import { Hono } from "hono";
-import { first } from "../lib/db.js";
+import { first, salesCountSql } from "../lib/db.js";
 
 export const USER_NOT_FOUND = "Member not found";
 
 // Only these columns ever leave the server for a public page.
 const PUBLIC_COLUMNS = `u.id, u.username, u.avatar_url, u.bio, u.location, u.account_type, u.is_verified,
-  u.created_at, u.rating, u.review_count, u.sales_count, u.buyer_rating, u.buyer_review_count, u.cover_url`;
+  u.created_at, u.rating, u.review_count, ${salesCountSql("u")} AS sales_count, u.buyer_rating, u.buyer_review_count, u.cover_url`;
 
 const users = new Hono();
 

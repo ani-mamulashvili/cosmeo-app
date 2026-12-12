@@ -21,7 +21,10 @@ favorites.get("/", async (c) => {
      FROM favorites f
      JOIN listings l ON l.id = f.listing_id
      JOIN users u ON u.id = l.seller_id
-     WHERE f.user_id = ?1 AND l.is_active = 1 AND u.is_banned = 0 AND u.deleted_at IS NULL
+     WHERE f.user_id = ?1 AND u.is_banned = 0 AND u.deleted_at IS NULL
+       AND l.is_flagged = 0 AND l.awaiting_payment = 0
+       -- live listings, and sold ones too (shown as "sold" instead of vanishing)
+       AND ((l.status = 'active' AND l.is_active = 1) OR l.status = 'sold')
      ORDER BY f.created_at DESC, f.id DESC`
   ).bind(c.get("userId")).all();
   return c.json(results.map(shapeListing));

@@ -108,6 +108,20 @@ await test("M1", "start: buyer → 201 {conversation_id, message}; text trimmed;
   assert.equal(conv.buyer_id, buyer.id); assert.equal(conv.seller_id, seller.id); assert.equal(conv.listing_id, l.id);
 });
 
+await test("M1b", "sold / hidden / flagged listing: no NEW chat (409); a buyer who already chats about it can carry on", async () => {
+  await resetDb();
+  const seller = await userWithToken("seller"); const buyer = await userWithToken("buyer"); const late = await userWithToken("late");
+  const l = await listingOf(seller);
+  assert.equal((await start(buyer.token, l.id, "Hi")).status, 201);
+  for (const sql of ["UPDATE listings SET status = 'sold', is_active = 0 WHERE id = ?1", "UPDATE listings SET status = 'active', is_active = 0 WHERE id = ?1", "UPDATE listings SET is_active = 1, is_flagged = 1 WHERE id = ?1"]) {
+    await exec(sql, l.id);
+    const r = await start(late.token, l.id, "Still for sale?");
+    assert.equal(r.status, 409, sql); assert.equal(r.body.error, "This item is no longer available.");
+    assert.equal((await start(buyer.token, l.id, "Thanks!")).status, 201, "existing chat carries on");
+  }
+  assert.equal(await count("conversations"), 1);
+});
+
 await test("M2", "start refusals: no login 401; WAITLIST 403; banned sender 401 (sessions revoked); bad/missing listing_id 400; own listing 400; unknown, deleted listing or banned/deleted seller 404; empty, non-text, too long → 400; nothing written", async () => {
   await resetDb();
   const seller = await userWithToken("seller"); const buyer = await userWithToken("buyer");
@@ -148,7 +162,7 @@ await test("M3", "inbox: both sides see it with the expected fields; unread_coun
   assert.equal(inbox.status, 200, inbox.text);
   assert.deepEqual(inbox.body.map((x) => x.id), [c1, c2], "newest activity first");
   const first = inbox.body[0];
-  assert.deepEqual(Object.keys(first).sort(), ["blocked_by_me", "created_at", "id", "last_message", "last_message_at", "listing_id", "listing_title", "other_avatar", "other_created_at", "other_sales", "other_user_id", "other_username", "unread_count"]);
+  assert.deepEqual(Object.keys(first).sort(), ["blocked_by_me", "created_at", "id", "last_message", "last_message_at", "last_message_is_photo", "listing_id", "listing_title", "other_avatar", "other_created_at", "other_sales", "other_user_id", "other_username", "unread_count"]);
   assert.equal(first.listing_title, "Cape"); assert.equal(first.other_user_id, buyer.id); assert.equal(first.other_username, "buyer");
   assert.equal(first.other_avatar, "/api/media/avatar-buyer.webp");
   assert.equal(first.last_message, "still there?"); assert.equal(first.unread_count, 2);
@@ -221,7 +235,7 @@ await test("M6", "photos: own chat upload accepted (with or without text, thumb 
   const att = await one("SELECT message_id FROM message_attachments WHERE image_url = ?1", p2.url);
   assert.equal(att.message_id, photoOnly.body.id, "attachment belongs to the right message");
   const inbox = (await call("GET", "/api/messages/conversations", undefined, seller.token)).body;
-  assert.equal(inbox[0].last_message, "📷 Photo");
+  assert.equal(inbox[0].last_message, "📷 Photo"); assert.equal(inbox[0].last_message_is_photo, true);
   const msgs = (await call("GET", `/api/messages/conversations/${cid}`, undefined, seller.token)).body;
   assert.deepEqual(msgs.map((m) => m.attachments.length), [1, 0, 1]);
   assert.deepEqual(Object.keys(msgs[2].attachments[0]).sort(), ["id", "thumbUrl", "url"]);

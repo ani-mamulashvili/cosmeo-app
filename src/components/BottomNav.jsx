@@ -1,63 +1,27 @@
 import { Link, useLocation } from "wouter";
-import { Home, Compass, PlusCircle, MessageCircle, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "@/hooks/useAuth";
-import { api } from "@/lib/api";
-import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
+import { SETTLE } from "@/lib/motion";
+import { MAIN_NAV, isNavActive } from "@/lib/mainNav";
+import UnreadBadge from "@/components/UnreadBadge";
 
-const POLL_INTERVAL = 30_000;
-
-export default function BottomNav() {
+// Phone tab bar. Its pages come from MAIN_NAV, the same list as the desktop
+// menu. App.jsx decides on which pages it shows (HIDE_BOTTOM_NAV_EXTRA) and
+// passes the unread-messages count (useUnreadMessages, one check for both menus).
+export default function BottomNav({ unread = 0 }) {
   const [location] = useLocation();
   const { t } = useTranslation();
-  const { user } = useAuth();
-  const [unreadCount, setUnreadCount] = useState(0);
-  const timerRef = useRef(null);
-
-  async function fetchUnread() {
-    if (!user) { setUnreadCount(0); return; }
-    try {
-      const convs = await api.messages.conversations();
-      const total = (convs || []).reduce(
-        (sum, c) => sum + (Number(c.unread_count) || 0), 0
-      );
-      setUnreadCount(total);
-    } catch {
-      // Silently ignore — badge just won't update
-    }
-  }
-
-  useEffect(() => {
-    fetchUnread();
-    timerRef.current = setInterval(fetchUnread, POLL_INTERVAL);
-    return () => clearInterval(timerRef.current);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the listed values change (intentional)
-  }, [user]);
-
-  // Clear badge when user navigates to Messages
-  useEffect(() => {
-    if (location === "/messages") setUnreadCount(0);
-  }, [location]);
-
-  const navItems = [
-    { href: "/home",     icon: Home,          labelKey: "home",     testId: "nav-home"     },
-    { href: "/browse",   icon: Compass,       labelKey: "browse",   testId: "nav-browse"   },
-    { href: "/sell",     icon: PlusCircle,    labelKey: "sell",     testId: "nav-sell",    highlight: true },
-    { href: "/messages", icon: MessageCircle, labelKey: "messages", testId: "nav-messages", badge: unreadCount },
-    { href: "/profile",  icon: User,          labelKey: "profile",  testId: "nav-profile"  },
-  ];
-
-  if (location.startsWith("/item/") || location === "/sell") return null;
 
   return (
     <nav
+      data-lang-fade
+      data-testid="bottom-nav"
       className="md:hidden absolute bottom-0 left-0 right-0 z-50 flex h-20 items-center justify-around bg-card/95 px-2 pb-4 backdrop-blur-xl"
       style={{ boxShadow: "0 -4px 24px rgba(93,77,186,0.08)" }}
     >
-      {navItems.map((item) => {
-        const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
+      {MAIN_NAV.map((item) => {
+        const isActive = isNavActive(item.href, location);
         const Icon = item.icon;
 
         if (item.highlight) {
@@ -65,10 +29,11 @@ export default function BottomNav() {
             <Link
               key={item.href}
               href={item.href}
-              className="group relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full btn-signature transition-transform hover:scale-105 active:scale-95 -translate-y-4"
+              className="group relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full btn-signature -top-4"
               data-testid={item.testId}
+              aria-label={t(item.labelKey)}
             >
-              <Icon className="h-6 w-6" />
+              <Icon className="h-6 w-6" aria-hidden="true" />
             </Link>
           );
         }
@@ -78,36 +43,28 @@ export default function BottomNav() {
             key={item.href}
             href={item.href}
             className={cn(
-              "flex cursor-pointer flex-col items-center justify-center gap-1 w-14 transition-colors relative",
+              "group flex cursor-pointer flex-col items-center justify-center gap-1 flex-1 min-w-0 max-w-[72px] transition-colors relative",
               isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
             )}
             data-testid={item.testId}
           >
+            {/* One highlight that slides to the active tab. */}
             {isActive && (
-              <div className="absolute inset-0 bg-primary/10 rounded-xl -z-10 scale-[1.15]" />
+              <motion.div
+                layoutId="bottom-nav-active"
+                transition={SETTLE}
+                className="absolute inset-0 bg-primary/10 rounded-xl -z-10 scale-[1.15]"
+                aria-hidden="true"
+              />
             )}
 
             {/* Icon + optional badge */}
-            <div className="relative">
+            <div className="relative transition-transform duration-200 ease-out group-active:scale-[0.94] group-active:duration-75">
               <Icon className={cn("h-6 w-6 transition-transform", isActive && "scale-110")} />
-
-              <AnimatePresence>
-                {item.badge > 0 && (
-                  <motion.span
-                    key="badge"
-                    initial={{ scale: 0, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0, opacity: 0 }}
-                    transition={{ type: "spring", stiffness: 500, damping: 22 }}
-                    className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center px-1 shadow-[0_2px_8px_rgba(239,68,68,0.5)] leading-none"
-                  >
-                    {item.badge > 99 ? "99+" : item.badge}
-                  </motion.span>
-                )}
-              </AnimatePresence>
+              {item.unread && <UnreadBadge count={unread} className="absolute -top-1.5 -right-1.5" />}
             </div>
 
-            <span className={cn("text-[10px] font-bold transition-opacity", isActive ? "opacity-100" : "opacity-70")}>
+            <span className={cn("max-w-full truncate text-[10px] font-bold transition-opacity", isActive ? "opacity-100" : "opacity-70")}>
               {t(item.labelKey)}
             </span>
           </Link>

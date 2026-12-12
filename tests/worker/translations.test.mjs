@@ -61,6 +61,109 @@ test("T3", "every server message has a Georgian version (src/lib/serverMessages.
   for (const c of PAGE_CODES) assert.equal(translateServerMessage(c, "ka"), c, `${c} must stay a code`);
 });
 
+test("T4", "admin panel: every A(\"…\") text has an English version, and no Georgian is left outside A()", () => {
+  const dictSrc = read("src/pages/admin/adminText.js");
+  const dict = new Set([...dictSrc.matchAll(/^ {2}("(?:[^"\\]|\\.)*"): /gm)].map((m) => JSON.parse(m[1])));
+  const KEY = /\bA\("((?:[^"\\]|\\.)*)"/g;
+  const missing = [], leftover = [];
+  for (const f of walk("src/pages/admin", /\.jsx$/)) {
+    if (f.endsWith("AdminLogin.jsx")) continue; // uses t() like the rest of the site
+    const src = read(f);
+    for (const m of src.matchAll(KEY)) { const k = m[1].replace(/\\"/g, '"'); if (!dict.has(k)) missing.push(`${f}: ${k}`); }
+    src.split(/\r?\n/).forEach((line, i) => {
+      if (/^\s*(\/\/|\{\/\*|\*|\/\*)/.test(line) || line.includes("*/")) return; // comments
+      // Label lists keep plain Georgian strings and pass them through A() where
+      // they render, so a quoted string counts when it has an English entry.
+      const rest = line.replace(KEY, "").replace(/"([^"]*)"/g, (s, inner) => (dict.has(inner) ? '""' : s));
+      if (/[ა-ჿ]/.test(rest)) leftover.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(missing, [], "A() texts without an English entry in adminText.js");
+  assert.deepEqual(leftover, [], "Georgian text not wrapped in A()");
+});
+
+// C10–C16, C25 (phone vs desktop consistency sweep, 10 Dec 2026): one thing,
+// one wording, on every page and in both languages.
+test("T5", "one wording per thing: no duplicate keys, same words for the same meaning, one spelling", () => {
+  // A key written twice: JSON keeps the last one, the first is silently dead (C25).
+  for (const lang of ["en", "ka"]) {
+    const keys = [...read(`src/locales/${lang}/translation.json`).matchAll(/^\s*"([^"]+)":/gm)].map((m) => m[1]);
+    assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), [], `${lang}: keys written twice`);
+  }
+  // Keys that name the same thing must say the same words.
+  const SAME = [
+    ["for sale (C10)", ["typeBuy", "forSale", "saleBadge", "event_for_sale"]],
+    ["for rent (C10)", ["typeRent", "rentals", "rentBadge", "rentLabel", "forRent"]],
+    ["saved items (C12)", ["wishlistLabel", "wl_title"]],
+    ["messages: page title and menu (C14)", ["msg_inbox", "nav_messages_short"]],
+    ["catalog: page title and menu (C14)", ["discover", "browse"]],
+    ["edit profile: button and page title (C14)", ["editProfileSettings", "editProfile"]],
+  ];
+  const differ = [];
+  for (const [what, keys] of SAME) {
+    for (const [lang, dict] of [["en", en], ["ka", ka]]) {
+      const values = [...new Set(keys.map((k) => dict[k]))];
+      if (values.length !== 1) differ.push(`${lang} ${what}: ${keys.map((k) => `${k}="${dict[k]}"`).join(", ")}`);
+    }
+  }
+  assert.deepEqual(differ, []);
+  // One Georgian spelling (in the pages, the admin panel, server messages and emails).
+  const SPELLING = [
+    [/ელ\.ფოსტ|ელ\. ფოსტ|ელფოსტ|(?<![ა-ჰ])e?მეილ|ემეილ/, "write ელ-ფოსტა (C16)"],
+    [/ლინკ/, "write ბმული (polish list #16)"],
+    [/დაგავიწყდათ/, "informal 'you' everywhere: დაგავიწყდა (C15)"],
+    [/დღ(?![ა-ჰ])/, "write დღე in full (polish list #4)"],
+  ];
+  const files = ["src/locales/ka/translation.json", "src/lib/serverMessages.js", ...walk("src/pages/admin", /\.(jsx?|js)$/), ...walk("worker", /\.js$/)];
+  const bad = [];
+  for (const f of files) {
+    read(f).split(/\r?\n/).forEach((line, i) => {
+      for (const [re, rule] of SPELLING) if (re.test(line)) bad.push(`${f}:${i + 1} ${rule}`);
+    });
+  }
+  assert.deepEqual(bad, []);
+});
+
+// C11: the Sell form offered 5 categories while Home showed 7 (two were
+// always empty), and each page named them differently.
+test("T6", "every category the server accepts can be chosen when selling and has one name", () => {
+  const server = read("worker/routes/listings.js").match(/const CATEGORIES = \[([^\]]+)\]/)[1].match(/"([a-z]+)"/g).map((s) => s.slice(1, -1));
+  const shared = read("src/lib/categories.js").match(/export const CATEGORIES = \[([\s\S]*?)\]/)[1];
+  const ids = [...shared.matchAll(/id: "([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids, server, "src/lib/categories.js lists exactly the server's categories, in its order");
+  for (const id of server) {
+    assert.ok(en[`cat_${id}`] && ka[`cat_${id}`], `cat_${id} in en and ka`);
+  }
+  // Home, the Sell form and the item page all use that one list / those names.
+  assert.match(read("src/pages/marketplace/Home.jsx"), /from "@\/lib\/categories"/);
+  assert.match(read("src/pages/marketplace/sell/sellOptions.js"), /from "@\/lib\/categories"/);
+  assert.match(read("src/pages/marketplace/item/ListingDetails.jsx"), /t\(`cat_\$\{listing\.category\}`/);
+  // The catalog's category chips use the same names.
+  const browse = read("src/pages/marketplace/Browse.jsx");
+  assert.ok(!/t\("(costumes|props)"\)/.test(browse), "catalog chips use cat_* names");
+});
+
+// P13: the Safety page and the Terms promised Bronze/Silver/Gold "trust
+// tier" medals that the site never had. Only ratings, review counts and
+// sale counts exist, so no text may promise medals or tiers.
+test("T7", "no text promises trust-tier medals (the site has ratings only)", () => {
+  const bad = [];
+  for (const [lang, dict, re] of [["en", en, /\btiers?\b|medal|bronze/i], ["ka", ka, /სანდოობის დონ|მედალ|ბრინჯაო/]]) {
+    for (const [k, v] of Object.entries(dict)) if (re.test(v)) bad.push(`${lang}.${k}: ${v.slice(0, 60)}`);
+  }
+  assert.deepEqual(bad, [], "texts mentioning medals or trust tiers");
+  assert.ok(!/tos_safety_trust_/.test(read("src/pages/info/TermsAndSafety.jsx")), "the Trust Tiers box is gone");
+});
+
+// P3 (owner's decision): no "new seller" label. A seller without reviews
+// shows no star row, the same as on listing cards; "New member" stays.
+test("T8", "no \"new seller\" label anywhere", () => {
+  assert.equal(en.newSeller, undefined, "en.newSeller removed");
+  assert.equal(ka.newSeller, undefined, "ka.newSeller removed");
+  const found = walk("src", /\.jsx$/).filter((f) => /newSeller|ახალი გამყიდველი/.test(read(f)));
+  assert.deepEqual(found, [], "pages still using the new-seller label");
+});
+
 const passed = results.filter(Boolean).length;
 console.log(`\nTranslation tests: ${passed} passed, ${results.length - passed} failed (of ${results.length})`);
 process.exit(passed === results.length ? 0 : 1);

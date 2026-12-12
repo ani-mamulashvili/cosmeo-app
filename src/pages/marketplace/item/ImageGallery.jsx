@@ -10,7 +10,9 @@ import { getThumbUrl } from "@/lib/imageUtils";
 // ── Image Gallery — contained aspect-ratio hero + click-through thumbnails ──
 // Never full page height: the main frame is capped by an aspect ratio, and
 // thumbnails live below/beside it so a multi-photo listing never forces a
-// giant scroll before any info is visible.
+// giant scroll before any info is visible. Phones and tablets (one column):
+// 4:3 and smaller thumbnails, so the title, price and button still fit on the
+// first screen (P7); computers: a tall 4:5 photo beside the card.
 export function ImageGallery({ images, title, isSold }) {
   const { t } = useTranslation();
   const [active, setActive] = useState(0);
@@ -21,7 +23,7 @@ export function ImageGallery({ images, title, isSold }) {
 
   return (
     <div>
-      <div className="relative w-full aspect-square sm:aspect-[4/5] rounded-3xl overflow-hidden bg-muted card-shadow">
+      <div className="relative w-full aspect-[4/3] lg:aspect-[4/5] rounded-3xl overflow-hidden bg-muted card-shadow">
         <AnimatePresence mode="wait">
           {activeSrc ? (
             <motion.img
@@ -63,8 +65,9 @@ export function ImageGallery({ images, title, isSold }) {
               key={src + i}
               type="button"
               onClick={() => setActive(i)}
-              aria-label={`${title} photo ${i + 1}`}
-              className={`relative shrink-0 h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem] rounded-2xl overflow-hidden transition-all ${
+              aria-label={t("gallery_photo_n", { title, n: i + 1 })}
+              aria-pressed={i === active}
+              className={`relative shrink-0 h-12 w-12 lg:h-[4.5rem] lg:w-[4.5rem] rounded-2xl overflow-hidden transition-all ${
                 i === active
                   ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
                   : "opacity-60 hover:opacity-100"

@@ -260,7 +260,8 @@ export default function AdminLogin() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70"
+              aria-label={showPassword ? t("a11y_hide_password") : t("a11y_show_password")}
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 h-10 w-10 flex items-center justify-center transition-opacity hover:opacity-70"
                     style={{ color: isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -273,7 +274,7 @@ export default function AdminLogin() {
                 type="submit"
                 disabled={loading}
                 data-testid="btn-login-submit"
-                className="relative w-full overflow-hidden rounded-2xl py-4 text-[14px] font-black btn-signature transition-all disabled:opacity-70 active:scale-[0.98] mt-1"
+                className="relative w-full overflow-hidden rounded-2xl py-4 text-[14px] font-black btn-signature transition-all disabled:opacity-70 active:scale-[0.985] mt-1"
               >
                 {/* Shimmer */}
                 {!loading && (

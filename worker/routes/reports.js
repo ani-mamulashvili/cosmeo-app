@@ -26,6 +26,9 @@ export const VALID_REASONS = [
   "report_reason_other",
 ];
 const REPORTS_PER_HOUR = 20;
+// Open reports from this many different members hide a listing until a
+// moderator approves (unhides) or deletes it in the admin dashboard.
+export const AUTO_HIDE_REPORTS = 3;
 const HOUR = 60 * 60 * 1000;
 
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
@@ -99,18 +102,26 @@ reports.post("/", async (c) => {
   if (dupe) return c.json({ error: "You already have an open report for this target" }, 409);
 
   // The duplicate check is repeated INSIDE the insert, so a double-clicked
-  // "Report" can't file two identical open reports.
-  const row = await first(
-    db,
-    `INSERT INTO reports (reporter_id, reported_user_id, listing_id, conversation_id, reason, detail)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6
-     WHERE NOT EXISTS (
-       SELECT 1 FROM reports
-       WHERE reporter_id = ?1 AND status = 'open'
-         AND ((?2 IS NOT NULL AND reported_user_id = ?2) OR (?3 IS NOT NULL AND listing_id = ?3)))
-     RETURNING id, status, created_at`,
-    me, reportedUserId, listingId, conversationId, reason, detail
-  );
+  // "Report" can't file two identical open reports. In the same transaction,
+  // a listing reported by AUTO_HIDE_REPORTS different members (open reports)
+  // is hidden from the catalog until a moderator looks at it (is_flagged).
+  const [inserted] = await db.batch([
+    db.prepare(
+      `INSERT INTO reports (reporter_id, reported_user_id, listing_id, conversation_id, reason, detail)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6
+       WHERE NOT EXISTS (
+         SELECT 1 FROM reports
+         WHERE reporter_id = ?1 AND status = 'open'
+           AND ((?2 IS NOT NULL AND reported_user_id = ?2) OR (?3 IS NOT NULL AND listing_id = ?3)))
+       RETURNING id, status, created_at`
+    ).bind(me, reportedUserId, listingId, conversationId, reason, detail),
+    db.prepare(
+      `UPDATE listings SET is_flagged = 1
+       WHERE ?1 IS NOT NULL AND id = ?1 AND is_flagged = 0 AND status <> 'deleted'
+         AND (SELECT count(DISTINCT reporter_id) FROM reports WHERE listing_id = ?1 AND status = 'open') >= ?2`
+    ).bind(listingId, AUTO_HIDE_REPORTS),
+  ]);
+  const row = inserted.results?.[0];
   if (!row) return c.json({ error: "You already have an open report for this target" }, 409);
   return c.json(row, 201);
 });

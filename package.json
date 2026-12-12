@@ -13,7 +13,17 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:worker": "node tests/worker/run-all.mjs",
-    "lint": "eslint ."
+    "test-site": "node scripts/test-site.mjs",
+    "test:e2e": "playwright test",
+    "lint": "eslint . --max-warnings 0",
+    "verify": "node scripts/verify.mjs",
+    "test:migrations": "node tests/worker/migrations.test.mjs",
+    "audit": "node scripts/audit-check.mjs",
+    "impact": "node scripts/impact.mjs",
+    "protection": "node tests/protection/check.mjs",
+    "secrets": "node scripts/secret-scan.mjs",
+    "faults": "node tests/faults/fault-check.mjs",
+    "hooks:install": "git config core.hooksPath scripts/hooks"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -37,6 +47,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.1",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.5.2",
     "eslint": "^9.39.5",

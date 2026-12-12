@@ -1,5 +1,33 @@
-/* Fonts (Nunito + Noto Sans Georgian, and Fredoka for big headlines only)
-   are linked in index.html so they start loading immediately. */
+/* Body fonts, served from our own site (/fonts), not Google Fonts: one less
+   outside connection on every page load. index.html preloads the two files
+   almost every page needs. Variable fonts: one file covers every weight.
+   Nunito for Latin letters, Noto Sans Georgian for Georgian (SIL Open Font
+   License, public/fonts/OFL-*.txt). Copied from Google Fonts on 27 Nov 2026. */
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/nunito-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Noto Sans Georgian';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/noto-sans-georgian.woff2') format('woff2');
+  unicode-range: U+0589, U+10A0-10FF, U+1C90-1CBA, U+1CBD-1CBF, U+205A, U+2D00-2D2F, U+2E31;
+}
+
 /* Display font for big headlines only (.type-display): Fredoka for Latin
    letters, Noto Sans Georgian ExtraBold for Georgian, served from /fonts
    under their own family name so normal headings keep their weights.
@@ -426,6 +454,24 @@
 .type-heading { font-size: 1.125rem;  line-height: 1.3;  font-weight: 800; } /* 18px */
 .type-body    { font-size: 0.9375rem; line-height: 1.5;  font-weight: 500; } /* 15px */
 .type-caption { font-size: 0.78rem;   line-height: 1.4;  font-weight: 600; } /* 12.5px */
+
+/* ── Page layout: one rule for every member page (C8, C20) ──────────────
+   page-header      the sticky bar at the top of a page: the same look and
+                    spacing everywhere. On computers it sticks just BELOW the
+                    fixed top menu (64px) instead of sliding under it.
+   page-col-wide    pages of cards (catalog, events, saved items): 1152px
+   page-col-narrow  everything else (messages, chat, profile, forms): 768px
+   A page uses the same column for its header and its content, so the title
+   lines up with what is under it. Phones: no effect (full width).
+   A page's own extra classes still win (utilities come after components).
+   From md up the header has no side padding of its own: its column has it,
+   exactly like the content's column, so the two line up at every width
+   (with both, tablets had the title 16px right of the content). */
+.page-header {
+  @apply sticky top-0 md:top-16 z-30 bg-card/95 backdrop-blur-xl px-4 md:px-0 pt-12 pb-4 md:pt-6 rounded-b-3xl shadow-sm;
+}
+.page-col-wide   { @apply md:mx-auto md:w-full md:max-w-6xl md:px-4; }
+.page-col-narrow { @apply md:mx-auto md:w-full md:max-w-3xl md:px-4; }
 }
 
 /* ── Pastel gradient ─────────────────────────────────────────────────────

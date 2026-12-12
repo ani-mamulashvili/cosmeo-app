@@ -1,5 +1,6 @@
 // Sell form: the frame around the three steps (header, step switching, the
 // Next button and the success screen). Data and logic live in useSellForm.js.
+import { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, ChevronLeft, ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,18 @@ import { PriceStep } from "./PriceStep";
 export function SellForm({ editId = null, extra = false, initialEventId = null }) {
   const form = useSellForm({ editId, extra, initialEventId });
   const {
-    setLocation, t, step, direction, success, isUploading, STEP_LABELS, goNext, goBack, loadingEdit,
+    t, step, direction, success, isUploading, STEP_LABELS, goNext, goBack, leaveForm, loadingEdit,
   } = form;
+
+  // Each step starts at the top (the next step's heading was hidden under the
+  // header when the previous step had been scrolled down). Phones scroll the
+  // step area or the app frame; computers scroll the page itself.
+  const stepAreaRef = useRef(null);
+  useEffect(() => {
+    if (stepAreaRef.current) stepAreaRef.current.scrollTop = 0;
+    document.querySelectorAll("[data-scroll-container]").forEach((el) => { el.scrollTop = 0; });
+    window.scrollTo({ top: 0 });
+  }, [step]);
 
   if (loadingEdit) {
     return (
@@ -60,11 +71,12 @@ export function SellForm({ editId = null, extra = false, initialEventId = null }
     <div className="flex flex-col h-full bg-background">
 
       {/* ── Sticky header ──────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-11 pb-4 px-5 border-b border-border/20">
-        <div className="md:max-w-2xl md:mx-auto">
+      <div className="page-header" data-page-header>
+        <div className="page-col-narrow">
         <div className="flex items-center gap-3 mb-4">
           <button
-            onClick={step > 0 ? goBack : () => { window.history.length > 1 ? window.history.back() : setLocation("/"); }}
+            onClick={step > 0 ? goBack : leaveForm}
+            aria-label={t("goBack")}
             className="h-11 w-11 rounded-full bg-muted flex items-center justify-center shrink-0 hover:bg-muted/70 transition-colors"
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
@@ -87,7 +99,7 @@ export function SellForm({ editId = null, extra = false, initialEventId = null }
       </div>
 
       {/* ── Animated step content ──────────────────────────────────────── */}
-      <div className="flex-1 overflow-y-auto no-scrollbar">
+      <div ref={stepAreaRef} className="flex-1 overflow-y-auto no-scrollbar">
         <AnimatePresence mode="wait" custom={direction}>
           <motion.div
             key={step}
@@ -96,7 +108,7 @@ export function SellForm({ editId = null, extra = false, initialEventId = null }
             initial="enter"
             animate="center"
             exit="exit"
-            className="p-5 pb-36 flex flex-col gap-5 md:max-w-2xl md:mx-auto md:w-full"
+            className="p-4 pb-36 flex flex-col gap-5 page-col-narrow"
           >
 
             {/* ══ STEP 0: Category + Photos ══════════════════════════════ */}
@@ -115,7 +127,7 @@ export function SellForm({ editId = null, extra = false, initialEventId = null }
       {/* ── Sticky bottom Next button (steps 0 & 1) ──────────────────── */}
       {step < 2 && (
         <div className="sticky bottom-0 left-0 right-0 z-30 p-5 bg-gradient-to-t from-background via-background/95 to-transparent pt-10">
-          <motion.div whileTap={{ scale: 0.97 }}>
+          <motion.div>
             <Button
               type="button"
               onClick={goNext}

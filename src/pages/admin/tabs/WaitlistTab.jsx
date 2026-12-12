@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { Star, RefreshCw, Mail, TrendingUp } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtDate } from "@/pages/admin/adminUi";
+import { A } from "@/pages/admin/adminText";
 
 export function WaitlistTab() {
   const [rows, setRows]       = useState([]);
@@ -55,13 +56,13 @@ export function WaitlistTab() {
             <TrendingUp size={18} className="text-white" />
           </div>
           <div>
-            <h2 className="text-[17px] font-black text-foreground leading-tight">მოლოდინის სია</h2>
-            <p className="text-[12px] text-muted-foreground font-medium">გაშვებამდე დარეგისტრირებულები</p>
+            <h2 className="text-[17px] font-black text-foreground leading-tight">{A("მოლოდინის სია")}</h2>
+            <p className="text-[12px] text-muted-foreground font-medium">{A("გაშვებამდე დარეგისტრირებულები")}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-2 rounded-2xl bg-card border border-lavender dark:border-lavender/60 px-4 py-2.5 shadow-sm">
-            <span className="text-[11px] font-bold text-lavender-ink uppercase tracking-wide">სულ გამომწერი</span>
+            <span className="text-[11px] font-bold text-lavender-ink uppercase tracking-wide">{A("სულ გამომწერი")}</span>
             <span className="text-[22px] font-black text-lavender-ink leading-none tabular-nums">
               {loading ? "—" : rows.length}
             </span>
@@ -69,7 +70,7 @@ export function WaitlistTab() {
           <button
             onClick={fetchWaitlist}
             disabled={loading}
-            className="h-10 w-10 rounded-xl border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-lavender transition-all disabled:opacity-50 active:scale-95"
+            className="h-10 w-10 rounded-xl border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-lavender transition-all disabled:opacity-50 active:scale-[0.985]"
           >
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           </button>
@@ -90,15 +91,15 @@ export function WaitlistTab() {
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-2 text-muted-foreground">
             <Mail size={28} className="opacity-30" />
-            <p className="text-[13px] font-medium">ჯერ არავინ დარეგისტრირებულა.</p>
+            <p className="text-[13px] font-medium">{A("ჯერ არავინ დარეგისტრირებულა.")}</p>
           </div>
         ) : (
           <>
             {/* Table header */}
             <div className="grid grid-cols-[1fr_auto_auto] gap-4 px-5 py-3 border-b border-border bg-muted/40">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">ელ-ფოსტა</span>
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right">თარიღი</span>
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right">მოქმედება</span>
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{A("ელ-ფოსტა")}</span>
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right">{A("თარიღი")}</span>
+              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider text-right">{A("მოქმედება")}</span>
             </div>
 
             {/* Rows */}
@@ -136,19 +137,19 @@ export function WaitlistTab() {
                       {!row.vip_invited && (
                         row.link_sent ? (
                           <span className="text-[11px] font-semibold text-slate-400 bg-slate-100 border border-slate-200 dark:bg-slate-800 dark:text-slate-500 dark:border-slate-700 rounded-lg px-2.5 py-1 whitespace-nowrap">
-                            გაგზავნილია ✓
+                            {A("გაგზავნილია ✓")}
                           </span>
                         ) : (
                           <button
                             onClick={() => handleSendLink(row)}
                             disabled={!!busy}
-                            className="flex items-center gap-1 text-[11.5px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:border-slate-700 rounded-lg px-2.5 py-1 transition-all disabled:opacity-50 active:scale-95 whitespace-nowrap"
+                            className="flex items-center gap-1 text-[11.5px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:border-slate-700 rounded-lg px-2.5 py-1 transition-all disabled:opacity-50 active:scale-[0.985] whitespace-nowrap"
                           >
                             {linkBusy
                               ? <span className="h-3 w-3 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" />
                               : <Mail size={11} />
                             }
-                            ბმულის გაგზავნა
+                            {A("ბმულის გაგზავნა")}
                           </button>
                         )
                       )}
@@ -165,13 +166,13 @@ export function WaitlistTab() {
                         <button
                           onClick={() => handleVipInvite(row)}
                           disabled={!!busy}
-                          className="flex items-center gap-1 text-[11.5px] font-bold text-white bg-gradient-to-r from-lavender to-lavender hover:opacity-90 rounded-lg px-2.5 py-1 shadow-sm shadow-lavender transition-all disabled:opacity-50 active:scale-95 whitespace-nowrap"
+                          className="flex items-center gap-1 text-[11.5px] font-bold text-white bg-gradient-to-r from-lavender to-lavender hover:opacity-90 rounded-lg px-2.5 py-1 shadow-sm shadow-lavender transition-all disabled:opacity-50 active:scale-[0.985] whitespace-nowrap"
                         >
                           {vipBusy
                             ? <span className="h-3 w-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
                             : <Star size={11} />
                           }
-                          VIP მოწვევა
+                          {A("VIP მოწვევა")}
                         </button>
                       )}
                     </div>

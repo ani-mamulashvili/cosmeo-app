@@ -1,10 +1,12 @@
 import ListingCard from "@/components/ListingCard";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { useGoBack } from "@/hooks/useGoBack";
 import { Heart, Search, X, ChevronLeft } from "lucide-react";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
-import { Link, useLocation } from "wouter";
-import HeaderControls from "@/components/HeaderControls";
+import { Link } from "wouter";
+import ListingCardSkeleton from "@/components/ListingCardSkeleton";
 import { useTranslation } from "react-i18next";
 
 export default function Wishlist() {
@@ -12,7 +14,7 @@ export default function Wishlist() {
   const [wishlist, setWishlist] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [, setLocation] = useLocation();
+  const goBackOrLeave = useGoBack("/profile");
 
   useEffect(() => {
     api.favorites.list()
@@ -35,12 +37,13 @@ export default function Wishlist() {
     <div className="flex flex-col h-full bg-background">
 
       {/* Sticky Header */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 pb-4 px-4 rounded-b-3xl shadow-sm">
+      <div className="page-header" data-page-header>
+       <div className="page-col-wide">
         <div className="flex items-center gap-3 max-[399px]:gap-2 mb-4">
           <button
             type="button"
-            onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/")}
-            className="h-11 w-11 max-[399px]:h-9 max-[399px]:w-9 max-[439px]:hidden rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
+            onClick={goBackOrLeave}
+            className="h-11 w-11 max-[399px]:h-9 max-[399px]:w-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
             aria-label={t("wl_back")}
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
@@ -51,7 +54,7 @@ export default function Wishlist() {
               {loading ? "…" : t("wl_count", { count: wishlist.length })}
             </p>
           </div>
-          <HeaderControls />
+          <span className="md:hidden"><LanguageSwitcher /></span>
         </div>
 
         {/* Search — only shown when there are items */}
@@ -80,14 +83,15 @@ export default function Wishlist() {
             </AnimatePresence>
           </div>
         )}
+       </div>
       </div>
 
       {/* Content */}
-      <div className="flex-1 p-4 pt-6 pb-24">
+      <div className="flex-1 p-4 pt-6 pb-24 page-col-wide">
         {loading ? (
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="aspect-[3/4] w-full bg-muted rounded-3xl animate-pulse" />
+              <ListingCardSkeleton key={i} />
             ))}
           </div>
         ) : wishlist.length === 0 ? (
@@ -133,7 +137,7 @@ export default function Wishlist() {
           <AnimatePresence mode="popLayout">
             <motion.div
               key={search}
-              className="grid grid-cols-2 gap-4"
+              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"
             >
               {filtered.map((listing, i) => (
                 <motion.div

@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { useTranslation } from "react-i18next";
+import { A } from "@/pages/admin/adminText";
+import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, Users, Package, Flag, LayoutGrid, Mail, CalendarDays } from "lucide-react";
+import { ShieldCheck, Users, Package, Flag, LayoutGrid, Mail, CalendarDays, Ticket, ChevronLeft } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
@@ -11,25 +14,28 @@ import { UsersTab } from "@/pages/admin/tabs/UsersTab";
 import { QuickModerationTab } from "@/pages/admin/tabs/QuickModerationTab";
 import { ReportsTab } from "@/pages/admin/tabs/ReportsTab";
 import { WaitlistTab } from "@/pages/admin/tabs/WaitlistTab";
+import { InvitesTab } from "@/pages/admin/tabs/InvitesTab";
 import { EventsTab } from "@/pages/admin/tabs/EventsTab";
 
 const TABS = [
   { id: "overview",  label: "მიმოხილვა",     icon: LayoutGrid },
   { id: "listings",  label: "განცხადებები",  icon: Package },
   { id: "users",     label: "მომხმარებლები", icon: Users },
-  { id: "reports",   label: "საჩივრები",     icon: Flag },
+  { id: "reports",   label: "რეპორტები",     icon: Flag },
   { id: "events",    label: "ივენთები",      icon: CalendarDays },
   { id: "waitlist",  label: "მოლოდინის სია", icon: Mail },
+  { id: "invites",   label: "მოწვევები",     icon: Ticket },
 ];
 
 // Tabs whose admin API routes run on the Cloudflare backend. Any tab not in
 // this set shows "Coming soon" instead of failing requests.
-const PORTED_TABS = new Set(["overview", "listings", "users", "reports", "events", "waitlist"]);
+const PORTED_TABS = new Set(["overview", "listings", "users", "reports", "events", "waitlist", "invites"]);
 
 export default function AdminDashboard() {
   const { user, loading, isAdminSession, logout } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { t } = useTranslation(); // also re-renders the whole panel when the language changes (texts come from A())
   const [tab, setTab] = useState("overview");
   const [stats, setStats] = useState(null);
   const allowed = Boolean(user?.is_admin && isAdminSession);
@@ -53,13 +59,25 @@ export default function AdminDashboard() {
       {/* ── Header ── */}
       <div className="sticky top-0 md:top-16 z-30 bg-card/95 backdrop-blur-xl border-b border-border px-4 md:px-8 py-5">
         <div className="max-w-5xl mx-auto flex items-center gap-3">
+          {/* Phones have no menu on this page: this arrow is the way out, to the
+              profile, where the panel is opened (C3). Computers have the top menu.
+              Not "history back": that could return to the admin sign-in gate. */}
+          <Link
+            href="/profile"
+            aria-label={t("goBack")}
+            data-testid="admin-back"
+            className="md:hidden h-11 w-11 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
+          >
+            <ChevronLeft className="h-5 w-5 text-foreground" />
+          </Link>
           <div className="h-11 w-11 rounded-2xl btn-lavender flex items-center justify-center shrink-0">
             <ShieldCheck size={20} className="text-white" />
           </div>
           <div className="flex-1">
-            <h1 className="text-[19px] font-black text-foreground tracking-tight">მართვის პანელი</h1>
-            <p className="text-[12px] text-muted-foreground font-medium">გამარჯობა, ადმინ!</p>
+            <h1 className="text-[19px] font-black text-foreground tracking-tight">{A("მართვის პანელი")}</h1>
+            <p className="text-[12px] text-muted-foreground font-medium">{A("გამარჯობა, ადმინ!")}</p>
           </div>
+          <span className="md:hidden"><LanguageSwitcher /></span>
           {/* Ends this admin session and every other session of the account. */}
           <button
             type="button"
@@ -67,7 +85,7 @@ export default function AdminDashboard() {
             data-testid="admin-logout"
             className="rounded-xl border border-border px-3 py-2 text-[12.5px] font-bold text-muted-foreground transition-colors hover:text-foreground"
           >
-            გამოსვლა
+            {A("გამოსვლა")}
           </button>
         </div>
       </div>
@@ -78,20 +96,20 @@ export default function AdminDashboard() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <KpiCard
             icon={<Users size={20} className="text-white" />}
-            label="ქართველი კრეატორები"
+            label={A("ქართველი კრეატორები")}
             value={stats ? stats.totalUsers : "—"}
             gradient="bg-gradient-to-br from-lavender to-lavender"
           />
           <KpiCard
             icon={<Package size={20} className="text-white" />}
-            label="აქტიური განცხადებები"
+            label={A("აქტიური განცხადებები")}
             value={stats ? stats.activeListings : "—"}
             gradient="bg-gradient-to-br from-info to-info"
             delay={0.05}
           />
           <KpiCard
             icon={<Flag size={20} className="text-white" />}
-            label="საეჭვო განცხადებები"
+            label={A("ღია რეპორტები")}
             value={stats ? stats.openReports : "—"}
             gradient="bg-gradient-to-br from-blush to-blush"
             delay={0.1}
@@ -110,7 +128,7 @@ export default function AdminDashboard() {
               }`}
             >
               <Icon size={14} />
-              {label}
+              {A(label)}
             </button>
           ))}
         </div>
@@ -125,6 +143,7 @@ export default function AdminDashboard() {
             {PORTED_TABS.has(tab) && tab === "reports"   && <ReportsTab />}
             {PORTED_TABS.has(tab) && tab === "events"    && <EventsTab toast={toast} />}
             {PORTED_TABS.has(tab) && tab === "waitlist"  && <WaitlistTab />}
+            {PORTED_TABS.has(tab) && tab === "invites"   && <InvitesTab toast={toast} />}
           </motion.div>
         </AnimatePresence>
 

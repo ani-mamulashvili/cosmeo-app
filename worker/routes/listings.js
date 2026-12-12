@@ -14,8 +14,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { validateListingTitle } from "../../shared/titleValidation.js";
-import { bool } from "../lib/db.js";
-import { IMAGES_SQL, FAVORITED_COUNT_SQL, shapeListing, likePattern, UPLOAD_KEY_RE } from "../lib/listings.js";
+import { hasTooManyDecimals } from "../../shared/price.js";
+import { bool, salesCountSql } from "../lib/db.js";
+import { viewerIsAdmin } from "../middleware/auth.js";
+import { IMAGES_SQL, FAVORITED_COUNT_SQL, shapeListing, containsSql, UPLOAD_KEY_RE } from "../lib/listings.js";
 import { mediaKeyFromUrl, deleteMediaUrl } from "../lib/media.js";
 import { MAX_IMAGES_PER_LISTING } from "./upload.js";
 import { notBlockedBy } from "../lib/blocks.js";
@@ -33,6 +35,8 @@ const DELIVERY_METHODS = ["pickup", "shipping", "both"];
 const INCLUDED_ITEM_OPTIONS = ["costume", "wig", "shoes", "props", "armor", "accessories", "other"];
 const CATEGORIES = ["outfit", "wig", "shoes", "prop", "crafting", "accessories", "collectibles"];
 const MONEY_MAX = 1_000_000;
+// P17: at most two decimals (lari and tetri); the sell form checks the same.
+const TWO_DECIMALS = [(v) => v == null || !hasTooManyDecimals(v), "Prices can have at most 2 decimal places"];
 
 // Same rules and messages as the old server (zod), plus upper bounds on free
 // text so one request can't store megabytes.
@@ -45,15 +49,15 @@ const createListingSchema = z.object({
   category: z.enum(CATEGORIES, { errorMap: () => ({ message: "Select a valid category" }) }),
   is_for_sale: z.boolean(),
   is_for_rent: z.boolean(),
-  price: z.number().positive("Sale price must be greater than 0").max(MONEY_MAX).nullable().optional(),
-  rent_price: z.number().positive("Rental price must be greater than 0").max(MONEY_MAX).nullable().optional(),
+  price: z.number().positive("Sale price must be greater than 0").max(MONEY_MAX).nullable().optional().refine(...TWO_DECIMALS),
+  rent_price: z.number().positive("Rental price must be greater than 0").max(MONEY_MAX).nullable().optional().refine(...TWO_DECIMALS),
   fandom: z.string().max(100, "Fandom must be 100 characters or fewer").optional().default(""),
   brand: z.string().max(255, "Brand must be 255 characters or fewer").optional().default(""),
   size: z.string().max(50).optional().default(""),
   condition: z.string().max(50).optional().default(""),
   location: z.string().max(150, "Location must be 150 characters or fewer").optional().default(""),
   images: z.array(z.string().max(300)).min(1, "At least one image is required").max(MAX_IMAGES_PER_LISTING, `Maximum ${MAX_IMAGES_PER_LISTING} images per listing`),
-  deposit_amount: z.number().positive("Security deposit must be greater than 0").max(MONEY_MAX).nullable().optional(),
+  deposit_amount: z.number().positive("Security deposit must be greater than 0").max(MONEY_MAX).nullable().optional().refine(...TWO_DECIMALS),
   rental_duration: z.enum(RENTAL_DURATIONS).nullable().optional(),
   rental_duration_custom: z.string().max(100).optional().default(""),
   height_range: z.string().max(100).optional().default(""),
@@ -82,6 +86,10 @@ const FILTER_SIZES = ["XS", "S", "M", "L", "XL", "2XL"];
 const listings = new Hono();
 
 // ── helpers ──────────────────────────────────────────────────────────────────
+
+// "Did the viewer (?n) heart listing l?" as a 0/1 column named is_favorited.
+const isFavoritedSql = (param) =>
+  `EXISTS (SELECT 1 FROM favorites fv WHERE fv.user_id = ?${param} AND fv.listing_id = l.id) AS is_favorited`;
 
 const parseId = (raw) => (/^\d{1,15}$/.test(raw || "") && Number(raw) > 0 ? Number(raw) : null);
 
@@ -116,18 +124,19 @@ async function isAdminUser(db, userId) {
 
 // ── browsing ─────────────────────────────────────────────────────────────────
 
-// GET /api/listings?search&category&filter&size&brand&ships&event&sort&limit&offset
+// GET /api/listings?search&category&filter&size&brand&city&max_price&ships&event&sort&limit&offset
 listings.get("/", async (c) => {
   const search = (c.req.query("search") || "").trim().slice(0, 100);
   const category = c.req.query("category") || "";
   const filter = c.req.query("filter") || "";
   const { limit, offset } = paging(c);
-  const where = ["l.is_active = 1", "l.status = 'active'", SELLER_VISIBLE];
+  // Listings hidden by moderation (is_flagged) never show in the catalog.
+  const where = ["l.is_active = 1", "l.status = 'active'", "l.is_flagged = 0", SELLER_VISIBLE];
   const params = [];
   if (search) {
-    params.push(likePattern(search));
+    params.push(search);
     const p = `?${params.length}`;
-    where.push(`(l.title LIKE ${p} ESCAPE '\\' OR l.fandom LIKE ${p} ESCAPE '\\' OR l.description LIKE ${p} ESCAPE '\\')`);
+    where.push(`(${containsSql("l.title", p)} OR ${containsSql("l.fandom", p)} OR ${containsSql("l.description", p)})`);
   }
   if (category) { params.push(category.slice(0, 50)); where.push(`l.category = ?${params.length}`); }
   // Listings of members the viewer blocked are hidden from them.
@@ -139,9 +148,22 @@ listings.get("/", async (c) => {
   if (FILTER_SIZES.includes(size)) { params.push(size); where.push(`l.size = ?${params.length}`); }
   const brand = (c.req.query("brand") || "").slice(0, 50);
   if (/^[a-z_]+$/.test(brand)) { params.push(brand); where.push(`l.brand = ?${params.length}`); }
+  // City and maximum price (the catalog's filter sheet). Done here, not in the
+  // browser, so they apply to every listing and not just the loaded page. The
+  // city is the listing's own; the seller's profile city only when it has none.
+  const city = (c.req.query("city") || "").trim().slice(0, 100);
+  if (city) {
+    params.push(city);
+    where.push(`lower(coalesce(nullif(trim(l.location), ''), u.location, '')) = lower(?${params.length})`);
+  }
+  const maxPrice = Number(c.req.query("max_price"));
+  if (c.req.query("max_price") && Number.isFinite(maxPrice) && maxPrice >= 0) {
+    params.push(Math.min(maxPrice, MONEY_MAX));
+    where.push(`coalesce(l.price, l.rent_price, 0) <= ?${params.length}`);
+  }
   // Listings tagged for one event (the event page).
   const eventId = parseId(c.req.query("event"));
-  if (eventId) { params.push(eventId); where.push(`l.event_id = ?${params.length}`, "l.is_flagged = 0"); }
+  if (eventId) { params.push(eventId); where.push(`l.event_id = ?${params.length}`); }
   // Browse sends "rentals" / "sale" / "under50"; old display values still accepted.
   if (filter === "rentals" || filter === "Rentals") where.push("l.is_for_rent = 1");
   else if (filter === "sale" || filter === "For Sale") where.push("l.is_for_sale = 1");
@@ -153,13 +175,17 @@ listings.get("/", async (c) => {
   const order = sort === "price_asc" ? `${PRICE} ASC, l.id DESC`
     : sort === "price_desc" ? `${PRICE} DESC, l.id DESC`
     : `${IS_BOOSTED_SQL} DESC, l.is_featured DESC, l.created_at DESC, l.id DESC`;
+  // Has the viewer hearted each listing? (so the card's heart shows filled)
+  params.push(c.get("userId") ?? 0);
+  const viewerParam = params.length;
   params.push(limit, offset);
   const rows = await all(c.env.DB,
     `SELECT l.*,
             u.username AS seller_username, u.avatar_url AS seller_avatar, u.rating AS seller_rating,
             u.review_count AS seller_review_count, u.location AS seller_location,
             u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
-            ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted
+            ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted,
+            ${isFavoritedSql(viewerParam)}
      FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE ${where.join(" AND ")}
      ORDER BY ${order}
@@ -185,11 +211,12 @@ listings.get("/user/:userId", async (c) => {
   if (!sellerId) return c.json([]);
   const self = sellerId === c.get("userId");
   const rows = await all(c.env.DB,
-    `SELECT l.*, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type, ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}
+    `SELECT l.*, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type, ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL},
+            ${isFavoritedSql(2)}
      FROM listings l JOIN users u ON u.id = l.seller_id
      WHERE l.seller_id = ?1 AND l.status <> 'deleted'
        ${self ? "" : `AND ${SELLER_VISIBLE} AND l.is_flagged = 0 AND (l.status = 'sold' OR l.is_active = 1)`}
-     ORDER BY l.created_at DESC, l.id DESC`, sellerId);
+     ORDER BY l.created_at DESC, l.id DESC`, sellerId, c.get("userId") ?? 0);
   return c.json(rows.map(shapeListing));
 });
 
@@ -217,7 +244,7 @@ listings.get("/:id", async (c) => {
   const row = await first(db,
     `SELECT l.*,
             u.username AS seller_username, u.avatar_url AS seller_avatar, u.rating AS seller_rating,
-            u.review_count AS seller_review_count, u.bio AS seller_bio, u.sales_count AS seller_sales, u.created_at AS seller_created_at,
+            u.review_count AS seller_review_count, u.bio AS seller_bio, ${salesCountSql("u")} AS seller_sales, u.created_at AS seller_created_at,
             u.location AS seller_location, u.is_verified AS seller_is_verified, u.account_type AS seller_account_type,
             u.is_banned AS seller_is_banned, u.deleted_at AS seller_deleted_at,
             ${IMAGES_SQL}, ${FAVORITED_COUNT_SQL}, ${IS_BOOSTED_SQL} AS is_boosted,
@@ -227,17 +254,34 @@ listings.get("/:id", async (c) => {
      LEFT JOIN events ev ON ev.id = l.event_id
      WHERE l.id = ?1 AND l.status <> 'deleted'`, id, userId ?? 0);
   if (!row) return c.json({ error: "Listing not found" }, 404);
-  // A listing waiting to be paid for is only visible to its seller.
-  if (bool(row.awaiting_payment) && row.seller_id !== userId) return c.json({ error: "Listing not found" }, 404);
-  // A suspended (or deleted) seller's listing is only visible to that seller.
-  if ((bool(row.seller_is_banned) || row.seller_deleted_at) && row.seller_id !== userId) {
-    return c.json({ error: "Listing not found" }, 404);
+  const isOwner = row.seller_id === userId;
+  // Admins may look at everything below (to check reports); members may not.
+  const isAdmin = !isOwner && viewerIsAdmin(c);
+  const hidden =
+    bool(row.awaiting_payment) ||                       // waiting to be paid for
+    bool(row.is_flagged) ||                             // hidden by moderation
+    (!bool(row.is_active) && row.status !== "sold") ||  // switched off by its seller (sold stays visible)
+    bool(row.seller_is_banned) || Boolean(row.seller_deleted_at); // suspended / deleted seller
+  if (hidden && !isOwner && !isAdmin) return c.json({ error: "Listing not found" }, 404);
+  // Views count real visitors only (not the seller, not admins).
+  if (!isOwner && !isAdmin) {
+    const views = db.prepare("UPDATE listings SET views = views + 1 WHERE id = ?1").bind(id).run()
+      .catch((err) => console.error("[listings] view count failed:", err?.message));
+    try { c.executionCtx.waitUntil(views); } catch { await views; }
   }
-  const views = db.prepare("UPDATE listings SET views = views + 1 WHERE id = ?1").bind(id).run()
-    .catch((err) => console.error("[listings] view count failed:", err?.message));
-  try { c.executionCtx.waitUntil(views); } catch { await views; }
+  // May this viewer rate the seller? Same rule as POST /api/reviews: a
+  // conversation about this listing in which both of them wrote.
+  let canReview = false;
+  if (userId && !isOwner) {
+    canReview = Boolean(await first(db,
+      `SELECT 1 AS ok FROM conversations cv
+       WHERE cv.listing_id = ?1 AND cv.buyer_id = ?2 AND cv.seller_id = ?3
+         AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = cv.id AND m.sender_id = cv.buyer_id)
+         AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = cv.id AND m.sender_id = cv.seller_id)
+       LIMIT 1`, id, userId, row.seller_id));
+  }
   const { seller_deleted_at: _omit, ...listing } = row;
-  return c.json(shapeListing(listing));
+  return c.json({ ...shapeListing(listing), can_review_seller: canReview });
 });
 
 // ── create ───────────────────────────────────────────────────────────────────
@@ -461,6 +505,8 @@ async function refusalFor(db, id, userId) {
 }
 
 // PATCH /api/listings/:id/sold — only a live, unflagged listing can be sold.
+// The seller's sales count is worked out from the listings when it is shown
+// (salesCountSql in lib/db.js), so there is no counter to keep up to date.
 listings.patch("/:id/sold", async (c) => {
   const id = parseId(c.req.param("id"));
   if (!id) return c.json({ error: "Not found or not authorized" }, 404);

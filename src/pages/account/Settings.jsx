@@ -1,10 +1,11 @@
 import { useForm } from "react-hook-form";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { useGoBack } from "@/hooks/useGoBack";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, MapPin, Check, Camera } from "lucide-react";
-import { useLocation } from "wouter";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -18,17 +19,17 @@ import { BlockedMembers } from "@/pages/account/settings/BlockedMembers";
 import { MessageEmails } from "@/pages/account/settings/MessageEmails";
 import { CoverPhoto } from "@/pages/account/settings/CoverPhoto";
 import { LookPicker } from "@/pages/account/settings/LookPicker";
+import { AccountSecurity } from "@/pages/account/settings/AccountSecurity";
 import { USERNAME_PATTERN, USERNAME_MAX, usernameProblem } from "../../../shared/usernameRules.js";
+import CityPicker from "@/components/CityPicker";
 
-const GEO_CITIES = [
-  "Tbilisi", "Kutaisi", "Batumi", "Rustavi",
-  "Gori", "Zugdidi", "Poti", "Akhaltsikhe",
-];
+// id of the profile form (see the comment where it is rendered).
+const PROFILE_FORM = "settings-profile-form";
 
 export default function Settings() {
   const { user, setUser } = useAuth();
   const { toast } = useToast();
-  const [, setLocation] = useLocation();
+  const goBackOrLeave = useGoBack("/profile");
   const [saved, setSaved] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const { t } = useTranslation();
@@ -39,9 +40,10 @@ export default function Settings() {
       .min(2, t("usernameMin"))
       .regex(USERNAME_PATTERN, t("usernamePattern"))
       // 15 at most — a longer name from before the limit may stay as it is.
-      .refine((v) => usernameProblem(v, { current: user?.username }) !== "long", t("usernameMax")),
+      .refine((v) => usernameProblem(v, { current: user?.username }) !== "long", t("usernameMax"))
+      .refine((v) => usernameProblem(v, { current: user?.username }) !== "reserved", t("usernameReserved")),
     bio: z.string().max(200, t("bioMax")),
-    location: z.string(),
+    location: z.string().max(100),
     account_type: z.enum(["cosplayer", "maker", "studio"]),
   });
 
@@ -50,6 +52,7 @@ export default function Settings() {
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
     resolver: zodResolver(schema),
@@ -136,20 +139,28 @@ export default function Settings() {
     <div className="flex flex-col min-h-full bg-background pb-28">
 
       {/* ── Sticky header ─────────────────────────────────────────── */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 pb-4 px-5 border-b border-border/20">
-        <div className="flex items-center gap-3 md:max-w-2xl md:mx-auto">
+      <div className="page-header" data-page-header>
+        <div className="flex items-center gap-3 page-col-narrow">
           <button
             type="button"
-            onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/profile")}
+            onClick={goBackOrLeave}
+            aria-label={t("goBack")}
             className="h-11 w-11 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
           <h1 className="type-title text-foreground flex-1">{t("editProfile")}</h1>
+          <span className="md:hidden"><LanguageSwitcher /></span>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5 p-5 pt-6 md:max-w-2xl md:mx-auto md:w-full">
+      {/* The profile form is this empty element: the username field and the
+          Save button join it through form={PROFILE_FORM}. The page itself is
+          a plain <div>, because sections in between have forms of their own
+          (Account security's password form) and a form inside a form is
+          invalid: "Save password" just reloaded the page (bug B1). */}
+      <form id={PROFILE_FORM} onSubmit={handleSubmit(onSubmit)} hidden />
+      <div className="flex flex-col gap-5 p-4 pt-6 page-col-narrow">
 
         {/* ── Avatar ───────────────────────────────────────────────── */}
         <div className="flex flex-col items-center gap-2 py-3">
@@ -204,6 +215,7 @@ export default function Settings() {
               </span>
               <Input
                 {...register("username")}
+                form={PROFILE_FORM}
                 maxLength={Math.max(USERNAME_MAX, user.username?.length || 0)}
                 aria-invalid={!!errors.username}
                 placeholder="your_handle"
@@ -250,25 +262,11 @@ export default function Settings() {
               <MapPin className="h-3.5 w-3.5 text-primary" />
               {t("cityLabel")}
             </label>
-            <div className="relative">
-              <select
-                {...register("location")}
-                aria-invalid={!!errors.location}
-                className="w-full h-12 rounded-xl bg-muted border-none px-4 text-sm font-medium outline-none focus:ring-2 focus:ring-primary/25 transition-shadow appearance-none cursor-pointer text-foreground"
-              >
-                <option value="">{t("selectYourCity")}</option>
-                {GEO_CITIES.map((city) => (
-                  <option key={city} value={city}>
-                    {city}
-                  </option>
-                ))}
-              </select>
-              <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2">
-                <svg width="12" height="7" viewBox="0 0 12 7" fill="none">
-                  <path d="M1 1L6 6L11 1" stroke="#605D76" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
-            </div>
+            {/* Same small choice as the Sell form: Tbilisi, Batumi, or type your own */}
+            <CityPicker
+              value={watch("location") || ""}
+              onChange={(v) => setValue("location", v, { shouldDirty: true, shouldValidate: true })}
+            />
             {errors.location && (
               <p className="text-xs text-error font-medium">{errors.location.message}</p>
             )}
@@ -307,6 +305,9 @@ export default function Settings() {
         {/* ── Blocked members ────────────────────────────────────────── */}
         <BlockedMembers />
 
+        {/* ── Account security: change password, sign out everywhere ─── */}
+        <AccountSecurity />
+
         {/* ── Account email (read-only) ─────────────────────────────── */}
         <div className="bg-card rounded-3xl card-shadow px-5 py-4 flex items-center justify-between gap-3">
           <span className="text-sm font-medium text-muted-foreground shrink-0">{t("email")}</span>
@@ -321,9 +322,10 @@ export default function Settings() {
         </div>
 
         {/* ── Save button ───────────────────────────────────────────── */}
-        <motion.div whileTap={{ scale: 0.97 }}>
+        <motion.div>
           <Button
             type="submit"
+            form={PROFILE_FORM}
             disabled={isSubmitting || (!isDirty && !pendingAvatarFile && !saved)}
             className={`w-full h-14 rounded-2xl text-base font-bold shadow-md transition-all duration-300 ${
               saved
@@ -352,13 +354,13 @@ export default function Settings() {
         <button
           type="button"
           onClick={() => setDeleteModalOpen(true)}
-          className="mx-auto mt-4 text-xs font-bold text-red-500/80 hover:text-red-600 hover:underline"
+          className="mx-auto mt-1 -mb-3 px-2 py-3 text-xs font-bold text-red-500/80 hover:text-red-600 hover:underline"
           data-testid="button-delete-account"
         >
           {t("deleteMyAccount", "Delete my account")}
         </button>
 
-      </form>
+      </div>
 
       <DeleteAccountModal open={deleteModalOpen} onOpenChange={setDeleteModalOpen} />
     </div>

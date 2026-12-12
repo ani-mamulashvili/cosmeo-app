@@ -1,0 +1,230 @@
+# Continuous integration: every push and pull request runs the quality gate
+# (docs/ENGINEERING.md). Local only: D1/R2 through wrangler/miniflare, a local
+# test site for the browser tests; nothing here talks to Cloudflare or needs a
+# secret, and nothing is deployed from here.
+#
+# Weekly (Monday 04:17 UTC) and on demand (Actions → CI → Run workflow) the
+# same gate runs again, plus the fault-injection check and a repeat run of the
+# most stateful browser tests (flaky-test detection). That run catches what
+# changes without a push: accepted vulnerabilities expiring, new advisories,
+# tests that stopped catching their faults. GitHub runs scheduled workflows
+# (and offers "Run workflow") on the default branch (main) only, so those
+# start once this file is on main.
+#
+# The fault-injection check also runs on every pull request into
+# integration/combine (the branch where work is combined before main), so a
+# change can't land there with a safeguard that no longer catches its faults.
+#
+# For branch protection, require ONE status check: "CI result". It passes only
+# when every job below passed; a failed, cancelled or skipped job fails it
+# (the fault-injection job may be skipped only on pushes and on pull requests
+# into other branches).
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  # Protection check, secret scan, lint, build, every Worker suite (incl.
+  # migration safety, authorization matrix, regression registry) and the
+  # endpoint/line coverage gate.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The protection check compares with an earlier commit: full history.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # Reference = the pull request's base, or the commit before this push
+      # (both already on GitHub, so this run can't change them); otherwise
+      # where this branch left main. The reference commit's own copy of the
+      # checker runs too (tests/protection/check.mjs).
+      - name: Protection check (no safeguard weakened without a recorded reason)
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) BASE="$PR_BASE" ;;
+            push) BASE="$BEFORE" ;;
+            *) BASE="" ;;
+          esac
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE=$(git merge-base HEAD origin/main)
+            echo "Reference: where this branch left main ($BASE)"
+          fi
+          # Weekly / manual runs on main: "where this branch left main" is HEAD
+          # itself, and comparing a commit with itself is refused. Re-check the
+          # latest change instead (HEAD against its parent).
+          if [ "$(git rev-parse "$BASE")" = "$(git rev-parse HEAD)" ]; then
+            BASE=$(git rev-parse HEAD^)
+            echo "Reference: the commit before HEAD ($BASE); no other reference on this run"
+          fi
+          node tests/protection/check.mjs --base "$BASE"
+
+      - name: Secret scan
+        run: npm run secrets
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Worker tests, migration safety and coverage gate
+        run: npm run test:worker
+
+      - name: Keep the coverage summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-coverage
+          path: coverage/worker/summary.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Browser tests (Playwright) against the local test site
+  # (scripts/test-site.mjs), on a desktop and a 360px phone screen.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # Chromium is downloaded on the CI machine only.
+      - name: Install test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run test:e2e
+
+      # Weekly: run the specs that share the most data three times each.
+      # A test that passes once and fails once is flaky: a bug in the test or
+      # the app, never something to retry away (retries stay 0).
+      - name: Flaky-test check (weekly)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          E2E_PORT: "8801"
+        run: npx playwright test journeys chat profile-admin --repeat-each=3
+
+      - name: Keep the browser test report when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  # Known vulnerabilities in the packages that ship to the live site
+  # (scripts/audit-check.mjs, accepted risks in docs/security/audit-allowlist.json).
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Dependency security gate
+        run: npm run audit
+
+  # Weekly, on demand, and on every pull request into integration/combine:
+  # inject the faults in tests/faults/faults.mjs into a temporary copy and
+  # check every one is still caught (tests/faults/fault-check.mjs).
+  faults:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'integration/combine')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Fault-injection check
+        run: npm run faults
+
+      - name: Keep the fault-injection results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fault-injection
+          path: coverage/faults/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # The one check to require on main. "always()" makes it run even when a job
+  # failed, so it can report that failure instead of being skipped (a skipped
+  # required check would not block a merge).
+  result:
+    name: CI result
+    if: always()
+    needs: [check, e2e, dependencies, faults]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          node -e '
+            const needs = JSON.parse(process.env.RESULTS);
+            // Where the fault-injection job must run (and pass): the same
+            // condition as its "if" above. Anywhere else it may be skipped.
+            const faultsRun = ["schedule", "workflow_dispatch"].includes(process.env.EVENT)
+              || (process.env.EVENT === "pull_request" && process.env.BASE_REF === "integration/combine");
+            const weeklyOnly = ["faults"];
+            let bad = 0;
+            for (const [job, r] of Object.entries(needs)) {
+              const ok = r.result === "success" || (r.result === "skipped" && weeklyOnly.includes(job) && !faultsRun);
+              console.log(`${ok ? "PASS" : "FAIL"}  ${job}: ${r.result}`);
+              if (!ok) bad++;
+            }
+            if (!Object.keys(needs).length) { console.log("no jobs reported"); bad++; }
+            process.exit(bad ? 1 : 0);
+          '

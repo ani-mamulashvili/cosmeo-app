@@ -2,6 +2,8 @@
 // here, their sales and ratings, their live listings and the reviews they got
 // as a seller. Members can report or block from here.
 import { useEffect, useState } from "react";
+import { useGoBack } from "@/hooks/useGoBack";
+import { cityLabel } from "@/components/CityPicker";
 import { useLocation, useParams, Link } from "wouter";
 import { motion } from "framer-motion";
 import { ChevronLeft, MapPin, Star, Ban, Package, Pencil, UserPlus, Check } from "lucide-react";
@@ -16,9 +18,11 @@ import ConfirmModal from "@/components/ConfirmModal";
 import ReportSheet from "@/components/ReportSheet";
 import MemberMenu from "@/components/MemberMenu";
 import { api } from "@/lib/api";
+import { formatDay } from "@/lib/dates";
 import { useToast } from "@/hooks/useToast";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import ProfileCover from "@/components/ProfileCover";
+import { memberName } from "@/lib/memberName";
 
 function Stars({ value }) {
   return (
@@ -32,9 +36,9 @@ function Stars({ value }) {
 
 function ReviewRow({ review }) {
   const { t, i18n } = useTranslation();
-  const name = review.reviewer_username || t("seller");
+  const name = memberName(review.reviewer_username, t);
   const date = review.created_at
-    ? new Date(review.created_at).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short", year: "numeric" })
+    ? formatDay(review.created_at, i18n.language)
     : "";
   return (
     <li className="flex gap-3 py-3 border-b border-border/30 last:border-none" data-testid="seller-review">
@@ -60,6 +64,7 @@ function ReviewRow({ review }) {
 export default function SellerPage() {
   const { username } = useParams();
   const [, setLocation] = useLocation();
+  const goBackOrLeave = useGoBack("/home");
   const { t } = useTranslation();
   const { toast } = useToast();
   const [profile, setProfile] = useState(null);
@@ -73,7 +78,7 @@ export default function SellerPage() {
   const [following, setFollowing] = useState(false);
   const [followers, setFollowers] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
-  usePageTitle(profile ? `@${profile.username}` : null);
+  usePageTitle(state === "missing" ? t("sp_not_found_title") : profile ? `@${profile.username}` : null);
 
   useEffect(() => {
     let alive = true;
@@ -130,11 +135,11 @@ export default function SellerPage() {
     }
   }
 
-  const goBack = () => (window.history.length > 1 ? window.history.back() : setLocation("/home"));
+  const goBack = goBackOrLeave;
 
   const header = (
-    <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 pb-3 px-4 border-b border-border/20">
-      <div className="flex items-center gap-2 md:max-w-3xl md:mx-auto">
+    <div className="page-header" data-page-header>
+      <div className="flex items-center gap-2 page-col-narrow">
         <button onClick={goBack} aria-label={t("wl_back")}
           className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0 hover:bg-muted/70 transition-colors">
           <ChevronLeft className="h-5 w-5 text-foreground" />
@@ -192,7 +197,7 @@ export default function SellerPage() {
     <div className="flex flex-col min-h-full bg-background pb-28" data-testid="seller-page">
       {header}
 
-      <div className="p-4 pt-5 flex flex-col gap-5 md:max-w-3xl md:mx-auto md:w-full">
+      <div className="p-4 pt-5 flex flex-col gap-5 page-col-narrow">
         {/* Who they are */}
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
           className="bg-card rounded-[2.5rem] overflow-hidden card-shadow">
@@ -209,7 +214,7 @@ export default function SellerPage() {
             </h2>
             {profile.location && (
               <p className="text-sm text-muted-foreground font-medium mt-0.5 flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />{profile.location}
+                <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />{cityLabel(profile.location, t)}
               </p>
             )}
             <MemberSince createdAt={profile.created_at} sales={profile.sales_count} className="mt-1.5 justify-center" />
@@ -232,12 +237,18 @@ export default function SellerPage() {
             {profile.bio && (
               <p className="text-sm font-medium text-center mt-2 max-w-[300px] text-muted-foreground leading-relaxed break-words">{profile.bio}</p>
             )}
-            <div className="grid grid-cols-3 gap-2 w-full mt-5 pt-5 border-t border-border/30">
+            <div className="grid grid-cols-3 gap-2 w-full mt-5 pt-5 border-t border-border/30" data-testid="profile-stats">
               {stat(profile.rating ? Number(profile.rating).toFixed(1) : t("pr_new"), t("pr_seller_star"),
                 t("pr_reviews_count", { count: profile.review_count || 0 }))}
               {stat(profile.sales_count || 0, t("salesLabel"))}
               {stat(profile.active_listings || 0, t("sp_active"))}
             </div>
+            {/* How sellers rated them as a buyer (shown once there is a rating). */}
+            {Number(profile.buyer_review_count) > 0 && (
+              <p className="mt-3 text-xs font-bold text-muted-foreground" data-testid="buyer-rating">
+                {t("seller_buyer_rating", { rating: Number(profile.buyer_rating).toFixed(1), count: Number(profile.buyer_review_count) })}
+              </p>
+            )}
             {profile.is_me && (
               <div className="w-full mt-5 flex flex-col items-center gap-2">
                 <p className="text-xs text-muted-foreground font-medium text-center">{t("sp_this_is_you")}</p>
@@ -273,7 +284,7 @@ export default function SellerPage() {
                 <p className="text-sm font-semibold text-muted-foreground">{t("sp_no_listings")}</p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                 {listings.map((l, i) => <ListingCard key={l.id} listing={l} index={i} />)}
               </div>
             )}

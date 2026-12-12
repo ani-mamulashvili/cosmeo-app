@@ -1,4 +1,5 @@
 import { useParams, Link, useLocation } from "wouter";
+import { cityLabel } from "@/components/CityPicker";
 import {
   ChevronLeft, Share2, Heart, ShieldCheck, MapPin, Eye, Star, MessageCircle, Calendar, Tag, Pencil, ChevronRight,
 } from "lucide-react";
@@ -9,6 +10,7 @@ import { useToast } from "@/hooks/useToast";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
 import { api } from "@/lib/api";
+import { formatDay } from "@/lib/dates";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -19,6 +21,7 @@ import AccountTypeBadge from "@/components/AccountTypeBadge";
 import MemberSince from "@/components/MemberSince";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { payNow } from "@/lib/payNow";
+import { useGoBack } from "@/hooks/useGoBack";
 import { formatEventDates } from "@/lib/events";
 import { ImageGallery } from "@/pages/marketplace/item/ImageGallery";
 import { CONDITION_KEYS, labelFor } from "@/pages/marketplace/item/detailParts";
@@ -33,11 +36,12 @@ export default function ItemDetail() {
   const { user, payments } = useAuth();
   const [paying, setPaying] = useState(false);
   const [, setLocation] = useLocation();
+  const goBack = useGoBack("/browse");
 
   const [listing, setListing] = useState(null);
-  usePageTitle(listing?.title ?? null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  usePageTitle(listing?.title ?? (error ? t(error === "not_found" ? "itemNotFound" : "err_page_title") : null));
   const [isLiked, setIsLiked] = useState(false);
 
   const [rateSellerOpen, setRateSellerOpen] = useState(false);
@@ -49,28 +53,32 @@ export default function ItemDetail() {
   const likeBusy = useRef(false);
   const [soldPending, setSoldPending] = useState(false);
 
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     async function fetchListing() {
       try {
         setLoading(true);
+        setError(null);
         const data = await api.listings.get(id);
         setListing(data);
         setIsLiked(data.is_favorited || false);
       } catch (err) {
-        setError(err.message);
+        // 404 = gone or hidden; anything else = connection or server trouble.
+        setError(err.status === 404 ? "not_found" : "failed");
       } finally {
         setLoading(false);
       }
     }
     if (id) fetchListing();
-  }, [id]);
+  }, [id, reloadKey]);
+
 
   if (loading) {
     return (
       <div className="min-h-full bg-background animate-pulse">
         <div className="mx-auto w-full max-w-6xl px-4 pt-4 lg:px-8 lg:pt-8">
           <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10">
-            <div className="w-full aspect-square sm:aspect-[4/5] rounded-3xl bg-muted" />
+            <div className="w-full aspect-[4/3] lg:aspect-[4/5] rounded-3xl bg-muted" />
             <div className="mt-5 lg:mt-0 space-y-4">
               <div className="h-8 bg-muted rounded-full w-2/3" />
               <div className="h-4 bg-muted rounded-full w-1/2" />
@@ -84,7 +92,23 @@ export default function ItemDetail() {
   }
 
   if (error || !listing) {
-    return <div className="p-8 text-center text-foreground font-bold">{t("itemNotFound")}</div>;
+    const failed = error === "failed";
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-8 text-center">
+        <p className="text-lg font-black text-foreground">{failed ? t("item_load_failed") : t("itemNotFound")}</p>
+        <p className="max-w-sm text-sm font-medium text-muted-foreground">{failed ? t("item_load_failed_body") : t("item_not_found_body")}</p>
+        <div className="mt-2 flex flex-wrap justify-center gap-3">
+          {failed && (
+            <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="rounded-2xl btn-lavender px-5 py-2.5 text-sm font-bold">
+              {t("item_retry")}
+            </button>
+          )}
+          <button type="button" onClick={() => setLocation("/browse")} className="rounded-2xl bg-primary/10 px-5 py-2.5 text-sm font-bold text-primary hover:bg-primary/20">
+            {t("item_back_to_catalog")}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const isOwner = !!(user && listing && user.id === listing.seller_id);
@@ -165,7 +189,10 @@ export default function ItemDetail() {
     if (likeBusy.current) return;
     likeBusy.current = true;
     const newLiked = !isLiked;
+    // The heart count (shown to everyone) follows right away.
+    const bump = (d) => setListing((l) => ({ ...l, favorited_count: Math.max(0, (Number(l.favorited_count) || 0) + d) }));
     setIsLiked(newLiked);
+    bump(newLiked ? 1 : -1);
     try {
       if (newLiked) {
         await api.favorites.add(listing.id);
@@ -176,6 +203,7 @@ export default function ItemDetail() {
       }
     } catch (err) {
       setIsLiked(!newLiked);
+      bump(newLiked ? -1 : 1);
       toast({ title: t("err_generic"), description: err.message, variant: "destructive" });
     } finally {
       likeBusy.current = false;
@@ -220,7 +248,7 @@ export default function ItemDetail() {
         data-testid="btn-boost"
       >
         {listing.is_boosted
-          ? t("boost_extend", { price: payments.products.boost.amount, days: payments.products.boost.days, date: new Date(listing.boosted_until).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short" }) })
+          ? t("boost_extend", { price: payments.products.boost.amount, days: payments.products.boost.days, date: formatDay(listing.boosted_until, i18n.language, { year: false }) })
           : t("boost_btn", { price: payments.products.boost.amount, days: payments.products.boost.days })}
       </Button>
     )}
@@ -235,10 +263,12 @@ export default function ItemDetail() {
         {t("sl_edit_btn")}
       </Button>
     )}
-    <div className="flex gap-3">
+    {/* N3: long (Georgian) labels may wrap to two lines, and the buttons stack
+        when they can't fit side by side (small phones); same look otherwise. */}
+    <div className="flex flex-wrap gap-3">
       <Button
         variant="outline"
-        className={`flex-1 h-14 rounded-2xl border-2 font-bold transition-colors ${
+        className={`flex-1 h-auto min-h-14 whitespace-normal text-center rounded-2xl border-2 font-bold transition-colors ${
           isSold
             ? "border-muted-foreground/40 bg-muted/50 text-muted-foreground hover:bg-muted hover:border-muted-foreground/60"
             : "border-secondary bg-secondary/10 text-secondary hover:bg-secondary/20 hover:text-secondary"
@@ -251,7 +281,7 @@ export default function ItemDetail() {
         </span>
       </Button>
       <Button
-        className="flex-1 h-14 rounded-2xl bg-red-500 hover:bg-red-600 text-white font-black text-sm shadow-[0_8px_20px_rgba(239,68,68,0.25)] transition-colors"
+        className="flex-1 h-auto min-h-14 whitespace-normal text-center leading-tight rounded-2xl bg-red-500 hover:bg-red-600 text-white font-black text-sm shadow-[0_8px_20px_rgba(239,68,68,0.25)] transition-colors"
         onClick={handleDelete}
       >
         {t("deleteListing")}
@@ -259,9 +289,11 @@ export default function ItemDetail() {
     </div>
     </div>
   ) : isSold ? (
-    user && listing.seller_id !== user.id ? (
+    // Only someone who actually talked with the seller about this item may
+    // rate them (the server checks the same rule: can_review_seller).
+    user && listing.seller_id !== user.id && listing.can_review_seller ? (
       <motion.button
-        whileTap={{ scale: 0.97 }}
+        whileTap={{ scale: 0.985 }}
         onClick={() => setRateSellerOpen(true)}
         className="w-full h-14 rounded-2xl bg-gold text-on-pastel font-black text-base flex items-center justify-center gap-2 shadow-md hover:brightness-95 transition-opacity"
       >
@@ -275,38 +307,17 @@ export default function ItemDetail() {
       </div>
     )
   ) : (
-    <div className="flex gap-3">
-      {listing.is_for_rent && listing.rent_price && (
-        <Button
-          className="flex-1 h-14 rounded-2xl bg-secondary/10 border-2 border-secondary text-secondary hover:bg-secondary/20 hover:text-secondary"
-          variant="outline"
-          onClick={openChat}
-        >
-          <div className="flex flex-col items-center">
-            <span className="text-[11px] font-bold opacity-80 uppercase tracking-wide">{t("rentDay")}</span>
-            <span className="font-black text-base"><Price value={listing.rent_price} /><span className="text-xs font-bold opacity-70">{t("perDay")}</span></span>
-          </div>
-        </Button>
-      )}
-      {listing.is_for_sale && listing.price && (
-        <Button
-          className="flex-[2] h-14 rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
-          onClick={openChat}
-        >
-          <MessageCircle className="h-5 w-5 mr-1.5" />
-          {t("messageSeller")}
-        </Button>
-      )}
-      {!listing.is_for_sale && listing.is_for_rent && !listing.rent_price && (
-        <Button
-          className="flex-1 h-14 rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
-          onClick={openChat}
-        >
-          <MessageCircle className="h-5 w-5 mr-1.5" />
-          {t("messageSeller")}
-        </Button>
-      )}
-    </div>
+    // P6: one "message the seller" button for every listing a buyer can
+    // contact (for sale, for rent or both). Rent-only listings used to get only
+    // a box repeating the rent price; the prices are in the row above.
+    // N3: the label may wrap to two lines on small phones.
+    <Button
+      className="w-full h-auto min-h-14 whitespace-normal text-center leading-tight rounded-2xl btn-lavender font-black text-lg hover:opacity-90 transition-opacity"
+      onClick={openChat}
+    >
+      <MessageCircle className="h-5 w-5 mr-1.5" />
+      {t("messageSeller")}
+    </Button>
   );
 
   return (
@@ -316,39 +327,51 @@ export default function ItemDetail() {
           gallery below never has to fight for contrast against controls. */}
       <div className="flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8 lg:py-4">
         <button
-          onClick={() => window.history.back()}
+          onClick={goBack}
+          aria-label={t("goBack")}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-foreground hover:scale-105 transition-transform"
         >
           <ChevronLeft className="h-6 w-6" />
         </button>
 
         <div className="flex items-center gap-2">
-          <LanguageSwitcher />
-          <button onClick={handleShare} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-foreground hover:scale-105 transition-transform">
+          {/* Phones only: on computers the top bar already has the language switch */}
+          <div className="md:hidden"><LanguageSwitcher /></div>
+          <button onClick={handleShare} aria-label={t("a11y_share")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-foreground hover:scale-105 transition-transform">
             <Share2 className="h-5 w-5" />
           </button>
+          {/* Heart + how many members saved it (a number only, never who). */}
           <button
+            type="button"
             onClick={handleLikeToggle}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card card-shadow text-muted-foreground hover:scale-105 transition-transform"
+            aria-pressed={isLiked}
+            aria-label={t("hearts_label", { count: Number(listing.favorited_count) || 0 })}
+            data-testid="btn-like-item"
+            className={`flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-card card-shadow text-muted-foreground hover:scale-105 transition-transform ${Number(listing.favorited_count) > 0 ? "px-3.5" : "w-11"}`}
           >
             <Heart className={`h-6 w-6 transition-colors ${isLiked ? "fill-blush text-blush-ink" : ""}`} />
+            {Number(listing.favorited_count) > 0 && (
+              <span className="text-sm font-black text-foreground tabular-nums" data-testid="like-count-item">{listing.favorited_count}</span>
+            )}
           </button>
         </div>
       </div>
 
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
 
-        {/* ── Two-column hero: gallery (left, ~58%) + sticky info panel (right) ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] lg:gap-10 xl:gap-14">
+        {/* ── Gallery on the left; on the right the info card and, right under it,
+            the details (P8: they used to sit below everything, leaving an empty
+            area under the card). Phones: gallery, card, details. ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] lg:grid-rows-[auto_1fr] lg:gap-x-10 xl:gap-x-14 lg:items-start">
 
-          {/* LEFT — image gallery */}
-          <div>
+          {/* LEFT — image gallery (both rows) */}
+          <div data-testid="item-gallery" className="lg:row-span-2">
             <ImageGallery images={images} title={listing.title} isSold={isSold} />
           </div>
 
-          {/* RIGHT — sticky listing info panel */}
+          {/* RIGHT — listing info card */}
           <div className="mt-5 lg:mt-0">
-            <div className="lg:sticky lg:top-6 rounded-3xl bg-card/70 backdrop-blur-md border border-border/40 card-shadow p-5 sm:p-6 space-y-5">
+            <div data-testid="item-card" className="rounded-3xl bg-card/70 backdrop-blur-md border border-border/40 card-shadow p-5 sm:p-6 space-y-5">
 
               {/* Badges */}
               <div className="flex items-center gap-2 flex-wrap">
@@ -397,53 +420,32 @@ export default function ItemDetail() {
                 {(listing.location || listing.seller_location) && (
                   <span className="flex items-center gap-1.5">
                     <MapPin className="h-3.5 w-3.5 text-primary" />
-                    {listing.location || listing.seller_location}
+                    {cityLabel(listing.location || listing.seller_location, t)}
                   </span>
                 )}
-                {/* View count: only the seller needs it. */}
+                {/* The seller sees how their listing is doing: views and hearts. */}
                 {isOwner && (
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5" data-testid="owner-views">
                     <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-                    {listing.views || 0} {t("viewedLabel")}
+                    {t("stats_views", { count: Number(listing.views) || 0 })}
+                  </span>
+                )}
+                {isOwner && (
+                  <span className="flex items-center gap-1.5" data-testid="owner-hearts">
+                    <Heart className="h-3.5 w-3.5 text-blush-ink" />
+                    {t("stats_hearts", { count: Number(listing.favorited_count) || 0 })}
                   </span>
                 )}
                 {listing.sold_at && (
                   <span className="flex items-center gap-1.5 text-muted-foreground">
                     <Calendar className="h-3.5 w-3.5" />
-                    {t("id_sold_on", { date: new Date(listing.sold_at).toLocaleDateString(i18n.language === "en" ? "en-GB" : "ka-GE", { day: "numeric", month: "short", year: "numeric" }) })}
+                    {t("id_sold_on", { date: formatDay(listing.sold_at, i18n.language) })}
                   </span>
                 )}
               </div>
 
-              {/* Seller profile preview + trust indicators */}
-              <Link
-                href={`/u/${encodeURIComponent(listing.seller_username || "")}`}
-                className="flex items-center gap-3 p-3 rounded-2xl bg-muted/40 border border-border/30 hover:bg-muted/70 transition-colors"
-                data-testid="seller-link"
-              >
-                <Avatar className="h-11 w-11 border-2 border-primary/20 shrink-0">
-                  <AvatarImage src={listing.seller_avatar} />
-                  <AvatarFallback className="bg-primary/10 text-primary font-black">{sellerInitial}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-1">
-                  {/* Name + badges wrap instead of cutting the badge off */}
-                  <p className="font-extrabold text-foreground text-sm leading-tight flex items-center gap-x-1.5 gap-y-1 flex-wrap min-w-0">
-                    <span className="truncate max-w-full">{listing.seller_username}</span>
-                    {listing.seller_is_verified && <VerifiedBadge size={14} />}
-                    <AccountTypeBadge type={listing.seller_account_type} />
-                  </p>
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mt-0.5">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    <span className="text-foreground">{listing.seller_rating ? Number(listing.seller_rating).toFixed(1) : t("newSeller")}</span>
-                    {listing.seller_review_count > 0 && <span>({t("pr_reviews_count", { count: listing.seller_review_count })})</span>}
-                  </div>
-                  <MemberSince createdAt={listing.seller_created_at} sales={listing.seller_sales} className="mt-0.5" />
-                </div>
-                <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
-              </Link>
-
               {/* Price */}
-              <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-3 flex-wrap" data-testid="item-price">
                 {listing.is_for_sale && listing.price && (
                   <div className="flex flex-col">
                     <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">{t("priceLabel")}</span>
@@ -468,12 +470,45 @@ export default function ItemDetail() {
                 <Link href="/terms" className="font-bold text-primary hover:underline">{t("id_safety_tips")}</Link>
               </p>
 
+              {/* Seller profile preview + trust indicators. After the price and the
+                  button (P7): on phones those come first, on the first screen. */}
+              <Link
+                href={`/u/${encodeURIComponent(listing.seller_username || "")}`}
+                className="flex items-center gap-3 p-3 rounded-2xl bg-muted/40 border border-border/30 hover:bg-muted/70 transition-colors"
+                data-testid="seller-link"
+              >
+                <Avatar className="h-11 w-11 border-2 border-primary/20 shrink-0">
+                  <AvatarImage src={listing.seller_avatar} />
+                  <AvatarFallback className="bg-primary/10 text-primary font-black">{sellerInitial}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  {/* Name + badges wrap instead of cutting the badge off */}
+                  <p className="font-extrabold text-foreground text-sm leading-tight flex items-center gap-x-1.5 gap-y-1 flex-wrap min-w-0">
+                    <span className="truncate max-w-full">{listing.seller_username}</span>
+                    {listing.seller_is_verified && <VerifiedBadge size={14} />}
+                    <AccountTypeBadge type={listing.seller_account_type} />
+                  </p>
+                  {/* No reviews yet: no star row, the same as listing cards
+                      (no "new seller" label; "New member" below covers new accounts). */}
+                  {listing.seller_rating ? (
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground mt-0.5" data-testid="seller-rating">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      <span className="text-foreground">{Number(listing.seller_rating).toFixed(1)}</span>
+                      {listing.seller_review_count > 0 && <span>({t("pr_reviews_count", { count: listing.seller_review_count })})</span>}
+                    </div>
+                  ) : null}
+                  <MemberSince createdAt={listing.seller_created_at} sales={listing.seller_sales} className="mt-0.5" />
+                </div>
+                <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
+              </Link>
             </div>
           </div>
-        </div>
 
-        {/* ── Below-the-fold sections (item/ListingDetails.jsx) ── */}
-        <ListingDetails listing={listing} />
+          {/* RIGHT, under the card — the details (item/ListingDetails.jsx) */}
+          <div className="lg:col-start-2">
+            <ListingDetails listing={listing} />
+          </div>
+        </div>
       </div>
 
       {/* ── Quick chat with the seller (item/QuickChat.jsx) ── */}

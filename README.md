@@ -4,8 +4,8 @@ Georgia's cosplay marketplace (https://www.cosmeo.shop) — buy, sell and rent
 cosplay costumes, wigs, props and accessories. Invite-only for now: visitors
 join a waitlist; members with an invite (VIP) get full access.
 
-Private repository. Other guides: **HOMEWORK.md** (status and to-do list),
-**OPERATIONS.md** (running the live site: logs, rollback, restore, secrets),
+Private repository. Other guides: **docs/HOMEWORK.md** (status and to-do list),
+**docs/OPERATIONS.md** (running the live site: logs, rollback, restore, secrets),
 **AGENTS.md** (rules for AI assistants), `tests/worker/README.md` (tests).
 
 ## How it is built
@@ -61,8 +61,19 @@ Worth knowing:
   light pink (`LOGO_STOPS` / `LOGO_COLORS` in `src/lib/brand.js`). `src/lib/brand.js` holds the artwork; `Logo` (moon + wordmark, always links home),
   `BrandMark` (bold for small sizes, `variant="fine"` for large) and `Wordmark` use it. After
   changing it, run `node scripts/make-icons.mjs` to rebuild the favicon and app icons.
+- **Invite codes** (admin dashboard → Invites; migration 0013): each code can have a number of
+  sign-ups and an end date. The Waitlist tab's VIP invite makes a personal code (1 sign-up,
+  30 days). The invite link check is rate-limited; codes are never written to the admin log.
+- **Moderation:** 3 open reports from different members hide a listing until an admin shows it
+  again or deletes it (Listings tab, with a reason the seller is told). Suspensions have a reason
+  and an end date; the member sees both when signing in. Admins read a reported chat from the
+  Reports tab (each opening is logged).
+- **Security headers** for every page: `public/_headers` (static files) and
+  `worker/lib/securityHeaders.js` (Worker answers) — keep them the same (a test checks). The
+  Content-Security-Policy only *reports* for now (browser console).
 - A **daily job** (03:17 UTC) counts photos no listing uses
-  (`worker/jobs/cleanupMedia.js`); it deletes nothing unless `MEDIA_CLEANUP=delete`.
+  (`worker/jobs/cleanupMedia.js`); it deletes nothing unless `MEDIA_CLEANUP=delete`. The same
+  run ends suspensions whose time is up and forgets old notifications (`worker/jobs/housekeeping.js`).
 
 ## Folders
 
@@ -116,13 +127,13 @@ the database and photo storage — never production.
 ## Tests
 
 ```powershell
-npm.cmd run lint
-npm.cmd run build
-npm.cmd run test:worker
+npm.cmd run verify        # lint, build, Worker tests + gates, browser tests
+npm.cmd run impact        # what your change can affect, and what to test
 ```
 
-The code checker must report no problems and all suites must pass before
-merging into `main`. See `tests/worker/README.md`.
+Everything must pass before merging into `main`; CI runs the same checks.
+How to add tests and verify a fix: `docs/ENGINEERING.md`. Test lists:
+`tests/worker/README.md`, `tests/e2e/README.md`.
 
 ## Settings and secrets (names only — never put values in files or chat)
 
@@ -138,4 +149,4 @@ Secrets are set with `npx.cmd wrangler secret put NAME` (hidden prompt).
 
 ## Deploying
 
-Only with the owner's OK. Steps and rollback: **OPERATIONS.md** → "Deploying".
+Only with the owner's OK. Steps and rollback: **docs/OPERATIONS.md** → "Deploying".

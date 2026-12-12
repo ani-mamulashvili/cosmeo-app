@@ -1,0 +1,216 @@
+/* ═══ Cosmeo motion: "soft depth" ════════════════════════════════════════
+   The interface is a stack of soft surfaces under a light from above. Things
+   you touch move toward you or away from you (depth), never across the
+   screen for show. Motion stays on the element you touched; the page itself
+   never fades, freezes or wipes.
+
+   Rules (the same values for framer-motion live in src/lib/motion.js):
+   • Durations: press 90 ms · release / hover 220 ms · menus in 200 ms, out
+     130 ms · state changes (language text, colours) 240–300 ms.
+   • Easing: --ease-soft for arrivals (fast start, long soft landing);
+     --ease-standard for things that go and come back. No overshoot.
+   • Perspective: 900 px on cards, 600 px on small controls and menus.
+   • Tilt: cards at most 3°, menus and dialogs unfold from 8–10°, the theme
+     icon turns 35°. Never a spin or a flip.
+   • Elevation: rest → raised (hover, fine pointers only: −2 px + deeper,
+     lavender-tinted shadow) → pressed (+1 px, shadow tucked in).
+   • Press depth, two levels only: surfaces (buttons, cards, chips, tiles)
+     scale 0.985; small round icon controls 0.94. Nothing grows on hover
+     except a card lifting.
+   • Touch screens: no hover effects; presses give the depth feedback, and
+     cards press only on a real tap, never at the start of a scroll.
+   • Reduced motion: no movement at all, colours still change (bottom).   */
+
+:root {
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-press: 90ms;
+  --dur-base: 220ms;
+  --dur-state: 280ms;
+
+  /* Lavender-tinted shadows, so depth looks like Cosmeo, not grey. */
+  --depth-rest: 0 4px 20px hsl(var(--lavender-ink) / 0.08), 0 1px 3px hsl(var(--lavender-ink) / 0.06);
+  --depth-raised: 0 18px 40px -14px hsl(var(--lavender-ink) / 0.28), 0 6px 14px -6px hsl(var(--lavender-ink) / 0.14);
+}
+.dark {
+  --depth-rest: 0 6px 28px hsl(246 60% 4% / 0.55);
+  --depth-raised: 0 22px 46px -14px hsl(246 60% 3% / 0.85), 0 0 28px hsl(var(--lavender) / 0.10);
+}
+
+/* ── Tactile buttons ─────────────────────────────────────────────────────
+   Main buttons rise a touch under the pointer and sink when pressed: the
+   press is quick (90 ms), the release soft (220 ms).                      */
+.btn-lavender,
+.btn-signature,
+.btn-glow,
+.tactile {
+  transition:
+    transform var(--dur-base) var(--ease-soft),
+    box-shadow var(--dur-base) var(--ease-soft),
+    filter var(--dur-base) var(--ease-soft),
+    background-color var(--dur-base) var(--ease-soft);
+  will-change: auto;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-lavender:not(:disabled):hover,
+  .btn-signature:not(:disabled):hover,
+  .btn-glow:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+  .tactile:not(:disabled):hover { transform: translateY(-1px); }
+}
+.btn-lavender:not(:disabled):active,
+.btn-signature:not(:disabled):active,
+.btn-glow:not(:disabled):active,
+.tactile:not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
+  filter: brightness(0.97);
+  transition-duration: var(--dur-press);
+}
+.btn-signature:not(:disabled):active,
+.btn-glow:not(:disabled):active {
+  box-shadow: 0 2px 8px hsl(var(--lavender) / 0.35);
+}
+
+/* Round 34 px header controls (theme, bell, settings…): a small press dip. */
+.press-dip {
+  transition: transform var(--dur-base) var(--ease-soft), background-color var(--dur-base) var(--ease-soft), color var(--dur-base) var(--ease-soft);
+}
+.press-dip:active {
+  transform: scale(0.94);
+  transition-duration: var(--dur-press);
+}
+
+/* ── Language bubble: glides in 340 ms (BUBBLE_MS in src/lib/textDissolve.js,
+   which times the words to land with it). A named rule on purpose: Tailwind
+   drops `duration-[…]` / `ease-[…]` here because the animation plugin claims
+   the same names. */
+.lang-bubble {
+  transition: transform 340ms var(--ease-soft);
+}
+
+/* ── Inputs: focus lifts the field slightly off the page ─────────────────
+   Adds a soft shadow under the existing focus ring (Tailwind composes
+   --tw-shadow into its ring), so nothing jumps and typing isn't disturbed. */
+input,
+textarea,
+select {
+  transition:
+    background-color var(--dur-base) var(--ease-soft),
+    box-shadow var(--dur-base) var(--ease-soft);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus-visible,
+textarea:focus-visible {
+  --tw-shadow: 0 8px 22px -12px hsl(var(--lavender) / 0.55);
+}
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea):focus-visible {
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+/* A field that turns invalid gives one small sideways nudge. */
+input[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"] {
+  animation: field-nudge 300ms var(--ease-standard);
+}
+@keyframes field-nudge {
+  20% { transform: translateX(-3px); }
+  45% { transform: translateX(2.5px); }
+  70% { transform: translateX(-1.5px); }
+}
+
+/* ── Listing cards: perspective tilt toward the pointer ──────────────────
+   useTilt (src/hooks/useTilt.js) sets --tilt-x / --tilt-y (degrees) and
+   --glare-x / --glare-y (%) while a fine pointer is over the card. The
+   picture drifts a few pixels the other way, which reads as depth between
+   the photo and the card. Text is never tilted more than 3°.              */
+.depth-card {
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(var(--lift, 0px));
+  box-shadow: var(--depth-rest), 0 0 0 1px hsl(var(--border));
+  transition:
+    transform 420ms var(--ease-soft),
+    box-shadow var(--dur-state) var(--ease-soft);
+}
+.dark .depth-card { box-shadow: var(--depth-rest), 0 0 0 1px hsl(var(--border) / 0.9); }
+.depth-card[data-tilting] {
+  --lift: -3px;
+  box-shadow: var(--depth-raised), 0 0 0 1px hsl(var(--border));
+  /* While following the pointer the card answers quickly but smoothly. */
+  transition: transform 140ms var(--ease-soft), box-shadow var(--dur-state) var(--ease-soft);
+}
+.depth-card .depth-photo {
+  transform: translate3d(var(--photo-x, 0px), var(--photo-y, 0px), 0) scale(var(--photo-scale, 1));
+  transition: transform 420ms var(--ease-soft), opacity 400ms var(--ease-soft);
+}
+.depth-card[data-tilting] .depth-photo {
+  --photo-scale: 1.04;
+  transition: transform 160ms var(--ease-soft), opacity 400ms var(--ease-soft);
+}
+/* A faint light that follows the pointer across the photo. */
+.depth-card .depth-glare {
+  background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 0%), rgb(255 255 255 / 0.16), transparent 55%);
+  opacity: 0;
+  transition: opacity var(--dur-state) var(--ease-soft);
+  pointer-events: none;
+}
+.depth-card[data-tilting] .depth-glare { opacity: 1; }
+/* Touch: the card sinks slightly under the finger instead, but only for a
+   real tap: useTilt sets data-pressed after the finger has stayed still for
+   a moment, and clears it as soon as a scroll starts (not :active, which
+   fires on every scroll that begins on a card and made cards twitch). */
+.depth-card[data-pressed] {
+  transform: perspective(900px) translateY(1px) scale(0.985);
+  transition-duration: 120ms;
+}
+/* Photos arrive by settling from a hair larger, not popping in. */
+.photo-settle {
+  opacity: 0;
+  --photo-scale: 1.03;
+}
+.photo-settle[data-loaded] {
+  opacity: 1;
+  --photo-scale: 1;
+}
+.depth-card[data-tilting] .photo-settle[data-loaded] { --photo-scale: 1.04; }
+
+/* ── Saved (heart): one soft pulse when an item is saved ─────────────── */
+.heart-pulse { animation: heart-pulse 340ms var(--ease-soft); }
+@keyframes heart-pulse {
+  40% { transform: scale(1.15); }
+}
+
+/* ── Colours: light / dark and site-colour changes glide ─────────────────
+   ThemeContext adds .colors-gliding to <html> for a moment around a switch,
+   so backgrounds, text and borders blend instead of snapping. Never on all
+   the time (that would slow every hover).                                 */
+html.colors-gliding,
+html.colors-gliding *,
+html.colors-gliding *::before,
+html.colors-gliding *::after {
+  transition:
+    background-color var(--dur-state) var(--ease-standard),
+    border-color var(--dur-state) var(--ease-standard),
+    color var(--dur-state) var(--ease-standard),
+    fill var(--dur-state) var(--ease-standard),
+    stroke var(--dur-state) var(--ease-standard),
+    box-shadow var(--dur-state) var(--ease-standard) !important;
+}
+
+/* ── Reduced motion: nothing moves; colours may still change. ─────────── */
+@media (prefers-reduced-motion: reduce) {
+  .btn-lavender, .btn-signature, .btn-glow, .tactile, .press-dip,
+  .depth-card, .depth-card .depth-photo {
+    transition-property: background-color, box-shadow, filter, opacity !important;
+  }
+  .btn-lavender:active, .btn-signature:active, .btn-glow:active, .tactile:active, .press-dip:active,
+  .depth-card, .depth-card:active, .depth-card[data-tilting] {
+    transform: none !important;
+  }
+  .depth-card .depth-photo { transform: none !important; }
+  .lang-bubble { transition: none; }
+  .depth-glare { display: none; }
+  input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="true"], .heart-pulse {
+    animation: none;
+  }
+}

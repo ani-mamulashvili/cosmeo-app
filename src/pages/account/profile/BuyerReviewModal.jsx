@@ -8,10 +8,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { api } from "@/lib/api";
 import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
+import BottomSheet from "@/components/BottomSheet";
 
 // ── Buyer Review Modal — seller rates the buyer after a sale ──────────────────
 export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
   const { t } = useTranslation();
+  useEscapeKey(true, onClose);
   const [buyers, setBuyers] = useState([]);
   const [loadingBuyers, setLoadingBuyers] = useState(true);
   const [selectedBuyer, setSelectedBuyer] = useState(null);
@@ -70,20 +73,10 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
     }
   }
 
-  const labels = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
+  const labels = ["", t("review_word_1"), t("review_word_2"), t("review_word_3"), t("review_word_4"), t("review_word_5")];
 
   return (
-    <>
-      <motion.div key="rv-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose} className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50" />
-      <motion.div key="rv-sheet"
-        initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 30, stiffness: 300 }}
-        className="fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto z-50 bg-card rounded-t-[2rem] shadow-2xl max-h-[90vh] overflow-y-auto"
-      >
-        <div className="flex justify-center pt-3 pb-1 sticky top-0 bg-card z-10">
-          <div className="w-10 h-1.5 rounded-full bg-muted-foreground/20" />
-        </div>
+    <BottomSheet onClose={onClose} label={t("pr_rate_buyer")} className="max-h-[90vh] overflow-y-auto" handleClassName="sticky top-0 bg-card z-10">
         <div className="px-6 pt-2 pb-10">
           <AnimatePresence mode="wait">
             {done ? (
@@ -199,7 +192,8 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
                 <div className="flex flex-col items-center mb-5">
                   <div className="flex gap-3 mb-2">
                     {[1, 2, 3, 4, 5].map((s) => (
-                      <motion.button key={s} whileTap={{ scale: 0.85 }}
+                      <motion.button key={s} type="button" whileTap={{ scale: 0.94 }}
+                        aria-label={t("a11y_rate_stars", { count: s })} aria-pressed={s <= rating}
                         onClick={() => setRating(s)}
                         onMouseEnter={() => setHovered(s)}
                         onMouseLeave={() => setHovered(0)}>
@@ -245,7 +239,6 @@ export function BuyerReviewModal({ listing, onClose, onSubmitted }) {
             )}
           </AnimatePresence>
         </div>
-      </motion.div>
-    </>
+    </BottomSheet>
   );
 }

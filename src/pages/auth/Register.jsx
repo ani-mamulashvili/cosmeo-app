@@ -46,11 +46,11 @@ export default function Register() {
     e.preventDefault();
     const errors = { username: "", email: "", password: "", general: "" };
     const nameProblem = usernameProblem(username);
-    if (nameProblem) errors.username = t({ required: "usernameRequired", short: "usernameMin", long: "usernameMax", chars: "usernamePattern" }[nameProblem]);
+    if (nameProblem) errors.username = t({ required: "usernameRequired", short: "usernameMin", long: "usernameMax", chars: "usernamePattern", reserved: "usernameReserved" }[nameProblem]);
     if (!email.trim()) errors.email = t("emailRequired");
     else if (!isValidEmail(email)) errors.email = t("emailInvalid");
     if (!password) errors.password = t("passwordRequired");
-    else if (password.length < 6) errors.password = t("passwordTooShort");
+    else if (password.length < 8) errors.password = t("passwordTooShort");
 
     const hasFieldErrors = errors.username || errors.email || errors.password;
     if (hasFieldErrors) setFieldErrors(errors);
@@ -174,8 +174,6 @@ export default function Register() {
   return (
     <AuthLayout
       title={t("authTitle")}
-      subtitle={t("authSubtitleRegister", "Join the Georgian cosplay community")}
-      badge={t("joinBadge", "Join Cosmeo")}
       compact
       seamlessCard
       footer={
@@ -267,7 +265,8 @@ export default function Register() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70 focus:outline-none"
+              aria-label={showPassword ? t("a11y_hide_password") : t("a11y_show_password")}
+              className="absolute right-0.5 top-1/2 -translate-y-1/2 h-10 w-10 flex items-center justify-center transition-opacity hover:opacity-70 focus:outline-none"
               style={{ color: s.isDark ? "rgba(255,255,255,0.72)" : "#605D76" }}
               tabIndex={-1}
             >
@@ -281,14 +280,17 @@ export default function Register() {
 
         {/* Age confirmation */}
         <div className="flex items-start gap-3 rounded-2xl p-2" style={s.checkboxBoxStyle(ageError)}>
-          <input
-            id="age-confirm"
-            type="checkbox"
-            checked={ageConfirmed}
-            onChange={(e) => { setAgeConfirmed(e.target.checked); if (e.target.checked) setAgeError(false); }}
-            disabled={loading}
-            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-purple-500"
-          />
+          {/* The padding makes the box easier to tap (B9); the negative margin keeps the layout. */}
+          <label className="-m-1.5 p-1.5 shrink-0 cursor-pointer" data-testid="age-confirm-target">
+            <input
+              id="age-confirm"
+              type="checkbox"
+              checked={ageConfirmed}
+              onChange={(e) => { setAgeConfirmed(e.target.checked); if (e.target.checked) setAgeError(false); }}
+              disabled={loading}
+              className="mt-0.5 block h-4 w-4 cursor-pointer accent-purple-500"
+            />
+          </label>
           <label
             htmlFor="age-confirm"
             className="text-[12px] leading-snug cursor-pointer select-none font-medium"

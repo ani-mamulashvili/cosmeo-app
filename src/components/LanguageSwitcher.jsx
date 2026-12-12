@@ -1,57 +1,59 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { motion } from "framer-motion";
+import { requestLanguage, isSwitchingLanguage } from "@/lib/textDissolve";
 
-const SPRING = { type: "spring", damping: 22, stiffness: 300 };
+// One small round button that shows the OTHER language and switches to it:
+// "EN" while the site is in Georgian, "ქარ" while it is in English (owner's
+// decision, polish list #2; the same button on phones and computers, C6).
+// It takes the space of one icon button, so every header has room for it.
+// "ქარ" uses Noto Sans Georgian (loaded in index.css): the site's main font
+// (Nunito) has no Georgian letters. Georgian letters are lower and lighter
+// than Latin capitals, so "ქარ" is set at 13px semibold and half a pixel
+// lower to look the same size and weight as "EN" (12px semibold).
+const LANGS = {
+  ka: { label: "ქარ", aria: "ქართულად", labelClass: "font-georgian text-[13px] font-semibold relative top-[0.5px]" },
+  en: { label: "EN", aria: "In English", labelClass: "text-[12px] font-semibold tracking-wide" },
+};
 
-// Georgian first, then English. Both halves have the SAME width, so the
-// sliding bubble (exactly half of the pill) always sits evenly behind the
-// active label. "ქარ" uses Noto Sans Georgian (loaded in index.css): the
-// site's main font (Nunito) has no Georgian letters, and the system fallback
-// drew them larger and lower than "EN".
-const LANGS = [
-  { code: "ka", label: "ქარ", aria: "ქართული", testId: "lang-btn-ka", labelClass: "font-georgian text-[11.5px] font-medium -translate-y-px" },
-  { code: "en", label: "EN",  aria: "English", testId: "lang-btn-en", labelClass: "text-[12px] font-semibold tracking-wide" },
-];
-
+/**
+ * The words on the page dissolve into the new language (src/lib/textDissolve.js).
+ * The latest tap always wins.
+ */
 export default function LanguageSwitcher() {
   const { i18n } = useTranslation();
   const current = i18n.language === "en" ? "en" : "ka";
-  const first = current === LANGS[0].code;
+  // The latest tapped language, right away (while the words are still changing).
+  const [selected, setSelected] = useState(current);
 
-  function switchTo(lang) {
-    if (lang === current) return;
-    i18n.changeLanguage(lang);
-    localStorage.setItem("kosmeo_lang", lang);
+  // Follow the latest tap made on any switch on the page…
+  useEffect(() => {
+    const follow = (e) => setSelected(e.detail);
+    window.addEventListener("cosmeo:language-target", follow);
+    return () => window.removeEventListener("cosmeo:language-target", follow);
+  }, []);
+  // …and the real language whenever no switch is running.
+  useEffect(() => { if (!isSwitchingLanguage()) setSelected(current); }, [current]);
+
+  const other = selected === "en" ? "ka" : "en";
+
+  function switchLanguage() {
+    localStorage.setItem("kosmeo_lang", other);
+    requestLanguage(other, (next) => i18n.changeLanguage(next));
   }
 
   return (
-    <div className="relative grid grid-cols-2 items-center bg-card/80 backdrop-blur-md rounded-full p-[3px] shadow-[0_2px_10px_hsl(var(--lavender)/0.25)] border border-border/30 shrink-0">
-      <motion.div
-        className="absolute inset-y-[3px] rounded-full btn-lavender pointer-events-none z-0"
-        animate={first ? { left: "3px", right: "50%" } : { left: "50%", right: "3px" }}
-        transition={SPRING}
-      />
-
-      {LANGS.map((l) => (
-        <button
-          key={l.code}
-          type="button"
-          onClick={() => switchTo(l.code)}
-          aria-pressed={current === l.code}
-          aria-label={l.aria}
-          className="relative z-10 h-[28px] w-[38px] max-[399px]:w-[34px] rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 flex items-center justify-center"
-          data-testid={l.testId}
-        >
-          {/* Active: deep navy on the pastel bubble; inactive: readable grey. */}
-          <span
-            className={`block leading-none select-none transition-colors duration-200 ${l.labelClass} ${
-              current === l.code ? "text-on-pastel" : "text-muted-foreground"
-            }`}
-          >
-            {l.label}
-          </span>
-        </button>
-      ))}
-    </div>
+    <button
+      type="button"
+      data-lang-switch
+      data-testid="lang-switch"
+      onClick={switchLanguage}
+      aria-label={LANGS[other].aria}
+      lang={other}
+      className="press-dip h-[34px] min-w-[34px] px-2 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+    >
+      <span className={`block leading-none select-none text-foreground ${LANGS[other].labelClass}`}>
+        {LANGS[other].label}
+      </span>
+    </button>
   );
 }

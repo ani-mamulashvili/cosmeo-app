@@ -3,17 +3,21 @@ import {
   ChevronLeft, Send, Loader2, AlertTriangle, X, ImagePlus, Ban,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
 import { useTranslation } from "react-i18next";
+import { formatClock, formatChatDay } from "@/lib/dates";
 import { prepareImageFile, MAX_CHAT_IMAGE_BYTES, IMAGE_ACCEPT } from "@/lib/imageUtils";
 import ConfirmModal from "@/components/ConfirmModal";
 import MemberSince from "@/components/MemberSince";
 import ReportSheet from "@/components/ReportSheet";
 import MemberMenu from "@/components/MemberMenu";
+import { appendNewMessages } from "@/lib/chatMessages";
+import { memberName, isDeletedMember } from "@/lib/memberName";
 
 // ─── Keyword → warning key map ────────────────────────────────────────────────
 const KEYWORD_RULES = [
@@ -86,19 +90,25 @@ function SafetyBanner({ warnKey, onDismiss }) {
   );
 }
 
+// How often an open chat checks for new messages.
+const CHAT_POLL_MS = 5000;
+
 // ─── Main Chat page ───────────────────────────────────────────────────────────
 export default function Chat() {
   const { id } = useParams();
   const { user } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [convMeta, setConvMeta] = useState(null);
+  // The address points at no conversation of this account (wrong link, or
+  // someone else's chat): say so instead of showing an empty chat to type in.
+  const [notFound, setNotFound] = useState(false);
   const endRef = useRef(null);
   const inputRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -125,9 +135,37 @@ export default function Chat() {
   useEffect(() => { loadMessages(); }, [id]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
+  // New messages arrive while the chat is open: every few seconds (only while
+  // this tab is visible) ask for messages newer than the last one shown, and
+  // right away when the tab becomes visible again.
+  const messagesRef = useRef(messages);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
+  useEffect(() => {
+    if (loading || notFound) return undefined;
+    let busy = false;
+    async function poll() {
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
+      try {
+        const lastId = messagesRef.current.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0);
+        const fresh = await api.messages.getMessages(id, lastId || undefined);
+        if (fresh?.length) setMessages((prev) => appendNewMessages(prev, fresh));
+      } catch {
+        // A missed refresh is fine; the next one catches up.
+      } finally {
+        busy = false;
+      }
+    }
+    const timer = setInterval(poll, CHAT_POLL_MS);
+    const onVisible = () => { if (document.visibilityState === "visible") poll(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [id, loading, notFound]);
+
   async function loadMessages() {
     try {
       setLoading(true);
+      setNotFound(false);
       const msgs = await api.messages.getMessages(id);
       setMessages(msgs || []);
       const convs = await api.messages.conversations();
@@ -135,7 +173,10 @@ export default function Chat() {
       setConvMeta(meta || null);
       setBlocked(Boolean(meta?.blocked_by_me));
     } catch (err) {
-      console.error(err);
+      // 404 = not a conversation of this account. Other errors (offline, server
+      // trouble) keep the chat as it was; the regular refresh tries again.
+      if (err?.status === 404) setNotFound(true);
+      else console.error(err);
     } finally {
       setLoading(false);
     }
@@ -214,7 +255,8 @@ export default function Chat() {
         trimmed,
         hasImage ? { url: pendingImage.url, thumbUrl: pendingImage.thumbUrl } : undefined
       );
-      setMessages((prev) => [...prev, msg]);
+      // The refresh may already have brought this message: never show it twice.
+      setMessages((prev) => appendNewMessages(prev, [msg]));
       setText("");
       setActiveWarn(null);
       if (pendingImage?.previewUrl) URL.revokeObjectURL(pendingImage.previewUrl);
@@ -230,7 +272,10 @@ export default function Chat() {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   }
 
-  const otherName    = convMeta?.other_username || t("seller");
+  // A deleted account has no profile page to open and a translated label.
+  const otherName    = memberName(convMeta?.other_username, t);
+  const profileHref  = convMeta?.other_username && !isDeletedMember(convMeta.other_username)
+    ? `/u/${encodeURIComponent(convMeta.other_username)}` : null;
   const otherAvatar  = convMeta?.other_avatar   || null;
   const otherInitial = otherName.slice(0, 2).toUpperCase();
   const listingTitle = convMeta?.listing_title  || "";
@@ -253,26 +298,38 @@ export default function Chat() {
     }
   }
 
-  const formatTime = (ts) => {
-    if (!ts) return "";
-    return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  };
+  const formatTime = (ts) => formatClock(ts);
+
+  if (notFound) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-8 text-center" data-testid="chat-not-found">
+        <p className="text-lg font-black text-foreground">{t("chat_not_found_title")}</p>
+        <p className="max-w-sm text-sm font-medium text-muted-foreground">{t("chat_not_found_body")}</p>
+        <button type="button" onClick={() => setLocation("/messages")}
+          className="mt-2 rounded-2xl bg-primary/10 px-5 py-2.5 text-sm font-bold text-primary hover:bg-primary/20">
+          {t("msg_inbox")}
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col h-full bg-background md:max-w-3xl md:mx-auto md:w-full">
+    <div className="flex flex-col h-full bg-background page-col-narrow">
 
       {/* Header */}
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl border-b border-border/20 px-4 pt-12 pb-4">
+      <div className="page-header md:px-0" data-page-header>
         <div className="flex items-center gap-3">
           <button
             onClick={() => setLocation("/messages")}
+            aria-label={t("goBack")}
             className="h-10 w-10 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors shrink-0"
           >
             <ChevronLeft className="h-5 w-5 text-foreground" />
           </button>
 
           <Link
-            href={convMeta?.other_username ? `/u/${encodeURIComponent(convMeta.other_username)}` : "#"}
+            href={profileHref || "#"}
+            onClick={(e) => { if (!profileHref) e.preventDefault(); }}
             className="flex flex-1 min-w-0 items-center gap-3"
             data-testid="chat-member-link"
           >
@@ -290,6 +347,9 @@ export default function Chat() {
           </div>
           </Link>
 
+          {/* Phones: the one language button, as on every page (C6). */}
+          <span className="md:hidden"><LanguageSwitcher /></span>
+
           {/* Report / block: one quiet menu */}
           <MemberMenu
             blocked={blocked}
@@ -302,7 +362,7 @@ export default function Chat() {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 space-y-3">
+      <div className="flex-1 overflow-y-auto px-4 md:px-0 py-6 space-y-3">
         {loading ? (
           <div className="flex justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -328,9 +388,7 @@ export default function Chat() {
                 {showDate && (
                   <div className="flex justify-center my-3">
                     <span className="text-[10px] font-bold text-muted-foreground bg-muted px-3 py-1 rounded-full">
-                      {new Date(msg.created_at).toLocaleDateString([], {
-                        weekday: "short", month: "short", day: "numeric",
-                      })}
+                      {formatChatDay(msg.created_at, i18n.language)}
                     </span>
                   </div>
                 )}
@@ -344,7 +402,7 @@ export default function Chat() {
                     <Avatar className="h-7 w-7 border border-border/50 shrink-0 mb-1">
                       <AvatarImage src={msg.avatar_url} />
                       <AvatarFallback className="bg-primary/10 text-primary font-black text-[10px]">
-                        {(msg.username || "U").slice(0, 2).toUpperCase()}
+                        {memberName(msg.username, t).slice(0, 2).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                   )}
@@ -360,9 +418,10 @@ export default function Chat() {
                         rel="noreferrer"
                         className="block max-w-[220px] rounded-2xl overflow-hidden border border-border/30"
                       >
+                        {/* The small version in the bubble; tapping opens the full photo. */}
                         <img
-                          src={att.url}
-                          alt=""
+                          src={att.thumbUrl || att.url}
+                          alt={t("chat_photo_alt", { name: msg.username ? memberName(msg.username, t) : "" })}
                           loading="lazy"
                           className="w-full h-auto max-h-[260px] object-cover bg-muted"
                         />
@@ -370,7 +429,9 @@ export default function Chat() {
                     ))}
                     {msg.body && (
                       <div
-                        className={`px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug ${
+                        // [overflow-wrap:anywhere]: a long link or word breaks inside the bubble
+                        // instead of pushing it off the screen (N4).
+                        className={`px-4 py-2.5 rounded-2xl text-sm font-medium leading-snug [overflow-wrap:anywhere] ${
  isMine
  ?"btn-lavender rounded-br-sm"
  :"bg-muted text-foreground rounded-bl-sm"
@@ -395,7 +456,7 @@ export default function Chat() {
       <SafetyBanner warnKey={activeWarn} onDismiss={dismissWarn} />
 
       {/* Input Bar */}
-      <div className="sticky bottom-0 bg-card/95 backdrop-blur-xl border-t border-border/20 px-4 pb-8 pt-3">
+      <div className="sticky bottom-0 bg-card/95 backdrop-blur-xl border-t border-border/20 px-4 md:px-0 pb-8 pt-3">
 
         {/* Pending image preview — shown above the input row while an image
             is attached, uploading, or failed. */}
@@ -470,8 +531,9 @@ export default function Chat() {
             disabled={blocked || sending}
           />
           <motion.button
-            whileTap={{ scale: 0.88 }}
+            whileTap={{ scale: 0.94 }}
             onClick={sendMessage}
+            aria-label={t("a11y_send")}
             disabled={
               blocked ||
               (!text.trim() && !(pendingImage?.status === "done")) ||

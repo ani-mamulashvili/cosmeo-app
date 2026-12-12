@@ -1,8 +1,10 @@
 import { useState, useCallback } from "react";
+import { useGoBack } from "@/hooks/useGoBack";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import { useLocation, useSearch } from "wouter";
+import { useSearch } from "wouter";
 import { CONTACT_EMAIL } from "@/lib/contact";
+import InstagramLink from "@/components/InstagramLink";
 import {
   ChevronLeft, ShieldCheck, Users, MapPin, AlertTriangle, ChevronDown, ScrollText, Star, Camera,
   MessageCircle, Truck, Wrench,
@@ -75,47 +77,37 @@ function Tip({ icon: Icon, children }) {
   );
 }
 
-function Hub({ city, place }) {
-  return (
-    <div className="flex items-center gap-2 rounded-xl bg-card/70 border border-border/60 px-3 py-2">
-      <MapPin size={13} className="text-primary shrink-0" />
-      <div>
-        <p className="text-[12px] font-bold text-foreground/90">{city}</p>
-        <p className="text-[11.5px] text-muted-foreground">{place}</p>
-      </div>
-    </div>
-  );
-}
-
-// Recommended public meetup places (shown once: under the guides on wide
-// screens, after the quick tips on phones).
+// Recommended public meetup places: a small box after the quick tips. Only
+// Tbilisi and Batumi (where the cosplay community is) get a named place;
+// one line covers everywhere else.
 const HUBS = [
-  ["თბილისი / Tbilisi", "tos_hub_tbilisi"],
-  ["ბათუმი / Batumi", "tos_hub_batumi"],
-  ["ქუთაისი / Kutaisi", "tos_hub_kutaisi"],
-  ["რუსთავი / Rustavi", "tos_hub_rustavi"],
-  ["ზუგდიდი / Zugdidi", "tos_hub_zugdidi"],
-  ["პოტი / Poti", "tos_hub_poti"],
-  ["გორი / Gori", "tos_hub_gori"],
+  ["city_tbilisi", "tos_hub_tbilisi"],
+  ["city_batumi", "tos_hub_batumi"],
 ];
 
 function MeetupHubs({ className = "" }) {
   const { t } = useTranslation();
   return (
-    <div className={className}>
-      <p className="font-extrabold text-[13px] text-muted-foreground uppercase tracking-wider mb-2 px-1">
+    <div className={`rounded-2xl bg-card/70 border border-border/60 px-4 py-3 ${className}`}>
+      <p className="font-extrabold text-[12px] text-muted-foreground uppercase tracking-wider mb-2">
         {t("tos_safety_hubs_title")}
       </p>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-        {HUBS.map(([city, key]) => <Hub key={key} city={city} place={t(key)} />)}
-      </div>
+      <ul className="space-y-1.5">
+        {HUBS.map(([cityKey, placeKey]) => (
+          <li key={placeKey} className="flex items-start gap-2 text-[12.5px] leading-snug text-foreground/85">
+            <MapPin size={12} className="text-primary shrink-0 mt-[3px]" />
+            <span><span className="font-bold">{t(cityKey)}</span> — {t(placeKey)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-[11.5px] leading-snug text-muted-foreground">{t("tos_hub_other")}</p>
     </div>
   );
 }
 
 export default function TermsAndSafety() {
   const { t } = useTranslation();
-  const [, setLocation] = useLocation();
+  const goBackOrLeave = useGoBack("/");
   const search = useSearch();
 
   const initialTab = new URLSearchParams(search).get("tab") === "terms" ? "terms" : "safety";
@@ -135,7 +127,8 @@ export default function TermsAndSafety() {
       <div className="sticky top-0 md:top-16 z-40 bg-background/95 backdrop-blur-sm border-b border-border/40">
        <div className="mx-auto max-w-6xl px-4 md:px-8 py-3 flex items-center gap-3">
         <button
-          onClick={() => window.history.length > 1 ? window.history.back() : setLocation("/")}
+          onClick={goBackOrLeave}
+          aria-label={t("goBack")}
           className="h-11 w-11 rounded-full bg-muted flex items-center justify-center hover:bg-muted/70 transition-colors shrink-0"
         >
           <ChevronLeft className="h-5 w-5 text-foreground" />
@@ -275,9 +268,6 @@ export default function TermsAndSafety() {
                   ))}
                 </div>
               </Section>
-
-              {/* Wide screens: meetup places under the guides, three across */}
-              <MeetupHubs className="hidden lg:block mt-5" />
               </div>
 
               {/* Side panel on wide screens; on phones it simply follows the guides. */}
@@ -294,20 +284,8 @@ export default function TermsAndSafety() {
                 </div>
               </div>
 
-              {/* Phones and tablets: meetup places here, after the tips */}
-              <MeetupHubs className="lg:hidden" />
-
-              <div className="rounded-2xl border border-gold bg-gold-soft px-4 py-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <Star size={15} className="text-gold-ink" />
-                  <p className="font-extrabold text-[13.5px] text-gold-ink">
-                    {t("tos_safety_trust_title")}
-                  </p>
-                </div>
-                <p className="text-[13px] text-gold-ink leading-relaxed">
-                  {t("tos_safety_trust_desc")}
-                </p>
-              </div>
+              {/* Meetup places: a small box after the tips, on every screen size */}
+              <MeetupHubs />
               </aside>
             </motion.div>
           )}
@@ -434,6 +412,9 @@ export default function TermsAndSafety() {
                 >
                   {CONTACT_EMAIL}
                 </a>
+                <div className="mt-1.5">
+                  <InstagramLink className="text-primary" />
+                </div>
               </div>
             </motion.div>
           )}

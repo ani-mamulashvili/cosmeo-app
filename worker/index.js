@@ -22,6 +22,7 @@ import { createApp } from "./app.js";
 import { cleanupMedia } from "./jobs/cleanupMedia.js";
 import { pruneSignals } from "./lib/accountSignals.js";
 import { expirePaidListings } from "./jobs/expirePaidListings.js";
+import { housekeeping } from "./jobs/housekeeping.js";
 
 const app = createApp();
 
@@ -39,5 +40,7 @@ export default {
     ctx.waitUntil(
       expirePaidListings(env).catch((err) => console.error("[paid-listings] expiry failed:", err?.message || String(err)))
     );
+    // Suspensions whose time is up end; old notifications are forgotten.
+    ctx.waitUntil(housekeeping(env));
   },
 };

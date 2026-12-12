@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { dialogIn } from "@/lib/motion";
 import { Loader2, Trash2, AlertTriangle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -39,6 +40,7 @@ export default function ConfirmModal({
 }) {
   const { t } = useTranslation();
   const confirmButtonRef = useRef(null);
+  const cancelButtonRef = useRef(null);
 
   const isDestructive = variant === "destructive";
   // Destructive actions require an explicit choice — clicking outside is
@@ -46,8 +48,9 @@ export default function ConfirmModal({
   const canCloseOnOutsideClick = closeOnOutsideClick ?? !isDestructive;
   const ResolvedIcon = Icon || (isDestructive ? Trash2 : AlertTriangle);
 
-  // Esc → cancel, Enter → confirm. Both are ignored while a request is
-  // already in flight so a double-Enter can't fire two deletes.
+  // Esc → cancel. Enter → confirm, but NOT for destructive actions (delete,
+  // block…): there a stray Enter must never delete anything — the member has
+  // to press the red button itself. Ignored while a request is in flight.
   useEffect(() => {
     if (!open) return undefined;
     const handleKeyDown = (e) => {
@@ -55,18 +58,19 @@ export default function ConfirmModal({
       if (e.key === "Escape") {
         e.preventDefault();
         onCancel?.();
-      } else if (e.key === "Enter") {
+      } else if (e.key === "Enter" && !isDestructive) {
         e.preventDefault();
         onConfirm?.();
       }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, loading, onCancel, onConfirm]);
+  }, [open, loading, onCancel, onConfirm, isDestructive]);
 
+  // Keyboard focus starts on the safe choice: Cancel for destructive actions.
   useEffect(() => {
-    if (open) confirmButtonRef.current?.focus();
-  }, [open]);
+    if (open) (isDestructive ? cancelButtonRef : confirmButtonRef).current?.focus();
+  }, [open, isDestructive]);
 
   return createPortal(
     <AnimatePresence>
@@ -95,10 +99,7 @@ export default function ConfirmModal({
             aria-modal="true"
             aria-labelledby="confirm-modal-title"
             aria-describedby={description ? "confirm-modal-description" : undefined}
-            initial={{ opacity: 0, scale: 0.92, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: 12 }}
-            transition={{ type: "spring", damping: 26, stiffness: 340 }}
+            {...dialogIn}
             className="pointer-events-auto w-full max-w-sm rounded-3xl border border-border/40 bg-card/90 backdrop-blur-xl shadow-2xl p-6"
           >
             <div
@@ -123,6 +124,7 @@ export default function ConfirmModal({
             )}
             <div className="flex gap-3">
               <button
+                ref={cancelButtonRef}
                 type="button"
                 onClick={() => { if (!loading) onCancel?.(); }}
                 disabled={loading}

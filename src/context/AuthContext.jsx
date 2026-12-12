@@ -1,4 +1,4 @@
-import { createContext, useState, useEffect, useCallback } from "react";
+import { createContext, useState, useEffect, useCallback, useRef } from "react";
 import { api } from "@/lib/api";
 import { INVITE_CODE_KEY } from "@/lib/inviteSession";
 
@@ -61,22 +61,30 @@ export function AuthProvider({ children }) {
       .finally(() => setConfigLoaded(true));
   }, []);
 
+  const lastFetchRef = useRef(0);
   const fetchMe = useCallback(async () => {
-    const token = localStorage.getItem(TOKEN_KEY);
+    let token = null;
+    try { token = localStorage.getItem(TOKEN_KEY); } catch { /* storage blocked: signed out */ }
     if (!token) {
       setIsAdminSession(false);
       setLoading(false);
       return;
     }
+    lastFetchRef.current = Date.now();
     try {
       const me = await api.auth.me();
       setUser(me);
       setIsAdminSession(readIsAdminSession());
-    } catch {
-      // Expired or revoked (e.g. the 8-hour admin session ran out).
-      clearSession();
-      setUser(null);
-      setIsAdminSession(false);
+    } catch (err) {
+      // Only a 401 means the session is really over (expired, revoked, the
+      // 8-hour admin session ran out, account deleted). A dropped connection,
+      // a server hiccup or a rate limit must NOT sign anyone out: keep the
+      // token (and the user, if already loaded) and try again later.
+      if (err?.status === 401) {
+        clearSession();
+        setUser(null);
+        setIsAdminSession(false);
+      }
     } finally {
       setLoading(false);
     }
@@ -88,10 +96,10 @@ export function AuthProvider({ children }) {
 
   // Re-sync user silently whenever the tab regains focus so that actions
   // performed in another tab (e.g. email verification, avatar change) are
-  // reflected immediately without a full page reload.
+  // reflected without a full page reload — at most once a minute.
   useEffect(() => {
     const handleVisibility = () => {
-      if (document.visibilityState === "visible") fetchMe();
+      if (document.visibilityState === "visible" && Date.now() - lastFetchRef.current > 60_000) fetchMe();
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => document.removeEventListener("visibilitychange", handleVisibility);
@@ -125,11 +133,18 @@ export function AuthProvider({ children }) {
     return u;
   };
 
-  const logout = () => {
-    // An admin session is also ended on the server (this revokes every token
-    // of the account). The request takes its token synchronously, so the
-    // local session can be cleared right away; a network failure is ignored.
-    if (readIsAdminSession()) api.auth.adminLogout().catch(() => {});
+  // { everywhere: true } = "Log out on all devices" (awaited, so a failure can
+  // be shown); a normal logout ends this login on the server too.
+  const logout = async ({ everywhere = false } = {}) => {
+    if (everywhere) {
+      await api.auth.logoutAll();
+    } else {
+      // An admin session ends every token of the account; a member's logout
+      // ends just this one. The request takes its token synchronously, so
+      // the local session can be cleared right away; a network failure is
+      // ignored (the token still expires on its own).
+      (readIsAdminSession() ? api.auth.adminLogout() : api.auth.logout()).catch(() => {});
+    }
     clearSession();
     setIsAdminSession(false);
     setUser(null);

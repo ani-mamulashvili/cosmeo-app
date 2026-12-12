@@ -47,11 +47,15 @@ export async function applyStatus(db, payment, bankStatus, paidAmount, env = nul
       return "amount_mismatch";
     }
     const unpaid = "EXISTS (SELECT 1 FROM payments WHERE id = ?2 AND status IN ('created', 'pending'))";
+    // A boost only applies to a listing that is still live (the same rule as
+    // when the payment starts). If it was sold, deleted or hidden while the
+    // member was paying, nothing changes here and the "paid but not applied"
+    // branch below tells the member and logs that a refund is needed.
     const effect = payment.product === "boost"
       ? db.prepare(
           `UPDATE listings SET boosted_until = strftime('%Y-%m-%dT%H:%M:%fZ',
              max(coalesce(boosted_until, ''), ${NOW}), '+${PRODUCTS.boost.days} days')
-           WHERE id = ?1 AND ${unpaid}`).bind(payment.listing_id, id)
+           WHERE id = ?1 AND status = 'active' AND is_active = 1 AND is_flagged = 0 AND ${unpaid}`).bind(payment.listing_id, id)
       : db.prepare(
           `UPDATE listings SET awaiting_payment = 0, is_active = 1, created_at = ${NOW},
              paid_until = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+${PRODUCTS.extra_listing.days} days')
@@ -63,6 +67,19 @@ export async function applyStatus(db, payment, bankStatus, paidAmount, env = nul
     ]);
     // Nothing changed: already paid (a repeat) or already failed/refunded.
     const paidNow = (results[1].meta?.changes ?? 0) > 0;
+    // Paid, but the extra could not be switched on (the listing was sold or
+    // deleted while the member was paying): never stay silent about money.
+    if (paidNow && (results[0].meta?.changes ?? 0) === 0) {
+      console.error(`[payments] payment ${id} (${payment.product}) paid but NOT applied: listing ${payment.listing_id} is no longer live — refund needed`);
+      await db.prepare(
+        `INSERT INTO notifications (user_id, type, message_en, message_ka)
+         VALUES (?1, 'system', ?2, ?3)`
+      ).bind(payment.user_id,
+        "Your payment went through, but the listing is no longer live, so the extra couldn't be switched on. We'll refund you — or write to hello@cosmeo.shop.",
+        "გადახდა შესრულდა, მაგრამ განცხადება აღარ არის აქტიური, ამიტომ სერვისი ვერ ჩაირთო. თანხას დაგიბრუნებთ — ან მოგვწერე: hello@cosmeo.shop."
+      ).run().catch(() => {});
+      return "paid_not_applied";
+    }
     if (paidNow && payment.product === "extra_listing" && env) {
       const seller = await first(db, "SELECT seller_id FROM listings WHERE id = ?1", payment.listing_id);
       if (seller) await notifyFollowers(env, seller.seller_id, payment.listing_id);

@@ -6,7 +6,7 @@
 // requireAdmin additionally needs an admin-scoped token (issued only by the
 // admin gate, 8 hours) and re-checks the full admin definition in D1 on
 // every request.
-import { verifyToken } from "../lib/tokens.js";
+import { verifyToken, hashToken } from "../lib/tokens.js";
 import { ConfigError } from "../lib/env.js";
 import { bool, first } from "../lib/db.js";
 import { isFullAdmin } from "../lib/adminAuth.js";
@@ -29,9 +29,16 @@ async function loadSession(c) {
   if (!Number.isInteger(payload?.userId) || !Number.isInteger(payload?.sv)) return { invalid: true };
   if (!Number.isInteger(payload.exp)) return { invalid: true };
   if (payload.scope !== "user" && payload.scope !== "admin") return { invalid: true };
-  const user = await first(c.env.DB, `SELECT ${SESSION_COLUMNS} FROM users WHERE id = ?1`, payload.userId);
-  if (!user || user.session_version !== payload.sv) return { invalid: true };
-  return { userId: user.id, scope: payload.scope, user };
+  // One query: the account, and whether this exact token was logged out.
+  const tokenHash = await hashToken(header.slice(7));
+  const user = await first(
+    c.env.DB,
+    `SELECT ${SESSION_COLUMNS}, EXISTS (SELECT 1 FROM revoked_sessions WHERE token_hash = ?2) AS revoked FROM users WHERE id = ?1`,
+    payload.userId,
+    tokenHash
+  );
+  if (!user || user.session_version !== payload.sv || bool(user.revoked)) return { invalid: true };
+  return { userId: user.id, scope: payload.scope, user, tokenHash, exp: payload.exp };
 }
 
 export async function requireAuth(c, next) {
@@ -41,8 +48,37 @@ export async function requireAuth(c, next) {
   if (s.user.deleted_at) return c.json({ error: "account_deleted" }, 401);
   c.set("userId", s.userId);
   c.set("sessionScope", s.scope);
+  c.set("sessionUser", s.user);
+  c.set("session", { tokenHash: s.tokenHash, exp: s.exp }); // for POST /api/auth/logout
   await next();
 }
+
+// Logged in AND full access (VIP/ADMIN, or anyone once PUBLIC_LAUNCH=true),
+// not banned. For /api/auth routes that would otherwise let waitlisted
+// accounts use photo storage or search members (avatar, cover, user search).
+export async function requireFullAccess(c, next) {
+  const s = await loadSession(c);
+  if (s.missing) return c.json({ error: "Unauthorized" }, 401);
+  if (s.invalid) return c.json({ error: "Invalid or expired token" }, 401);
+  const refusal = fullAccessRefusal(c, s.user);
+  if (refusal) return refusal;
+  c.set("userId", s.userId);
+  c.set("sessionScope", s.scope);
+  c.set("sessionUser", s.user);
+  await next();
+}
+
+// True when the signed-in account meets the full admin definition
+// (lib/adminAuth.js), whatever the token scope. Lets admins SEE things
+// members can't (a hidden listing, a banned seller's listing); admin ACTIONS
+// still go only through /api/admin and requireAdmin.
+export const viewerIsAdmin = (c) => {
+  // Admin powers only in a session opened through the admin gate (an admin's
+  // ordinary member login is just a member), and only while still a full admin.
+  if (c.get("sessionScope") !== "admin") return false;
+  const u = c.get("sessionUser");
+  return Boolean(u && isFullAdmin(u));
+};
 
 // Admin-scoped token + full admin status, re-read from D1 on every request.
 export async function requireAdmin(c, next) {
@@ -82,5 +118,6 @@ export async function apiGate(c, next) {
   if (refusal) return refusal;
   c.set("userId", s.userId);
   c.set("sessionScope", s.scope);
+  c.set("sessionUser", s.user);
   await next();
 }

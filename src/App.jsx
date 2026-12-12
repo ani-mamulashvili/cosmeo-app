@@ -1,18 +1,25 @@
 import { Switch, Route, useLocation, Link } from "wouter";
 import { useEffect, useLayoutEffect, useRef, lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
+import { motion } from "framer-motion";
+import { SETTLE } from "@/lib/motion";
 import { Toaster } from "@/components/ui/toaster";
 import BottomNav from "@/components/BottomNav";
+import UnreadBadge from "@/components/UnreadBadge";
+import { MAIN_NAV, isNavActive } from "@/lib/mainNav";
+import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 import WaitlistLanding from "@/pages/info/WaitlistLanding";
 import { INVITE_CODE_KEY } from "@/lib/inviteSession";
-import { setPageTitle } from "@/hooks/usePageTitle";
+import { setPageTitle, setHomeTitle, usePageTitle } from "@/hooks/usePageTitle";
 import { AuthProvider } from "@/context/AuthContext";
 import { useAuth } from "@/hooks/useAuth";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
-import NotificationBell from "@/components/NotificationBell";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationBell from "@/components/NotificationBell";
 import RestrictedScreen from "@/components/RestrictedScreen";
 import Logo from "@/components/Logo";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { notePageView } from "@/lib/navHistory";
 import { hasFullAccess } from "@/lib/access";
 
 // Pages load on demand: visitors only download the page they open. The landing
@@ -118,12 +125,21 @@ const ONBOARDING_ROUTES = ["/onboarding"];
 // "/" is the waitlist landing — it's a standalone pre-auth page, no bottom nav.
 // Browser-tab titles: address prefix → text key ("Messages — Cosmeo").
 const PAGE_TITLE_KEYS = [
-  ["/home", "home"], ["/browse", "browse"], ["/sell", "listAnItem"], ["/messages", "messages"],
-  ["/chat", "messages"], ["/profile", "profile"], ["/wishlist", "wishlistLabel"], ["/settings", "editProfile"],
+  // Messages: "nav_messages_short" (in Georgian "messages" is the same word as Notifications).
+  ["/home", "home"], ["/browse", "browse"], ["/sell", "listAnItem"], ["/messages", "nav_messages_short"],
+  ["/chat", "nav_messages_short"], ["/profile", "profile"], ["/wishlist", "wl_title"], ["/settings", "editProfile"],
   ["/terms", "tos_pageTitle"], ["/login", "signIn"], ["/register", "createAccountBtn"], ["/admin", "adminPanel"], ["/events", "events_title"],
+  ["/forgot-password", "passwordResetBadge"], ["/reset-password", "passwordResetBadge"], ["/verify-email", "ve_loading_badge"],
+  [ADMIN_LOGIN_PATH, "al_badge"], ["/onboarding", "getStarted"],
 ];
+// Pages that set their own title once they know what they show (the item's
+// title, @name, the event; or "not found"). The unknown-address page
+// (NotFound) sets its own too.
+const OWN_TITLE_PREFIXES = ["/item/", "/u/", "/events/", "/payment/"];
 
-const HIDE_BOTTOM_NAV_EXTRA = ["/chat/", "/terms", "/item/", "/admin", "/"];
+// The one list of pages without the phone tab bar (BottomNav has none of its
+// own). "/sell" is a prefix: it covers a new listing and editing one (C2).
+const HIDE_BOTTOM_NAV_EXTRA = ["/chat/", "/terms", "/item/", "/sell", "/admin", "/"];
 
 // Routes where the page renders its own LanguageSwitcher — suppress the
 // floating mobile one to avoid duplication.  Prefix-matched for /settings/*.
@@ -232,6 +248,7 @@ function RootRoute() {
 // Unknown address: a friendly "page not found" with a way back.
 function NotFound() {
   const { t } = useTranslation();
+  usePageTitle(t("nf_page_title"));
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
       <p className="text-5xl font-black text-primary/30">404</p>
@@ -246,45 +263,59 @@ function NotFound() {
 
 // ── Desktop top navigation bar ────────────────────────────────────────────────
 // Visible on md+ screens for every non-auth route (including /terms).
-function DesktopNav() {
+function DesktopNav({ unread = 0 }) {
   const [location] = useLocation();
-  const { user } = useAuth();
+  const { user, isAdminSession } = useAuth();
   const { t } = useTranslation();
 
+  // The same pages and order as the phone tab bar (src/lib/mainNav.js, C4).
   const links = [
-    { href: "/home",     labelKey: "home"     },
-    { href: "/browse",   labelKey: "browse"   },
-    { href: "/events",   labelKey: "events_title", testId: "nav-events" },
-    { href: "/sell",     labelKey: "sell"     },
-    { href: "/messages", labelKey: "messages" },
-    ...(user?.is_admin ? [{ href: "/admin", labelKey: "adminPanel", testId: "nav-admin" }] : []),
+    ...MAIN_NAV,
+    // Only during an admin session (signed in through the admin gate).
+    ...(user?.is_admin && isAdminSession ? [{ href: "/admin", labelKey: "adminPanel", testId: "nav-admin" }] : []),
   ];
 
   return (
-    <header className="hidden md:flex fixed top-0 left-0 right-0 z-[80] h-16 items-center gap-8 px-8 bg-card/95 backdrop-blur-xl border-b border-border/20"
+    // Georgian labels are long: on mid-size screens (e.g. 1024px, admin with one
+    // extra link) the spacing tightens and nothing wraps or pushes the avatar off.
+    <header className="hidden md:flex fixed top-0 left-0 right-0 z-[80] h-16 items-center gap-4 xl:gap-8 px-4 xl:px-8 bg-card/95 backdrop-blur-xl border-b border-border/20"
       style={{ boxShadow: "0 2px 16px rgba(93,77,186,0.07)" }}
     >
       <Logo size="md" />
 
-      <nav className="flex items-center gap-6 flex-1">
+      <nav data-lang-fade data-testid="desktop-nav" className="flex items-center gap-3 xl:gap-6 flex-1 min-w-0 overflow-x-auto no-scrollbar">
         {links.map(l => {
-          const isActive = location === l.href || (l.href !== "/" && location.startsWith(l.href));
+          const isActive = isNavActive(l.href, location);
           return (
             <Link
               key={l.href}
               href={l.href}
-              data-testid={l.testId}
-              className={`text-sm font-bold transition-colors ${
+              data-testid={l.testId && `desktop-${l.testId}`}
+              className={`relative shrink-0 whitespace-nowrap py-2 text-[13px] xl:text-sm font-bold transition-[color,transform] duration-200 ease-out hover:-translate-y-px motion-reduce:hover:translate-y-0 ${
                 isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {t(l.labelKey)}
+              <span className="inline-flex items-center gap-1.5">
+                {t(l.labelKey)}
+                {l.unread && <UnreadBadge count={unread} />}
+              </span>
+              {/* One underline that slides to the active link. */}
+              {isActive && (
+                <motion.span
+                  layoutId="desktop-nav-underline"
+                  transition={SETTLE}
+                  className="absolute left-0 right-0 bottom-0.5 h-[2px] rounded-full bg-primary"
+                  aria-hidden="true"
+                />
+              )}
             </Link>
           );
         })}
       </nav>
 
-      <div className="flex items-center gap-4 shrink-0">
+      <div className="flex items-center gap-2 xl:gap-4 shrink-0">
+        {/* Language, day/night, bell, avatar (C6). Phones have day/night on the
+            profile page instead (owner's decision: the header stays short there). */}
         <LanguageSwitcher />
         <ThemeToggle />
         {user && <NotificationBell />}
@@ -315,7 +346,9 @@ function AppShell() {
   usePrefetchPages();
   const [location] = useLocation();
   const { user } = useAuth();
-  const { t } = useTranslation();
+  // One unread-messages check for both menus (C5).
+  const unread = useUnreadMessages();
+  const { t, i18n } = useTranslation();
 
   // Auth routes hide everything (desktop nav, bottom nav, floating lang switcher).
   const isAuthRoute = AUTH_ROUTES.some(r => location.startsWith(r));
@@ -323,16 +356,21 @@ function AppShell() {
   // "/" is the waitlist landing — full-bleed standalone page, suppress all chrome.
   const isWaitlist = location === "/";
 
-  // Some non-auth routes also hide the bottom nav (chat, terms).
-  const hideBottomNav = isAuthRoute || isOnboardingRoute || HIDE_BOTTOM_NAV_EXTRA.some(r => location.startsWith(r));
+  // Some non-auth routes also hide the bottom nav (chat, terms). "/" must match
+  // exactly: every address starts with "/", so a prefix match hid the bar everywhere.
+  const hideBottomNav = isAuthRoute || isOnboardingRoute || HIDE_BOTTOM_NAV_EXTRA.some(r => (r === "/" ? location === "/" : location.startsWith(r)));
 
-  // Browser-tab title for each page. Item and member pages set their own
-  // (the item's title / @name) once their data has loaded.
+  // Browser-tab title for each page, in the chosen language (B8).
   useEffect(() => {
-    if (location.startsWith("/item/") || location.startsWith("/u/") || location.startsWith("/events/")) return;
-    const key = PAGE_TITLE_KEYS.find(([prefix]) => location === prefix || location.startsWith(prefix + "/"))?.[1];
-    setPageTitle(key ? t(key) : null);
-  }, [location, t]);
+    if (OWN_TITLE_PREFIXES.some((p) => location.startsWith(p))) return;
+    if (location === "/" || location.startsWith("/invite/")) { setHomeTitle(i18n.language); return; }
+    // Editing a listing (/sell/12) is not "List an Item".
+    const key = location.startsWith("/sell/")
+      ? "sl_edit_title"
+      : PAGE_TITLE_KEYS.find(([prefix]) => location === prefix || location.startsWith(prefix + "/"))?.[1];
+    // No key = an unknown address: NotFound sets "Page not found" itself.
+    if (key) setPageTitle(t(key));
+  }, [location, t, i18n.language]);
 
   // Show the floating mobile LanguageSwitcher only when the current page does
   // NOT provide its own (and we're not on an auth/onboarding page).
@@ -344,6 +382,7 @@ function AppShell() {
   const scrollRef = useRef(null);
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    notePageView(); // for "back" buttons (src/lib/navHistory.js)
   }, [location]);
 
   // Banned/suspended accounts are locked out of the entire app, on every
@@ -355,7 +394,7 @@ function AppShell() {
   return (
     <div className="flex justify-center bg-background min-h-[100dvh] w-full">
       {/* Desktop nav — hidden on auth/onboarding/standalone/waitlist routes */}
-      {!isAuthRoute && !isOnboardingRoute && !isStandaloneRoute && !isWaitlist && <DesktopNav />}
+      {!isAuthRoute && !isOnboardingRoute && !isStandaloneRoute && !isWaitlist && <DesktopNav unread={unread} />}
 
       <div className={[
         "flex flex-col w-full relative bg-background",
@@ -383,6 +422,7 @@ function AppShell() {
         <div
           ref={scrollRef}
           data-scroll-container
+          data-lang-fade
           className={[
             "flex-1 overflow-y-auto no-scrollbar relative z-0",
             !hideBottomNav && "pb-20",
@@ -390,6 +430,8 @@ function AppShell() {
             isStandaloneRoute && "overflow-visible pb-0",
           ].filter(Boolean).join(" ")}
         >
+          {/* A page error shows "Something went wrong" instead of a blank screen. */}
+          <ErrorBoundary resetKey={location}>
           <Suspense fallback={<PageLoader />}>
           <Switch>
             <Route path="/" component={RootRoute} />
@@ -421,9 +463,10 @@ function AppShell() {
             <Route><NotFound /></Route>
           </Switch>
           </Suspense>
+          </ErrorBoundary>
         </div>
 
-        {!hideBottomNav && <BottomNav />}
+        {!hideBottomNav && <BottomNav unread={unread} />}
         <Toaster />
       </div>
     </div>

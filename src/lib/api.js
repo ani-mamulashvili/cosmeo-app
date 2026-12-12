@@ -9,7 +9,7 @@ const say = (message) => translateServerMessage(message, i18n.language);
 const BASE = import.meta.env.VITE_API_URL || "/api";
 
 function getToken() {
-  return localStorage.getItem("kosmeo_token");
+  try { return localStorage.getItem("kosmeo_token"); } catch { return null; }
 }
 
 function authHeaders(extra = {}) {
@@ -42,6 +42,12 @@ async function request(path, options = {}) {
     // admin_confirmation_required); show the readable one, keep the code.
     const text = data.message && /^[a-z_]+$/.test(data.error || "") ? data.message : data.error;
     const err = new Error(say(text) || `Request failed: ${res.status}`);
+    // HTTP status: lets callers tell "signed out" (401) from a passing
+    // network or server problem (which must not sign anyone out).
+    err.status = res.status;
+    // The whole answer, for pages that show extra details (e.g. why an
+    // account is suspended and until when).
+    err.data = data;
     if (data.error) err.code = data.error;
     // Attach any extra diagnostic fields the backend includes so callers
     // can log them without exposing them to users.
@@ -92,6 +98,10 @@ export const api = {
       request("/auth/admin/login", { method: "POST", body: JSON.stringify(body) }),
     // Ends the admin session AND every other session of that account.
     adminLogout: () => request("/auth/admin/logout", { method: "POST" }),
+    // Ends this login on the server (other devices stay logged in).
+    logout: () => request("/auth/logout", { method: "POST" }),
+    // "Log out on all devices": ends every login of the account.
+    logoutAll: () => request("/auth/logout-all", { method: "POST" }),
     me: () => request("/auth/me"),
     updateMe: (body) =>
       request("/auth/me", { method: "PATCH", body: JSON.stringify(body) }),
@@ -107,6 +117,9 @@ export const api = {
       request("/auth/validate-reset-token", { method: "POST", body: JSON.stringify({ token }) }),
     deleteAccount: (body) =>
       request("/auth/delete-account", { method: "POST", body: JSON.stringify(body) }),
+    // → { user, token } (every other device is signed out).
+    changePassword: (currentPassword, newPassword) =>
+      request("/auth/change-password", { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) }),
   },
 
   listings: {
@@ -165,7 +178,11 @@ export const api = {
 
   messages: {
     conversations: () => request("/messages/conversations"),
-    getMessages: (convId) => request(`/messages/conversations/${convId}`),
+    // after: only messages newer than this message id (the open chat polls with it).
+    getMessages: (convId, after) =>
+      request(`/messages/conversations/${convId}${after ? `?after=${encodeURIComponent(after)}` : ""}`),
+    // { unread } — the number on the Messages tab.
+    unreadCount: () => request("/messages/unread-count"),
     startConversation: (listing_id, body, image) =>
       request("/messages/conversations", {
         method: "POST",
@@ -217,9 +234,19 @@ export const api = {
     },
     updateReport: (id, body) =>
       request(`/admin/reports/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    // Read-only messages of the conversation a report is about (logged).
+    reportConversation: (id) => request(`/admin/reports/${id}/conversation`),
     warnUser:    (id) => request(`/admin/users/${id}/warn`,    { method: "POST" }),
-    suspendUser: (id) => request(`/admin/users/${id}/suspend`, { method: "POST" }),
-    banUser:     (id) => request(`/admin/users/${id}/ban`,     { method: "POST" }),
+    // { reason?, days? } — the member is told the reason when signing in.
+    suspendUser: (id, body = {}) => request(`/admin/users/${id}/suspend`, { method: "POST", body: JSON.stringify(body) }),
+    banUser:     (id, body = {}) => request(`/admin/users/${id}/ban`,     { method: "POST", body: JSON.stringify(body) }),
+    grantAccess: (id) => request(`/admin/users/${id}/grant-access`, { method: "POST" }),
+    invites: {
+      list: () => request("/admin/invites"),
+      // { max_uses?, expires_days?, note? } → the new code
+      create: (body) => request("/admin/invites", { method: "POST", body: JSON.stringify(body) }),
+      deactivate: (id) => request(`/admin/invites/${id}/deactivate`, { method: "POST" }),
+    },
     unbanUser:   (id) => request(`/admin/users/${id}/unban`,   { method: "POST" }),
     verifyUser:  (id) => request(`/admin/users/${id}/verify`,  { method: "POST" }),
     users: (params = {}) => {
@@ -236,7 +263,9 @@ export const api = {
     },
     featureListing: (id) => request(`/admin/listings/${id}/feature`, { method: "POST" }),
     approveListing: (id) => request(`/admin/listings/${id}/approve`, { method: "POST" }),
-    deleteListing:  (id) => request(`/admin/listings/${id}`, { method: "DELETE" }),
+    // reason: scam | prohibited | photos | duplicate | other (told to the seller).
+    hideListing:    (id, reason) => request(`/admin/listings/${id}/hide`, { method: "POST", body: JSON.stringify({ reason }) }),
+    deleteListing:  (id, reason) => request(`/admin/listings/${id}`, { method: "DELETE", body: JSON.stringify({ reason }) }),
     events: {
       list: () => request("/admin/events"),
       create: (body) => request("/admin/events", { method: "POST", body: JSON.stringify(body) }),
@@ -268,6 +297,7 @@ export const api = {
   notifications: {
     list: () => request("/notifications"),
     markRead: (id) => request(`/notifications/${id}/read`, { method: "PUT" }),
+    markAllRead: () => request("/notifications/read-all", { method: "PUT" }),
     dismiss: (id) => request(`/notifications/${id}`, { method: "DELETE" }),
   },
 

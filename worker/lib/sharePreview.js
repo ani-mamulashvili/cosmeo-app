@@ -11,8 +11,10 @@
 // invite-only): an item's title, price, city and first photo; a member's
 // username, avatar and listing count. Nothing else. Hidden, flagged and
 // deleted listings, and banned or deleted members, get the general Cosmeo
-// preview instead. Opening the page itself still needs a member login.
+// preview instead, with a 404 status so search engines drop the address.
+// Opening the page itself still needs a member login.
 import { first } from "./db.js";
+import { lariAmount } from "../../shared/price.js";
 
 const START = "<!-- share:start";
 const END = "<!-- share:end -->";
@@ -27,7 +29,7 @@ const clip = (s, n) => {
 const lari = (v) => {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return null;
-  return `${Number.isInteger(n) ? n : n.toFixed(2)} ლ`;
+  return `${lariAmount(n)} ლ`; // the same rule as the site (shared/price.js)
 };
 
 export function siteUrl(env) {
@@ -120,26 +122,4 @@ export async function memberPreview(env, rawName) {
     large: !row.avatar_url,
   };
 }
-
-// Route handler: index.html with the right preview (or the general one).
-export function sharePage(lookup, param) {
-  return async (c) => {
-    const env = c.env;
-    if (!env?.ASSETS) return c.text("Not found", 404);
-    const page = await env.ASSETS.fetch(new Request(new URL("/", c.req.url).toString()));
-    if (!page.ok) return page;
-    let html = await page.text();
-    try {
-      const preview = await lookup(env, c.req.param(param));
-      if (preview) html = applyPreview(html, previewTags(env, preview));
-    } catch (err) {
-      // A database hiccup must never stop the page from loading.
-      console.error("[share-preview] lookup failed:", err?.message || String(err));
-    }
-    const headers = new Headers(page.headers);
-    for (const h of ["content-length", "etag", "last-modified"]) headers.delete(h);
-    headers.set("Content-Type", "text/html; charset=utf-8");
-    headers.set("Cache-Control", "no-cache");
-    return new Response(html, { status: 200, headers });
-  };
-}
+// The route handler that serves these pages is previewPage in worker/lib/seo.js.

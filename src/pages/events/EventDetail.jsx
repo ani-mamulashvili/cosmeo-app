@@ -1,7 +1,8 @@
 // /events/:id — one event: cover, date, place, description, and the rentals
 // and items members tagged "for this event".
 import { useEffect, useState } from "react";
-import { useParams, useLocation, Link } from "wouter";
+import { useGoBack } from "@/hooks/useGoBack";
+import { useParams, Link } from "wouter";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, MapPin, CalendarDays, Plus } from "lucide-react";
 import { api } from "@/lib/api";
@@ -25,11 +26,11 @@ function Section({ title, items, note }) {
 export default function EventDetail() {
   const { id } = useParams();
   const { t, i18n } = useTranslation();
-  const [, setLocation] = useLocation();
+  const goBackOrLeave = useGoBack("/events");
   const [event, setEvent] = useState(null);
   const [state, setState] = useState("loading");
   const [listings, setListings] = useState([]);
-  usePageTitle(event ? event.title : null);
+  usePageTitle(state === "missing" ? t("event_not_found_title") : event ? event.title : null);
 
   useEffect(() => {
     let alive = true;
@@ -40,7 +41,7 @@ export default function EventDetail() {
     return () => { alive = false; };
   }, [id]);
 
-  const goBack = () => (window.history.length > 1 ? window.history.back() : setLocation("/events"));
+  const goBack = goBackOrLeave;
   const lang = i18n.language === "en" ? "en" : "ka";
   const dates = event ? formatEventDates(event.starts_on, event.ends_on, lang) : "";
   const rentals = listings.filter((l) => l.is_for_rent);
@@ -48,8 +49,8 @@ export default function EventDetail() {
 
   return (
     <div className="flex flex-col min-h-full bg-background">
-      <div className="sticky top-0 z-30 bg-card/95 backdrop-blur-xl pt-12 md:pt-6 pb-3 px-4 border-b border-border/20">
-        <div className="flex items-center gap-2 md:max-w-3xl md:mx-auto">
+      <div className="page-header" data-page-header>
+        <div className="flex items-center gap-2 page-col-narrow">
           <button onClick={goBack} aria-label={t("wl_back")}
             className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0 hover:bg-muted/70 transition-colors">
             <ChevronLeft className="h-5 w-5 text-foreground" />
@@ -71,7 +72,7 @@ export default function EventDetail() {
         </div>
       )}
       {state === "ready" && (
-        <div className="flex-1 p-4 pb-28 md:max-w-3xl md:mx-auto md:w-full" data-testid="event-detail">
+        <div className="flex-1 p-4 pb-28 page-col-narrow" data-testid="event-detail">
           <div className="relative h-48 sm:h-60 overflow-hidden rounded-3xl bg-signature">
             {event.cover_url && <img src={event.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover" />}
           </div>

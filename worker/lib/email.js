@@ -46,43 +46,67 @@ export async function sendEmail(env, { to, subject, html, text }) {
 }
 
 // ─── Templates ────────────────────────────────────────────────────────────────
+// Every email: Georgian first (the site's main language), English below — the
+// same layout as the new-message email (worker/lib/messageEmail.js).
+
+const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (ch) => ESCAPES[ch]);
+const NEWLINE = String.fromCharCode(10);
+
+// One email in both languages. ka / en: { heading, lines[] }; button: { ka, en, href }.
+function bilingual({ ka, en, button = null, footKa = "", footEn = "" }) {
+  const para = (t) => `<p style="color:#374151;line-height:1.6;margin:0 0 12px;">${esc(t)}</p>`;
+  const small = (t) => (t ? `<p style="color:#6b7280;font-size:13px;line-height:1.5;margin:0 0 8px;">${esc(t)}</p>` : "");
+  const btn = button
+    ? `<a href="${esc(button.href)}" style="display:inline-block;margin:8px 0 20px;padding:14px 32px;background:#5D4DBA;color:#fff;font-weight:700;font-size:16px;border-radius:16px;text-decoration:none;">${esc(button.ka)} · ${esc(button.en)}</a>`
+    : "";
+  const html = `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;background:#F7F6FB;border-radius:24px;padding:32px;">
+        <h1 style="color:#5D4DBA;font-size:28px;margin:0 0 4px;">cosmeo</h1>
+        <p style="color:#6b7280;margin-top:0;">ქოსფლეის მარკეტფლეისი · Georgia's cosplay marketplace</p>
+        <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
+        <h2 style="color:#111827;font-size:20px;margin:0 0 12px;">${esc(ka.heading)}</h2>
+        ${ka.lines.map(para).join("")}
+        ${btn}
+        ${small(footKa)}
+        <hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0;">
+        <h3 style="color:#374151;font-size:16px;margin:0 0 8px;">${esc(en.heading)}</h3>
+        ${en.lines.map((t) => `<p style="color:#6b7280;line-height:1.6;margin:0 0 10px;font-size:14px;">${esc(t)}</p>`).join("")}
+        ${small(footEn)}
+      </div>`;
+  const text = [
+    ka.heading, "", ...ka.lines, ...(button ? ["", `${button.ka}: ${button.href}`] : []), ...(footKa ? ["", footKa] : []),
+    "", "—", "",
+    en.heading, "", ...en.lines, ...(button ? ["", `${button.en}: ${button.href}`] : []), ...(footEn ? ["", footEn] : []),
+  ].join(NEWLINE);
+  return { html, text };
+}
 
 export async function sendVerificationEmail(env, to, token) {
   const link = `${appUrl(env)}/verify-email?token=${token}`;
   return sendEmail(env, {
     to,
-    subject: "Verify your Cosmeo account",
-    text: `Welcome to Cosmeo!\n\nPlease verify your email address by clicking the link below:\n\n${link}\n\nThis link expires in 24 hours.\n\nIf you didn't create an account, you can ignore this email.`,
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;background:#F7F6FB;border-radius:24px;padding:32px;">
-        <h1 style="color:#5D4DBA;font-size:28px;margin-bottom:4px;">cosmeo</h1>
-        <p style="color:#6b7280;margin-top:0;">The cosplay marketplace</p>
-        <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-        <h2 style="color:#111827;font-size:20px;">Verify your email</h2>
-        <p style="color:#374151;line-height:1.6;">Thanks for signing up! Click the button below to verify your email address and unlock full access to Cosmeo.</p>
-        <a href="${link}" style="display:inline-block;margin:20px 0;padding:14px 32px;background:#5D4DBA;color:#fff;font-weight:700;font-size:16px;border-radius:16px;text-decoration:none;">Verify Email</a>
-        <p style="color:#6b7280;font-size:13px;">This link expires in 24 hours. If you didn't create an account, you can safely ignore this email.</p>
-        <p style="color:#d1d5db;font-size:12px;margin-top:24px;">© Cosmeo • Where cosplay culture shops</p>
-      </div>`,
+    subject: "დაადასტურე ელ-ფოსტა · Verify your Cosmeo email",
+    ...bilingual({
+      ka: { heading: "დაადასტურე ელ-ფოსტა", lines: ["მადლობა, რომ Cosmeo-ს შემოუერთდი! დააჭირე ღილაკს ელ-ფოსტის დასადასტურებლად — ამის შემდეგ შეძლებ განცხადებების დამატებას და პაროლის აღდგენას."] },
+      en: { heading: "Verify your email", lines: ["Thanks for joining Cosmeo! Tap the button to verify your email address — then you can list items and recover your password if you ever forget it."] },
+      button: { ka: "დადასტურება", en: "Verify email", href: link },
+      footKa: "ბმული 24 საათის განმავლობაში მოქმედებს. თუ ანგარიში შენ არ შეგიქმნია, უბრალოდ უგულებელყავი ეს წერილი.",
+      footEn: "This link works for 24 hours. If you didn't create an account, you can ignore this email.",
+    }),
   });
 }
 
 export async function sendWaitlistConfirmation(env, to) {
   return sendEmail(env, {
     to,
-    subject: "You're on the list for cosmeo! 🌟",
-    text: `You're on the list for cosmeo! 🌟\n\nThanks for signing up! We are currently hand-vetting our first wave of local creators to ensure the marketplace launches with the highest quality gear. We'll send your exclusive access link as soon as a spot opens up!\n\n— The cosmeo team`,
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;background:#F7F6FB;border-radius:24px;padding:32px;">
-        <h1 style="color:#5D4DBA;font-size:28px;margin-bottom:4px;">cosmeo</h1>
-        <p style="color:#6b7280;margin-top:0;">Georgia's cosplay marketplace</p>
-        <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-        <h2 style="color:#111827;font-size:20px;">You're on the list! 🌟</h2>
-        <p style="color:#374151;line-height:1.6;">Thanks for signing up! We are currently hand-vetting our first wave of local creators to ensure the marketplace launches with the highest quality gear.</p>
-        <p style="color:#374151;line-height:1.6;">We'll send your exclusive access link as soon as a spot opens up!</p>
-        <p style="color:#6b7280;font-size:13px;margin-top:24px;">You're receiving this because you joined the cosmeo waitlist. No spam — ever.</p>
-        <p style="color:#d1d5db;font-size:12px;margin-top:8px;">© cosmeo • Where cosplay culture shops</p>
-      </div>`,
+    subject: "მოლოდინის სიაში ხარ · You're on the list for cosmeo 🌟",
+    ...bilingual({
+      ka: { heading: "მოლოდინის სიაში ხარ! 🌟", lines: ["მადლობა! Cosmeo ჯერ მოწვევით მუშაობს. როგორც კი ადგილი გამოთავისუფლდება, მოწვევის ბმულს ამ მისამართზე გამოგიგზავნით."] },
+      en: { heading: "You're on the list! 🌟", lines: ["Thanks! Cosmeo is invite-only for now. As soon as a place opens up, we'll send your invite link to this address."] },
+      footKa: "ეს წერილი მიიღე, რადგან Cosmeo-ს მოლოდინის სიაში ჩაეწერე. სპამს არ ვაგზავნით.",
+      footEn: "You're receiving this because you joined the Cosmeo waitlist. No spam — ever.",
+    }),
   });
 }
 
@@ -91,20 +115,14 @@ export async function sendWaitlistLinkEmail(env, to) {
   const siteUrl = `${appUrl(env)}/`;
   return sendEmail(env, {
     to,
-    subject: "cosmeo is live — come explore! 🎉",
-    text: `Welcome to cosmeo — Georgia's Cosplay Marketplace is now live!\n\nThe wait is over. You can start browsing, buying, and selling cosplay right now.\n\nVisit the site: ${siteUrl}\n\nSee you there!\n\n— The cosmeo team`,
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;background:#F7F6FB;border-radius:24px;padding:32px;">
-        <h1 style="color:#5D4DBA;font-size:28px;margin-bottom:4px;">cosmeo</h1>
-        <p style="color:#6b7280;margin-top:0;">Georgia's cosplay marketplace</p>
-        <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-        <h2 style="color:#111827;font-size:22px;">We're live! 🎉</h2>
-        <p style="color:#374151;line-height:1.6;font-size:16px;"><strong>Welcome to cosmeo — Georgia's Cosplay Marketplace is now live!</strong></p>
-        <p style="color:#374151;line-height:1.6;">The wait is over. You can start browsing, buying, and selling cosplay right now.</p>
-        <a href="${siteUrl}" style="display:inline-block;margin:24px 0;padding:16px 36px;background:#5D4DBA;color:#fff;font-weight:700;font-size:16px;border-radius:16px;text-decoration:none;">Visit cosmeo →</a>
-        <p style="color:#6b7280;font-size:13px;margin-top:24px;">You're receiving this because you joined the cosmeo waitlist.</p>
-        <p style="color:#d1d5db;font-size:12px;margin-top:8px;">© cosmeo • Where cosplay culture shops</p>
-      </div>`,
+    subject: "Cosmeo გაიხსნა · cosmeo is live — come explore! 🎉",
+    ...bilingual({
+      ka: { heading: "Cosmeo გაიხსნა! 🎉", lines: ["ლოდინი დასრულდა: შეგიძლია დაათვალიერო, იყიდო, გაყიდო და იქირაო ქოსფლეი."] },
+      en: { heading: "We're live! 🎉", lines: ["The wait is over: you can browse, buy, sell and rent cosplay right now."] },
+      button: { ka: "Cosmeo-ს გახსნა", en: "Visit cosmeo", href: siteUrl },
+      footKa: "ეს წერილი მიიღე, რადგან Cosmeo-ს მოლოდინის სიაში ჩაეწერე.",
+      footEn: "You're receiving this because you joined the Cosmeo waitlist.",
+    }),
   });
 }
 
@@ -117,21 +135,14 @@ export async function sendWaitlistVipInvite(env, to, inviteCode) {
   const signupUrl = `${appUrl(env)}/invite/${encodeURIComponent(String(inviteCode).trim())}`;
   return sendEmail(env, {
     to,
-    subject: "Your exclusive invite to cosmeo is here! 🌟",
-    text: `You're in! 🌟\n\nYou've been hand-selected as one of our first featured creators on cosmeo — Georgia's cosplay marketplace.\n\nJust tap your invite link to create your account — you'll get full access right away, no waiting:\n\n${signupUrl}\n\nWe can't wait to see your work on the platform.\n\n— The cosmeo team`,
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;background:#F7F6FB;border-radius:24px;padding:32px;">
-        <h1 style="color:#5D4DBA;font-size:28px;margin-bottom:4px;">cosmeo</h1>
-        <p style="color:#6b7280;margin-top:0;">Georgia's cosplay marketplace</p>
-        <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-        <h2 style="color:#111827;font-size:22px;">You're in! 🌟</h2>
-        <p style="color:#374151;line-height:1.6;">You've been <strong>hand-selected</strong> as one of our first featured creators on cosmeo — Georgia's first cosplay marketplace.</p>
-        <p style="color:#374151;line-height:1.6;">Tap your invite link below to create your account — you'll get full access right away, no waiting:</p>
-        <a href="${signupUrl}" style="display:inline-block;margin:20px 0;background:#5D4DBA;color:#fff;font-weight:700;font-size:14px;border-radius:12px;padding:12px 24px;text-decoration:none;">${signupUrl}</a>
-        <p style="color:#374151;line-height:1.6;">We can't wait to see your creations on the platform. Welcome to cosmeo. 🎭</p>
-        <p style="color:#6b7280;font-size:13px;margin-top:24px;">You're receiving this because you joined the cosmeo waitlist and were selected as a featured creator.</p>
-        <p style="color:#d1d5db;font-size:12px;margin-top:8px;">© cosmeo • Where cosplay culture shops</p>
-      </div>`,
+    subject: "შენი მოწვევა Cosmeo-ზე · Your invite to cosmeo is here! 🌟",
+    ...bilingual({
+      ka: { heading: "მოწვეული ხარ! 🌟", lines: ["Cosmeo-ზე ადგილი გამოთავისუფლდა. ანგარიშის შესაქმნელად გამოიყენე ეს ბმული — სრული წვდომა მაშინვე გექნება."] },
+      en: { heading: "You're in! 🌟", lines: ["A place has opened up on Cosmeo. Use this link to create your account — you'll get full access right away."] },
+      button: { ka: "ანგარიშის შექმნა", en: "Create my account", href: signupUrl },
+      footKa: "ბმული პირადად შენთვისაა — გთხოვ, სხვას ნუ გაუზიარებ.",
+      footEn: "This link is just for you — please don't share it.",
+    }),
   });
 }
 
@@ -139,18 +150,13 @@ export async function sendPasswordResetEmail(env, to, token) {
   const link = `${appUrl(env)}/reset-password?token=${token}`;
   return sendEmail(env, {
     to,
-    subject: "Reset your Cosmeo password",
-    text: `Reset your password\n\nClick the link below to set a new password:\n\n${link}\n\nThis link expires in 1 hour.\n\nIf you didn't request a password reset, you can ignore this email.`,
-    html: `
-      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;background:#F7F6FB;border-radius:24px;padding:32px;">
-        <h1 style="color:#5D4DBA;font-size:28px;margin-bottom:4px;">cosmeo</h1>
-        <p style="color:#6b7280;margin-top:0;">The cosplay marketplace</p>
-        <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-        <h2 style="color:#111827;font-size:20px;">Reset your password</h2>
-        <p style="color:#374151;line-height:1.6;">We received a request to reset your password. Click below to choose a new one.</p>
-        <a href="${link}" style="display:inline-block;margin:20px 0;padding:14px 32px;background:#5D4DBA;color:#fff;font-weight:700;font-size:16px;border-radius:16px;text-decoration:none;">Reset Password</a>
-        <p style="color:#6b7280;font-size:13px;">This link expires in 1 hour. If you didn't request this, you can safely ignore this email.</p>
-        <p style="color:#d1d5db;font-size:12px;margin-top:24px;">© Cosmeo • Where cosplay culture shops</p>
-      </div>`,
+    subject: "პაროლის აღდგენა · Reset your Cosmeo password",
+    ...bilingual({
+      ka: { heading: "პაროლის აღდგენა", lines: ["მივიღეთ მოთხოვნა შენი პაროლის შესაცვლელად. ახალი პაროლის ასარჩევად დააჭირე ღილაკს."] },
+      en: { heading: "Reset your password", lines: ["We received a request to reset your password. Tap the button to choose a new one."] },
+      button: { ka: "ახალი პაროლი", en: "Reset password", href: link },
+      footKa: "ბმული 1 საათის განმავლობაში მოქმედებს. თუ ეს შენ არ მოგითხოვია, უგულებელყავი წერილი — პაროლი არ შეიცვლება.",
+      footEn: "This link works for 1 hour. If you didn't ask for this, ignore this email — your password won't change.",
+    }),
   });
 }

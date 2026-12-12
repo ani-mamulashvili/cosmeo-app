@@ -1,0 +1,15 @@
+# Cosmeo is invite-only for now: search engines may show the home page,
+# the terms and shared item / member links, nothing else.
+# At public launch, allow the catalog too and list it in the sitemap.
+# (Keep this list the same as the pages marked index: true in worker/lib/seo.js.)
+User-agent: *
+Allow: /$
+Allow: /terms
+Allow: /item/
+Allow: /u/
+Allow: /sitemap.xml
+# A short plain summary of Cosmeo for AI assistants (public/llms.txt).
+Allow: /llms.txt
+Disallow: /
+
+Sitemap: https://www.cosmeo.shop/sitemap.xml

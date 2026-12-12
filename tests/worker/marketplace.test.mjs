@@ -156,7 +156,7 @@ await test("U3", "multiple: 2 pairs → 2 urls in order; 6 → 400; images/thumb
   assert.equal((await call("POST", "/api/upload/multiple", mixed, a.token)).status, 400);
   assert.equal((await MEDIA.list()).objects.length, before, "first (valid) pair was not stored either");
 });
-await test("U5", "listing photos go through the automatic picture check (small version); one refused photo stops the whole upload, nothing stored", async () => {
+await test("U5", "listing photos go through the automatic picture check (full size AND small version); one refused photo stops the whole upload, nothing stored", async () => {
   await resetDb();
   const u = await userWithToken("checker");
   const sizes = [];
@@ -165,7 +165,11 @@ await test("U5", "listing photos go through the automatic picture check (small v
   for (let i = 0; i < 3; i++) { f.append("images", fileOf(await img(800, 600)), "p"); f.append("thumbs", fileOf(await img(300, 225)), "t"); }
   const r = await call("POST", "/api/upload/multiple", f, u.token, { env: { ...baseEnv(), AI } });
   assert.equal(r.status, 400); assert.match(r.body.error, /can't be used on Cosmeo/);
-  assert.equal(sizes.length, 2, "stops at the refused photo");
+  // 3 photos, checked two at a time (full + small each): the refusal is in the
+  // first batch, so exactly photos 1 and 2 are checked (4 checks) and photo 3
+  // never is. Exact, not "<= 4": fewer would mean a photo skipped its check.
+  assert.equal(sizes.length, 4, "the first two photos (full + small) are checked, the third never is");
+  assert.equal(new Set(sizes).size, 2, "both the full photo and its small version are checked");
   assert.equal((await MEDIA.list()).objects.length, 0, "nothing stored");
   const g = new FormData(); g.append("images", fileOf(await img(800, 600)), "p"); g.append("thumbs", fileOf(await img(300, 225)), "t");
   const ok = await call("POST", "/api/upload/multiple", g, u.token, { env: { ...baseEnv(), AI: { run: async () => ({ response: "SAFE" }) } } });
@@ -292,6 +296,25 @@ await test("C3", "validation: placeholder title, short description, bad category
   }
   assert.equal((await one("SELECT count(*) AS n FROM listings")).n, 0);
 });
+// P17 / N5 (owner's decision 11 Dec 2026): prices have at most two decimals
+// (lari and tetri). 12.5 is kept exactly; 12.555 or 0.001 is refused for the
+// sale price, the rent price and the deposit, on create and on edit.
+await test("C3P", "prices: up to 2 decimals are kept exactly; 3 or more → 400 (sale, rent, deposit; create and edit)", async () => {
+  await resetDb(); const a = await userWithToken("alice"); const urls = await uploadPhotos(a.token, 2);
+  const rent = { is_for_rent: true, rent_price: 5, deposit_amount: 20, rental_duration: "1_day" };
+  for (const extra of [{ price: 12.555 }, { price: 0.001 }, { ...rent, rent_price: 7.125 }, { ...rent, deposit_amount: 20.001 }]) {
+    const r = await call("POST", "/api/listings", validListing([urls[0]], extra), a.token);
+    assert.equal(r.status, 400, JSON.stringify(extra)); assert.match(r.body.error, /at most 2 decimal/);
+  }
+  assert.equal((await one("SELECT count(*) AS n FROM listings")).n, 0);
+  const ok = await call("POST", "/api/listings", validListing([urls[0]], { price: 12.5, ...rent, rent_price: 7.25 }), a.token);
+  assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  const id = ok.body.id ?? ok.body.listing?.id;
+  const got = (await call("GET", `/api/listings/${id}`, undefined, a.token)).body;
+  assert.equal(Number(got.price), 12.5); assert.equal(Number(got.rent_price), 7.25);
+  const edit = await call("PATCH", `/api/listings/${id}`, validListing([urls[1]], { price: 9.999 }), a.token);
+  assert.equal(edit.status, 400); assert.match(edit.body.error, /at most 2 decimal/);
+});
 await test("C4", "SECURITY: photos must be the seller's own fresh uploads — another user's photo, a missing key, a non-media URL, a thumb key, a duplicate, or a photo already used → 400", async () => {
   await resetDb(); const a = await userWithToken("alice"); const b = await userWithToken("bob");
   const [mine, mine2] = await uploadPhotos(a.token, 2);
@@ -360,6 +383,30 @@ await test("B1", "list: only active listings of visible sellers; featured first 
   assert.deepEqual((await call("GET", "/api/listings?limit=2&offset=1", undefined, a.token)).body.map((l) => l.id), [ids.cheap, ids.wig]);
   assert.equal((await call("GET", "/api/listings?limit=99999", undefined, a.token)).status, 200);
 });
+// N1 (docs/BUG_LIST_2026-12-06.md): D1 refuses LIKE patterns over 50 bytes and
+// a Georgian letter is 3 bytes, so a normal two-word Georgian search failed (500).
+await test("B1b", "search: long Georgian and long English searches work; case-insensitive; % and _ literal; title, fandom and description", async () => {
+  await resetDb(); const { a, ids } = await seedMarket();
+  const geo = (await one(
+    `INSERT INTO listings (seller_id, title, description, category, is_for_sale, price)
+     VALUES (?1, 'ჯენშინის რაიდენ შოგუნის სრული კოსტიუმი', 'ძალიან კარგ მდგომარეობაში, ერთხელ ჩაცმული', 'outfit', 1, 250) RETURNING id`, a.id)).id;
+  const search = (q) => call("GET", "/api/listings?search=" + encodeURIComponent(q), undefined, a.token);
+  const ok = async (q, expected, msg) => {
+    const r = await search(q);
+    assert.equal(r.status, 200, `${msg}: status`);
+    assert.deepEqual(r.body.map((l) => l.id), expected, msg);
+  };
+  await ok("რაიდენ შოგუნის სრული", [geo], "20 Georgian letters (58 bytes) in the title");
+  await ok("კარგ მდგომარეობაში, ერთხელ", [geo], "Georgian words in the description");
+  await ok("რაიდენ შოგუნის სრული კოსტიუმი და პარიკი ერთად", [], "long Georgian search with no match");
+  await ok("a".repeat(100), [], "100 letters (the longest search kept)");
+  await ok("NARUTO", [ids.wig], "fandom, upper case");
+  await ok("blue WIG 100%", [ids.wig], "title, mixed case, % literal");
+  await ok("desc of red", [ids.cape], "description");
+  await ok("_", [], "_ is a plain character");
+  await ok("Sold Hat", [], "sold listings stay out of search");
+  await ok("Banned Seller", [], "suspended sellers stay out of search");
+});
 await test("B2", "me (all but deleted), user/:id (banned seller hidden from others, visible to self); WAITLIST and anonymous refused by the gate", async () => {
   await resetDb(); const { a, banned, ids } = await seedMarket();
   assert.deepEqual((await call("GET", "/api/listings/me", undefined, a.token)).body.map((l) => l.id).sort((x, y) => x - y), [ids.cape, ids.cheap, ids.sold].sort((x, y) => x - y));
@@ -378,9 +425,30 @@ await test("B3", "detail: seller fields, is_favorited, views counted; sold visib
   assert.equal(d.status, 200); assert.equal(d.body.is_favorited, true); assert.equal(d.body.seller_username, "bob"); assert.equal(d.body.seller_is_banned, false);
   assert.equal(d.body.seller_deleted_at, undefined);
   assert.equal((await call("GET", `/api/listings/${ids.wig}`, undefined, b.token)).body.is_favorited, false);
-  assert.equal((await one("SELECT views FROM listings WHERE id = ?1", ids.wig)).views, 2);
+  assert.equal((await one("SELECT views FROM listings WHERE id = ?1", ids.wig)).views, 1, "the seller's own visit is not counted");
   assert.equal((await call("GET", `/api/listings/${ids.sold}`, undefined, b.token)).status, 200);
   for (const id of [ids.deleted, ids.bannedOne, 999999, "abc", "0"]) assert.equal((await call("GET", `/api/listings/${id}`, undefined, a.token)).status, 404, String(id));
+});
+await test("B3b", "SEC-13 detail: a switched-off or flagged listing opens only for its seller (and an admin session), never for others by link; sold stays public", async () => {
+  await resetDb(); const { a, b, ids } = await seedMarket();
+  await exec("UPDATE listings SET is_active = 0 WHERE id = ?1", ids.cape); // switched off by alice
+  await exec("UPDATE listings SET is_flagged = 1 WHERE id = ?1", ids.cheap); // flagged by moderators
+  await exec("UPDATE listings SET is_flagged = 1 WHERE id = ?1", ids.sold); // sold but flagged
+  for (const id of [ids.cape, ids.cheap, ids.sold]) {
+    const other = await call("GET", `/api/listings/${id}`, undefined, b.token);
+    assert.equal(other.status, 404, `hidden from others: ${id}`); assert.doesNotMatch(other.text, /Cape|Sword|Hat/);
+    assert.equal((await call("GET", `/api/listings/${id}`, undefined, a.token)).status, 200, `the seller still sees ${id}`);
+  }
+  const views = (await one("SELECT views FROM listings WHERE id = ?1", ids.cape)).views;
+  assert.equal(views, 0, "a refused look is not counted as a view (and neither is the seller's own look)");
+  const admin = await newUser({ username: "boss", email: "boss@example.com", password_hash: await hashPassword("admin-strong-pw-42"), email_verified: 1, is_admin: 1, access_status: "ADMIN" });
+  const adminTok = (await call("POST", "/api/auth/admin/login", { email: "boss@example.com", password: "admin-strong-pw-42" })).body.token;
+  assert.ok(admin.id && adminTok);
+  assert.equal((await call("GET", `/api/listings/${ids.cheap}`, undefined, adminTok)).status, 200, "admin session can open a flagged listing");
+  const userScopeTok = (await call("POST", "/api/auth/login", { email: "boss@example.com", password: "admin-strong-pw-42" })).body.token;
+  assert.equal((await call("GET", `/api/listings/${ids.cheap}`, undefined, userScopeTok)).status, 404, "…but not the same person's ordinary session");
+  await exec("UPDATE listings SET is_flagged = 0 WHERE id = ?1", ids.sold);
+  assert.equal((await call("GET", `/api/listings/${ids.sold}`, undefined, b.token)).status, 200, "sold (not flagged) stays visible");
 });
 
 // ═══ Seller actions ══════════════════════════════════════════════════════════
@@ -410,6 +478,24 @@ await test("S2", "sold / available: only live unflagged listings can be sold; on
   await exec("INSERT INTO listings (seller_id, title, description, category, is_for_sale, price) VALUES (?1, 'A', 'x', 'outfit', 1, 1), (?1, 'B', 'x', 'outfit', 1, 1)", a.id);
   assert.deepEqual((await call("PATCH", `/api/listings/${ids.sold}/available`, undefined, a.token)).body, { error: "listing_limit_reached" });
 });
+await test("S2b", "DB-3 sales count (worked out from the listings): +1 on sold, -1 on back-on-sale, refused attempts change nothing, deleting a sold listing keeps the sale; shown on the member page", async () => {
+  await resetDb(); const { a, b, ids } = await seedMarket();
+  // What members see on the member page (lib/db.js salesCountSql).
+  const sales = async (username) => (await call("GET", `/api/users/${username}`, undefined, b.token)).body.sales_count;
+  await call("PATCH", `/api/listings/${ids.cape}/sold`, undefined, a.token);
+  assert.equal(await sales("alice"), 2, "Sold Hat (seeded, status only) + Red Cape");
+  await call("PATCH", `/api/listings/${ids.cape}/sold`, undefined, a.token);
+  await call("PATCH", `/api/listings/${ids.wig}/sold`, undefined, a.token); // not alice's
+  assert.equal(await sales("alice"), 2, "refused attempts change nothing"); assert.equal(await sales("bob"), 0);
+  await call("PATCH", `/api/listings/${ids.cape}/available`, undefined, a.token);
+  assert.equal(await sales("alice"), 1, "back on sale: no longer a sale");
+  await call("PATCH", `/api/listings/${ids.cheap}/sold`, undefined, a.token);
+  await call("DELETE", `/api/listings/${ids.cheap}`, undefined, a.token);
+  await call("PATCH", `/api/listings/${ids.wig}/sold`, undefined, b.token);
+  assert.equal(await sales("alice"), 1 + 1, "a deleted sold listing still counts (the sale happened)");
+  assert.equal(await sales("bob"), 1);
+  assert.equal((await call("GET", "/api/auth/me", undefined, a.token)).body.sales_count, 2, "the same number on the seller's own profile");
+});
 await test("S3", "buyers: only the seller sees who messaged about the listing", async () => {
   await resetDb(); const { a, b, ids } = await seedMarket();
   await exec("INSERT INTO conversations (listing_id, buyer_id, seller_id) VALUES (?1, ?2, ?3)", ids.cape, b.id, a.id);
@@ -432,6 +518,26 @@ await test("B4", "catalog filters: size (XS–2XL) and brand; unknown values are
   assert.equal((await ids("?brand=Robert'); DROP")).length, 3, "odd brand ignored");
   const d = await mk("2XL", "");
   assert.deepEqual(await ids("?size=2XL"), [d], "2XL works too");
+});
+
+await test("B5", "catalog filters: city (the listing's own, else the seller's) and max price, done on the server; paging with limit/offset", async () => {
+  await resetDb();
+  const s = await userWithToken("citymaker");
+  await exec("UPDATE users SET access_status = 'ADMIN', location = 'Kutaisi' WHERE id = ?1", s.id); // no 3-listing limit; profile city Kutaisi
+  const mk = async (extra) => (await call("POST", "/api/listings", validListing(await uploadPhotos(s.token, 1), extra), s.token)).body.id;
+  const tbilisi = await mk({ location: "Tbilisi", price: 40 });
+  const noCity = await mk({ location: "", price: 90 });
+  const rent = await mk({ location: "tbilisi", is_for_sale: false, price: null, is_for_rent: true, rent_price: 20, deposit_amount: 50, rental_duration: "1_day" });
+  const ids = async (q) => (await call("GET", `/api/listings${q}`, undefined, s.token)).body.map((l) => l.id).sort((x, y) => x - y);
+  assert.deepEqual(await ids("?city=Tbilisi"), [tbilisi, rent].sort((x, y) => x - y), "the listing's own city wins over the seller's profile city; any letter case");
+  assert.deepEqual(await ids("?city=Kutaisi"), [noCity], "a listing without a city falls back to the seller's");
+  assert.deepEqual(await ids("?max_price=40"), [tbilisi, rent].sort((x, y) => x - y), "sale price, or the daily rent for rentals");
+  assert.deepEqual(await ids("?city=Tbilisi&max_price=30"), [rent]);
+  assert.equal((await ids("?max_price=abc")).length, 3, "odd max price ignored");
+  assert.equal((await ids("?max_price=-5")).length, 3, "negative max price ignored");
+  const page1 = await ids("?limit=2&offset=0"); const page2 = await ids("?limit=2&offset=2");
+  assert.equal(page1.length, 2); assert.equal(page2.length, 1);
+  assert.deepEqual([...page1, ...page2].sort((x, y) => x - y), [tbilisi, noCity, rent].sort((x, y) => x - y), "pages don't overlap or skip");
 });
 
 // ═══ Public member page (/u/:username) ══════════════════════════════════════
@@ -527,9 +633,13 @@ await test("L1", "item preview: anyone with the link (no login) gets the item's 
   assert.ok(!r.text.includes("Cosmeo default") && r.text.includes('<div id="root">'), "only the marked block changes");
   assert.equal(og((await call("GET", `/item/${ids.sold}`, undefined, undefined, { env })).text, "og:description").startsWith("გაყიდულია"), true, "sold items say so, no price");
   await exec("UPDATE listings SET is_flagged = 1 WHERE id = ?1", ids.cheap);
+  assert.match(r.text, new RegExp(`<link rel="canonical" href="https://www\\.cosmeo\\.shop/item/${ids.cape}" />`), "official address for search engines");
+  assert.ok(!r.text.includes("noindex"));
   for (const id of [ids.deleted, ids.bannedOne, ids.cheap, 999999, "abc"]) {
-    const h = (await call("GET", `/item/${id}`, undefined, undefined, { env })).text;
-    assert.equal(og(h, "og:title"), "Cosmeo default", `general preview for ${id}`);
+    const res = await call("GET", `/item/${id}`, undefined, undefined, { env });
+    assert.equal(og(res.text, "og:title"), "Cosmeo default", `general preview for ${id}`);
+    assert.equal(res.status, 404, `search engines are told ${id} is gone`);
+    assert.match(res.text, /<meta name="robots" content="noindex" \/>/); assert.ok(res.text.includes('<div id="root">'), "the app still loads");
   }
   assert.equal((await call("GET", `/item/${ids.cape}`, undefined, a.token, { env })).status, 200, "members get the same page");
 });
@@ -545,10 +655,74 @@ await test("L2", "member preview: @username, listing count, avatar; banned / del
   assert.equal(og(h, "twitter:card"), "summary");
   assert.equal(og((await call("GET", "/u/bob", undefined, undefined, { env })).text, "og:image"), "https://www.cosmeo.shop/share-card.jpg", "no avatar → the Cosmeo card");
   await exec("UPDATE users SET deleted_at = '2026-01-01T00:00:00Z' WHERE id = ?1", b.id);
-  for (const n of ["bob", banned.username, "nobody"]) assert.equal(og((await call("GET", `/u/${n}`, undefined, undefined, { env })).text, "og:title"), "Cosmeo default", n);
+  assert.match(h, /<link rel="canonical" href="https:\/\/www\.cosmeo\.shop\/u\/alice" \/>/, "canonical uses the stored spelling");
+  for (const n of ["bob", banned.username, "nobody"]) {
+    const res = await call("GET", `/u/${n}`, undefined, undefined, { env });
+    assert.equal(og(res.text, "og:title"), "Cosmeo default", n); assert.equal(res.status, 404, n);
+  }
   const broken = { ...env, DB: { prepare() { throw new Error("db down"); } } };
   const res = await call("GET", "/u/alice", undefined, undefined, { env: broken });
   assert.equal(res.status, 200); assert.equal(og(res.text, "og:title"), "Cosmeo default");
+  assert.ok(!res.text.includes("noindex") && !res.text.includes("canonical"), "a database hiccup tells search engines nothing");
+});
+
+// ═══ Search engines: every page address (worker/lib/seo.js) ══════════════════
+await test("L3", "pages: home has canonical + structured data; Terms has its own title; members-only pages say noindex; unknown addresses answer 404; files pass through", async () => {
+  const seen = [];
+  const stub = { fetch: async (r) => { const p = new URL(r.url).pathname; seen.push(p); return p === "/" ? new Response(INDEX_HTML, { headers: { "Content-Type": "text/html", ETag: "x" } }) : new Response("file " + p, { headers: { "Content-Type": "text/plain" } }); } };
+  const env = { ...baseEnv(), ASSETS: stub };
+  const get = (p, method = "GET") => app.fetch(new Request("http://localhost" + p, { method }), env, ctx);
+
+  const home = await get("/"); const hh = await home.text();
+  assert.equal(home.status, 200); assert.equal(home.headers.get("cache-control"), "no-cache");
+  assert.match(hh, /<link rel="canonical" href="https:\/\/www\.cosmeo\.shop\/" \/>/);
+  const ld = [...hh.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  assert.deepEqual(ld.map((x) => x["@type"]), ["Organization", "WebSite"]);
+  assert.equal(ld[0].url, "https://www.cosmeo.shop/"); assert.equal(ld[0].email, "hello@cosmeo.shop"); assert.equal(ld[0].logo, "https://www.cosmeo.shop/favicon-512.png");
+  assert.deepEqual(ld[0].sameAs, ["https://www.instagram.com/cosmeo.shop/"], "Instagram is Cosmeo's profile");
+  assert.match(ld[1].keywords, /ქოსფლეი.*cosplay/, "search words in the site's spelling + Latin");
+  assert.ok(hh.includes("Cosmeo default"), "home keeps index.html's own title");
+  assert.ok(hh.indexOf("application/ld+json") < hh.indexOf("</head>"), "inside <head>");
+
+  const terms = await (await get("/terms/")).text();
+  assert.match(terms, /<title>უსაფრთხოება და პირობები — Cosmeo<\/title>/);
+  assert.equal(og(terms, "og:url"), "https://www.cosmeo.shop/terms");
+  assert.match(terms, /<link rel="canonical" href="https:\/\/www\.cosmeo\.shop\/terms" \/>/, "one official address, without the trailing slash");
+  assert.ok(!terms.includes("ld+json"), "structured data only on the home page");
+
+  for (const p of ["/settings", "/chat/5", "/secret-admin-gate", "/browse", "/events/3", "/invite/COSMEOBETA"]) {
+    const r = await get(p); const t = await r.text();
+    assert.equal(r.status, 200, p); assert.match(t, /<meta name="robots" content="noindex" \/>/, p); assert.ok(!t.includes("canonical"), p);
+  }
+  for (const p of ["/this-page-does-not-exist", "/settings/extra/parts", "/chat", "/u", "/item/1/2"]) {
+    const r = await get(p); assert.equal(r.status, 404, p);
+    const t = await r.text(); assert.match(t, /noindex/, p); assert.ok(t.includes('<div id="root">'), `${p}: the app still shows its own "not found" screen`);
+  }
+  const head = await get("/terms", "HEAD"); assert.equal(head.status, 200); assert.equal(await head.text(), "");
+
+  seen.length = 0;
+  const robots = await get("/robots.txt"); assert.equal(await robots.text(), "file /robots.txt"); assert.deepEqual(seen, ["/robots.txt"], "files go straight to the static assets");
+  assert.equal((await get("/", "POST")).status, 200, "non-GET requests are not pages"); assert.equal(seen.at(-1), "/");
+
+  const sm = await get("/sitemap.xml"); const xml = await sm.text();
+  assert.match(sm.headers.get("content-type"), /application\/xml/);
+  assert.deepEqual([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]), ["https://www.cosmeo.shop/", "https://www.cosmeo.shop/terms"]);
+});
+
+await test("L4", "every page of the app (src/App.jsx routes) is in the search-engine page list, and nothing else; robots.txt allows exactly the indexable pages", async () => {
+  const { PAGES, findPage } = await imp("worker/lib/seo.js");
+  const appJsx = fs.readFileSync(path.join(REPO, "src", "App.jsx"), "utf8");
+  const adminGate = appJsx.match(/ADMIN_LOGIN_PATH = "([^"]+)"/)[1];
+  const routes = [...appJsx.matchAll(/<Route path=(?:"([^"]+)"|\{ADMIN_LOGIN_PATH\})/g)].map((m) => m[1] || adminGate);
+  assert.ok(routes.length > 20, "routes found in App.jsx");
+  assert.deepEqual([...routes].sort(), PAGES.map((p) => p.path).sort(), "App.jsx routes and worker/lib/seo.js PAGES must list the same addresses");
+  assert.equal(findPage("/item/42").path, "/item/:id"); assert.equal(findPage("/nope"), null);
+  const robots = fs.readFileSync(path.join(REPO, "public", "robots.txt"), "utf8");
+  const FILES = ["/sitemap.xml", "/llms.txt"]; // allowed files, not pages
+  assert.ok(FILES.every((f) => robots.includes(`Allow: ${f}`)), "robots.txt lets search engines read the sitemap and llms.txt");
+  const allowed = [...robots.matchAll(/^Allow: (\S+)$/gm)].map((m) => m[1]).filter((a) => !FILES.includes(a));
+  const indexable = PAGES.filter((p) => p.index).map((p) => (p.path === "/" ? "/$" : p.path.replace(/:[^/]+$/, "")));
+  assert.deepEqual(allowed.sort(), indexable.sort(), "robots.txt Allow lines = pages with index: true");
 });
 
 // ═══ Favorites ═══════════════════════════════════════════════════════════════
@@ -565,7 +739,9 @@ await test("F1", "favorites: add (idempotent) / list (booleans, counts, newest f
   assert.deepEqual((await call("GET", "/api/favorites", undefined, a.token)).body.map((l) => l.id), [ids.cape]);
   assert.equal((await call("DELETE", "/api/favorites/abc", undefined, a.token)).status, 400);
   await exec("UPDATE listings SET is_active = 0, status = 'sold' WHERE id = ?1", ids.cape);
-  assert.deepEqual((await call("GET", "/api/favorites", undefined, a.token)).body, [], "inactive listings drop out of the list");
+  assert.deepEqual((await call("GET", "/api/favorites", undefined, a.token)).body.map((l) => [l.id, l.status]), [[ids.cape, "sold"]], "sold listings stay, marked sold");
+  await exec("UPDATE listings SET is_active = 0, status = 'active' WHERE id = ?1", ids.cape);
+  assert.deepEqual((await call("GET", "/api/favorites", undefined, a.token)).body, [], "switched-off listings drop out of the list");
 });
 
 await proxy.dispose();

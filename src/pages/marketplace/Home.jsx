@@ -2,8 +2,7 @@ import { useState, useMemo, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getThumbUrl } from "@/lib/imageUtils";
 import {
-  Search, X, ShieldCheck, Sparkles, LayoutGrid, Shirt, Waves, Footprints, Shield, Scissors, Gem,
-  Archive, ShoppingCart, CalendarDays, Paintbrush, ChevronRight,
+  Search, X, ShieldCheck, Sparkles, LayoutGrid, ShoppingCart, CalendarDays, Paintbrush, ChevronRight,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import ListingCard from "@/components/ListingCard";
@@ -11,6 +10,8 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
 import HeaderControls from "@/components/HeaderControls";
+import { CATEGORIES as SITE_CATEGORIES } from "@/lib/categories";
+import ListingCardSkeleton from "@/components/ListingCardSkeleton";
 import BrandMark from "@/components/BrandMark";
 import Logo from "@/components/Logo";
 import Price from "@/components/Price";
@@ -54,31 +55,16 @@ const MARKETPLACE_TYPES = [
 const SHOW_COMMISSION = false;
 const VISIBLE_TYPES = MARKETPLACE_TYPES.filter((type) => SHOW_COMMISSION || type.id !== "commission");
 
-// Categories: one lavender style for all (no random pastel per category).
-const CATEGORIES = [
-  { id: "all",          icon: LayoutGrid, tKey: "all" },
-  { id: "outfit",       icon: Shirt,      tKey: "outfits" },
-  { id: "wig",          icon: Waves,      tKey: "wigs" },
-  { id: "shoes",        icon: Footprints, tKey: "shoes" },
-  { id: "prop",         icon: Shield,     tKey: "props" },
-  { id: "accessories",  icon: Gem,        tKey: "accessories" },
-  { id: "crafting",     icon: Scissors,   tKey: "materials" },
-  { id: "collectibles", icon: Archive,    tKey: "collectibles" },
-];
+// Categories: "All" and the site's one category list (src/lib/categories.js, C11),
+// with one lavender style for all (no random pastel per category).
+const CATEGORIES = [{ id: "all", icon: LayoutGrid, labelKey: "all" }, ...SITE_CATEGORIES];
 const CATEGORY_ACTIVE = "bg-lavender-soft text-lavender-ink ring-1 ring-lavender";
 
 function SkeletonGrid({ count = 8 }) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="rounded-3xl overflow-hidden bg-card card-shadow">
-          <div className="aspect-[3/4] bg-muted animate-pulse" />
-          <div className="p-3.5 space-y-2.5">
-            <div className="h-3.5 bg-muted rounded-full animate-pulse w-2/5" />
-            <div className="h-3 bg-muted rounded-full animate-pulse w-4/5" />
-            <div className="h-3 bg-muted rounded-full animate-pulse w-1/2" />
-          </div>
-        </div>
+        <ListingCardSkeleton key={i} />
       ))}
     </div>
   );
@@ -264,6 +250,19 @@ export default function Home() {
     setQuery("");
   };
 
+  // The full catalog (server search over every listing) with this search
+  // and category. Home itself only holds the newest listings.
+  const openCatalog = () => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("search", query.trim().slice(0, 100));
+    if (activeCategory !== "all") params.set("category", activeCategory);
+    const qs = params.toString();
+    setLocation(`/browse${qs ? `?${qs}` : ""}`);
+  };
+  const searchOnEnter = (e) => {
+    if (e.key === "Enter" && query.trim()) { e.preventDefault(); openCatalog(); }
+  };
+
   const activeType = MARKETPLACE_TYPES.find(t => t.id === marketplaceType);
   const activeCat  = CATEGORIES.find(c => c.id === activeCategory);
 
@@ -275,14 +274,15 @@ export default function Home() {
 
         {/* Brand row — mobile only */}
         <div className="md:hidden flex items-center justify-between gap-2 px-5 max-[399px]:px-4 pt-11 pb-3">
-          {/* Narrow phones: smaller brand; under 340px only the logo, so the
-              header controls always fit on screen. */}
+          {/* The controls on the right (language, theme, bell, avatar) take
+              about 200px and this column is at most 428px wide, so the logo
+              shrinks to fit beside them: medium from 390px, small from 360px,
+              only the moon below that. Measured: no overlap from 320px up. */}
           <h1 className="min-w-0">
             <span className="sr-only">Cosmeo</span>
-            {/* Narrow phones: smaller logo; under 340px only the moon. */}
-            <span className="hidden min-[430px]:inline-flex"><Logo size="lg" /></span>
-            <span className="inline-flex min-[430px]:hidden max-[339px]:hidden"><Logo size="md" /></span>
-            <span className="hidden max-[339px]:inline-flex"><Logo size="md" showWord={false} /></span>
+            <span className="hidden min-[390px]:inline-flex"><Logo size="md" /></span>
+            <span className="hidden min-[360px]:max-[389px]:inline-flex"><Logo size="sm" /></span>
+            <span className="inline-flex min-[360px]:hidden"><Logo size="md" showWord={false} /></span>
           </h1>
           <HeaderControls />
         </div>
@@ -296,6 +296,8 @@ export default function Home() {
               placeholder={t("searchBrowsePlaceholder")}
               value={query}
               onChange={e => setQuery(e.target.value)}
+              onKeyDown={searchOnEnter}
+              enterKeyHint="search"
               className="w-full h-13 pl-12 pr-10 py-3.5 rounded-2xl bg-muted text-base font-medium placeholder:text-muted-foreground border-none outline-none focus:ring-2 focus:ring-primary/25 transition-shadow"
               data-testid="input-home-search"
             />
@@ -331,10 +333,13 @@ export default function Home() {
 
           <div className="flex flex-col items-center justify-center text-center max-w-4xl mx-auto mb-8 w-full">
             <div className="mb-4"><Logo size="md" /></div>
-            <h1 className="type-display text-foreground mb-4">
-              {t("heroHeadline")}
-            </h1>
-            <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-lg mb-7">
+            {/* The big title was removed from view (owner, 2026-12-01: too
+                much next to the logo). It stays for screen readers as the
+                page's main heading. The Georgian tagline always needs 2
+                lines, so that room is kept for English too: switching
+                language never resizes the banner. */}
+            <h1 className="sr-only">{t("heroHeadline")}</h1>
+            <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-lg mb-7 min-h-[2lh] grid place-items-center">
               {t("heroTagline")}
             </p>
             <div className="flex items-center gap-3 mb-8">
@@ -359,6 +364,8 @@ export default function Home() {
                 placeholder={t("searchBrowsePlaceholder")}
                 value={query}
                 onChange={e => setQuery(e.target.value)}
+                onKeyDown={searchOnEnter}
+                enterKeyHint="search"
                 className="w-full h-14 pl-12 pr-10 py-3.5 rounded-2xl text-base font-medium outline-none transition-shadow bg-card border border-border shadow-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-ring"
                 data-testid="input-home-search-desktop"
               />
@@ -382,12 +389,15 @@ export default function Home() {
 
       {/* ── Main content: sidebar + feed grid ───────────────────────── */}
       <div
-        className="flex-1 px-4 pt-5 pb-20 md:px-8 md:pt-8 md:max-w-[1600px] md:w-full grid grid-cols-1 md:grid-cols-4 gap-6 items-start"
+        // The catalog's wide column (C8); the sidebar has a fixed width so its
+        // labels fit on tablets too (it was a quarter of the width: at 768px
+        // "ფეხსაცმელები" was cut off).
+        className="flex-1 px-4 pt-5 pb-20 md:pt-8 page-col-wide grid grid-cols-1 md:grid-cols-[13rem_minmax(0,1fr)] gap-6 items-start"
         ref={listingsRef}
       >
 
         {/* ── Sidebar (desktop: fixed column / mobile: compact bars) ──── */}
-        <div className="md:col-span-1 md:sticky md:top-28 flex flex-col gap-3 md:gap-4 -mx-4 px-4 md:mx-0 md:px-0">
+        <div className="md:sticky md:top-28 flex flex-col gap-3 md:gap-4 -mx-4 px-4 md:mx-0 md:px-0">
 
           {/* Nav actions — mobile: sleek segmented control / desktop: stacked list */}
           <div className="flex md:hidden items-center gap-1 bg-muted/70 rounded-2xl p-1">
@@ -396,7 +406,7 @@ export default function Home() {
               return (
                 <motion.button
                   key={type.id}
-                  whileTap={{ scale: 0.96 }}
+                  whileTap={{ scale: 0.985 }}
                   onClick={() => handleTypeChange(type.id)}
                   data-testid={`mobile-type-${type.id}`}
                   aria-pressed={active}
@@ -410,20 +420,19 @@ export default function Home() {
               );
             })}
           </div>
+          {/* No heading: phones show these two without one, and "Browse" named
+              the catalog too (C13). */}
           <div className="hidden md:flex md:flex-col gap-2 md:bg-card md:card-shadow md:rounded-2xl md:p-3">
-            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-2 pb-1">
-              {t("browseLabel", "Browse")}
-            </span>
             {VISIBLE_TYPES.map(type => {
               const active = marketplaceType === type.id;
               return (
                 <motion.button
                   key={type.id}
-                  whileTap={{ scale: 0.96 }}
+                  whileTap={{ scale: 0.985 }}
                   onClick={() => handleTypeChange(type.id)}
                   data-testid={`desktop-type-${type.id}`}
                   aria-pressed={active}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-2xl text-sm font-bold w-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-2xl text-sm font-bold w-full text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                     active ? type.desktopActiveClass : "text-muted-foreground hover:bg-muted/80"
                   }`}
                 >
@@ -441,7 +450,7 @@ export default function Home() {
               return (
                 <motion.button
                   key={cat.id}
-                  whileTap={{ scale: 0.96 }}
+                  whileTap={{ scale: 0.985 }}
                   onClick={() => handleCategoryClick(cat.id)}
                   data-testid={`mobile-cat-${cat.id}`}
                   aria-pressed={active}
@@ -451,7 +460,7 @@ export default function Home() {
                       : "border-border bg-card text-foreground active:bg-lavender-soft"
                   }`}
                 >
-                  {t(cat.tKey)}
+                  {t(cat.labelKey)}
                 </motion.button>
               );
             })}
@@ -465,18 +474,18 @@ export default function Home() {
               return (
                 <motion.button
                   key={cat.id}
-                  whileTap={{ scale: 0.96 }}
+                  whileTap={{ scale: 0.985 }}
                   onClick={() => handleCategoryClick(cat.id)}
                   data-testid={`desktop-cat-${cat.id}`}
                   aria-pressed={active}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold w-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold w-full text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                     active
                       ? CATEGORY_ACTIVE
                       : "text-muted-foreground hover:text-primary hover:bg-muted"
                   }`}
                 >
                   <cat.icon className="h-3.5 w-3.5 shrink-0" />
-                  {t(cat.tKey)}
+                  {t(cat.labelKey)}
                 </motion.button>
               );
             })}
@@ -484,7 +493,7 @@ export default function Home() {
         </div>
 
         {/* ── Product feed ─────────────────────────────────────────── */}
-        <div className="md:col-span-3 min-w-0">
+        <div className="min-w-0">
 
         {/* Safety card */}
         <AnimatePresence>
@@ -556,7 +565,7 @@ export default function Home() {
                           className="shrink-0 w-[220px] snap-start"
                         >
                           <Link href={`/item/${item.id}`}>
-                            <div className="relative rounded-3xl overflow-hidden aspect-[3/4] shadow-[0_10px_30px_hsl(var(--gold)/0.3)] ring-2 ring-gold cursor-pointer group">
+                            <div className="relative rounded-3xl overflow-hidden aspect-[4/5] shadow-[0_10px_30px_hsl(var(--gold)/0.3)] ring-2 ring-gold cursor-pointer group">
                               <img src={getThumbUrl(item.images[0])} alt={item.title} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
                               <div className="absolute top-2.5 left-2.5 flex items-center gap-1 bg-gold text-on-pastel text-[10px] font-black px-2 py-1 rounded-full shadow">
@@ -621,7 +630,7 @@ export default function Home() {
                     )}
                     <p className="type-heading text-foreground">
                       {activeCat && activeCategory !== "all"
-                        ? t(activeCat.tKey)
+                        ? t(activeCat.labelKey)
                         : t(activeType?.tKey || "typeBuy")}
                     </p>
                     {!loading && (
@@ -659,6 +668,19 @@ export default function Home() {
                         <ListingCard listing={item} index={i} />
                       </motion.div>
                     ))}
+                  </div>
+                )}
+                {/* Home only holds the newest listings; the catalog searches all of them. */}
+                {!loading && (
+                  <div className="flex justify-center pt-6">
+                    <button
+                      type="button"
+                      onClick={openCatalog}
+                      data-testid="home-search-catalog"
+                      className="h-11 px-6 rounded-2xl bg-primary/10 text-primary text-sm font-black hover:bg-primary/20 transition-colors"
+                    >
+                      {t("home_search_all")}
+                    </button>
                   </div>
                 )}
               </motion.div>
