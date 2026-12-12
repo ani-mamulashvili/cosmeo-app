@@ -1,0 +1,142 @@
+# Trusted checks for pull requests (Phase 6.2, docs/CHANGE_CONTROL.md).
+#
+# Replaces the pull_request_target workflow (protection.yml): since December 2,
+# 2026 GitHub blocks pull_request_target by default in public repositories.
+#
+# workflow_run: GitHub runs THIS file from the DEFAULT branch after the "CI"
+# workflow completes for a pull request. A pull request can't change it, its
+# tools (scripts/trusted-checks.mjs from the default branch) or the checker and
+# verifier it runs (the pull request's BASE). The pull request's files are only
+# READ (as git objects or text); nothing from it is installed or run.
+#
+# The result is ONE commit status on the pull request's head commit:
+# "cosmeo/trusted-checks". Require that status in branch protection.
+# Anti-spoofing: the lint step fails any changed or added workflow that could
+# post statuses (write permissions, secrets, privileged triggers, the reserved
+# name, unpinned actions). For a fully spoof-proof status, post it with your
+# own GitHub App (TRUSTED_STATUS_APP_ID + the environment secret
+# TRUSTED_STATUS_APP_KEY in the "trusted-checks" environment, deployable from
+# the default branch only) and require the status from that app.
+#
+# Every action is pinned to a full commit SHA (the comment names the release);
+# see docs/CHANGE_CONTROL.md, "Updating pinned actions".
+name: Trusted checks
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: trusted-checks-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  trusted:
+    name: Trusted checks
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: trusted-checks
+    steps:
+      - name: Check out the default branch's tools (this workflow's own commit)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tools
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Install the tools' dependencies (no install scripts)
+        working-directory: tools
+        run: npm ci --ignore-scripts
+
+      - name: Identify the pull request (exactly the commit CI checked)
+        id: pr
+        working-directory: tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/trusted-checks.mjs identify --repo "$GITHUB_REPOSITORY" --head "$HEAD_SHA"
+
+      - name: Check out the base branch (the trusted checker)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ steps.pr.outputs.base_sha }}
+          path: trusted
+          persist-credentials: false
+
+      - name: Check out the pull request (read only, never run)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ steps.pr.outputs.head_ref }}
+          path: pr
+          persist-credentials: false
+          # The seal names the reviewed commit and must contain the base: read
+          # (never run) the pull request's history to check both.
+          fetch-depth: 0
+
+      - name: Install the base's dependencies (no install scripts)
+        working-directory: trusted
+        run: npm ci --ignore-scripts
+
+      - name: Workflow changes can't grant themselves trust
+        id: lint
+        working-directory: tools
+        run: node scripts/trusted-checks.mjs lint --base ../trusted --pr ../pr
+
+      - name: Run the base branch's checker on the pull request
+        id: protection
+        working-directory: trusted
+        run: |
+          if [ ! -f tests/protection/check.mjs ]; then
+            echo "The base branch has no protection checker yet: nothing to compare with."
+            exit 0
+          fi
+          node tests/protection/check.mjs --base-dir . --current-dir ../pr --nested
+
+      - name: Run the base branch's seal verifier on the pull request
+        id: seal
+        if: steps.pr.outputs.base_ref == 'integration/combine' || steps.pr.outputs.base_ref == 'main'
+        working-directory: trusted
+        env:
+          # The owner's key fingerprint (repository variable, admin-only; a pull
+          # request can't change it). Only this key can bootstrap or recover the
+          # trust root, and once it is set "not enforced" ends.
+          PIN: ${{ vars.SEAL_OWNER_KEY }}
+        run: |
+          if [ ! -f scripts/seal.mjs ]; then
+            if [ -n "$PIN" ]; then
+              echo "SEAL FAILED: the owner's key is pinned, but the base branch has no seal verifier."
+              exit 1
+            fi
+            echo "The base branch has no seal verifier yet (before Phase 6): nothing to check."
+            exit 0
+          fi
+          node scripts/seal.mjs verify --reference-dir . --repo-dir ../pr --pin "$PIN" --bootstrap-ok
+
+      - name: Mint the status app's token (optional, spoof-proof mode)
+        id: app
+        if: always() && vars.TRUSTED_STATUS_APP_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.TRUSTED_STATUS_APP_ID }}
+          private-key: ${{ secrets.TRUSTED_STATUS_APP_KEY }}
+
+      - name: Report cosmeo/trusted-checks on the pull request's commit
+        if: always()
+        working-directory: tools
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BASE_REF: ${{ steps.pr.outputs.base_ref }}
+          OUTCOMES: ${{ steps.pr.outcome || 'missing' }} ${{ steps.lint.outcome || 'missing' }} ${{ steps.protection.outcome || 'missing' }} ${{ steps.seal.outcome || 'missing' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/trusted-checks.mjs post --repo "$GITHUB_REPOSITORY" --sha "$HEAD_SHA" --base-ref "$BASE_REF" --outcomes "$OUTCOMES" --target-url "$RUN_URL"

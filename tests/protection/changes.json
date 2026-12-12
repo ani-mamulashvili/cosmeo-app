@@ -402,6 +402,870 @@
       "reason": "N27: J3 now waits for the admin's resolve request and asserts it returned 200 before polling the status, which is still checked to be 'resolved'. Its clean-up uses the accepted status \"ignored\" instead of the refused \"dismissed\" and checks the response with a soft assertion (a failed clean-up is reported without hiding the step that failed first). Every earlier assertion is kept; two are added.",
       "approval": "J3 reliability fix requested by the owner, 2026-12-11 (after the failed e2e job on a89a57d, run 48811777608 attempt 1); written by Claude; owner confirmation pending",
       "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:scripts/verify.mjs :: changed",
+      "reason": "Phase 6: one step added after the Worker tests, `npm run seal -- status`, which only reports how the tree differs from the committed manifest and never fails (unsealed work is normal locally; the seal is enforced in CI on promotion branches). Every existing step, its order and the stamp logic are unchanged.",
+      "approval": "Phase 6 change control requested by the owner, 2026-12-11 (owner-signed SHA-256 seals; no weakening of existing protections); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "Phase 6: one detector added (seal: runs tests/worker/seal.test.mjs) for the five new seal-* faults. No detector, fault, control run or pass/fail rule was changed or removed.",
+      "approval": "Phase 6 change control requested by the owner, 2026-12-11 (owner-signed SHA-256 seals; no weakening of existing protections); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "Phase 6: two files added to the tracked gate code, scripts/seal.mjs (the seal verifier) and trust/allowed_signers.json (the owner's trust root), so changing either needs a recorded reason. Only additions: nothing tracked before is dropped.",
+      "approval": "Phase 6 change control requested by the owner, 2026-12-11 (owner-signed SHA-256 seals; no weakening of existing protections); written by Claude; owner confirmation pending",
+      "date": "2026-12-11"
+    },
+    {
+      "key": "ci.commands :: removed \"check: node \"$VERIFIER\" verify --reference \"$REFERENCE\" --commit \"$TARGET\" --bootstrap-ok\"",
+      "reason": "Phase 6.1: the same verify command now also passes --pin \"$PIN\" (the owner's key fingerprint from the repository variable SEAL_OWNER_KEY), so bootstrap and recovery need the owner's pinned key and NOT ENFORCED ends once it is set. The reference's own verifier still runs it.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/check/Seal (owner-signed manifest on promotion branches) :: changed",
+      "reason": "Phase 6.1: the Seal step gained PIN (from vars.SEAL_OWNER_KEY, admin-only, read only) and passes it as --pin. Reference selection, the reference's own verifier, promotion branches and fail-closed behaviour are unchanged; this step stays untrusted for pull requests (the trusted one is protection.yml).",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:protection.yml/protection/Check out the pull request (read only, never run) :: changed",
+      "reason": "Phase 6.1: the pull request's checkout gained fetch-depth: 0, so the base's verifier can check that the sealed commit is an ancestor and the head adds only the seal files. Still read only, never run, no credentials (persist-credentials: false unchanged).",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:protection.yml/protection/Run the base branch's seal verifier on the pull request :: changed",
+      "reason": "Phase 6.1: the trusted step gained PIN (vars.SEAL_OWNER_KEY), fails closed when a pin is set but the base has no verifier, and judges the pull request's commit from git objects (--repo-dir) instead of its working files. It still runs only the base's verifier, never the pull request's (E8, fault seal-trusted-workflow-uses-pr-verifier).",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::(setup) :: control flow added",
+      "reason": "Phase 6.1: the test setup was rewritten for format v2: OpenSSH-style throw-away keys and SSHSIG signing (as ssh-keygen -Y sign), git fixtures, the trusted-workflow runner (the base's protection.yml step under Git's bash) and the owner-preflight extraction from docs/CHANGE_CONTROL.md. No check was skipped; the added control flow only builds fixtures.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::(setup) :: lines removed or edited",
+      "reason": "Phase 6.1: the test setup was rewritten for format v2: OpenSSH-style throw-away keys and SSHSIG signing (as ssh-keygen -Y sign), git fixtures, the trusted-workflow runner (the base's protection.yml step under Git's bash) and the owner-preflight extraction from docs/CHANGE_CONTROL.md. No check was skipped; the added control flow only builds fixtures.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E1 the command line verifies an owner-sealed commit against the pushed reference, read from git objects :: removed",
+      "reason": "Phase 6.1: Phase 6 test E1 was replaced in the format-v2 suite by new E1 (the command line verifies an owner-sealed change against the pushed reference, read from git objects). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E2 the command line fails closed (exit 1) on a file changed after sealing, and on an attacker's signature :: removed",
+      "reason": "Phase 6.1: Phase 6 test E2 was replaced in the format-v2 suite by new E2, E5 and S10 (a change after sealing, and a statement signed by another key, fail closed). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E3 a reference that isn't on a remote branch is refused: a local commit can't be its own judge :: removed",
+      "reason": "Phase 6.1: Phase 6 test E3 was replaced in the format-v2 suite by new E4 (a reference that isn't on a remote branch is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E4 a change that weakens the verifier itself is still refused: the reference's own copy runs (CI) and judges it :: removed",
+      "reason": "Phase 6.1: Phase 6 test E4 was replaced in the format-v2 suite by new E5 and E8 (a gutted verifier in the change is refused by the reference's own verifier; the trusted workflow ignores the change's workflows and verifier). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E5 trusted mode (as .github/workflows/protection.yml): the base checkout's verifier judges the change's folder :: removed",
+      "reason": "Phase 6.1: Phase 6 test E5 was replaced in the format-v2 suite by new E7 (the trusted mode, as protection.yml runs it, now by a real run of the base's workflow step). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E6 a symbolic link or a submodule in the sealed commit is refused :: removed",
+      "reason": "Phase 6.1: Phase 6 test E6 was replaced in the format-v2 suite by new E6 (a symbolic link or submodule is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E7 owner-only steps refuse an agent: sign and keygen need a real terminal; sign refuses an unprotected key; keygen refuses a key inside the repo :: removed",
+      "reason": "Phase 6.1: Phase 6 test E7 was replaced in the format-v2 suite by new K1 and K4-K6: v1's sign/keygen commands (TTY checks, key handling) were REMOVED, so the repository's code has no path to a key or passphrase at all (K1); the owner signs with the Microsoft-signed ssh-keygen after the preflight (K4-K6). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E8 sign refuses a stale manifest or uncommitted changes: the owner can't seal something other than what is committed :: removed",
+      "reason": "Phase 6.1: Phase 6 test E8 was replaced in the format-v2 suite by new K2, E2 and E3: v1's sign command is gone; a stale or wrong statement can't be accepted (it names the commit, manifest and trust root, all rechecked). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E9 everyday work stays practical: status never fails, the manifest is deterministic, --check names drift, and sealing this whole project takes seconds :: removed",
+      "reason": "Phase 6.1: Phase 6 test E9 was replaced in the format-v2 suite by new E11 (everyday work: status never fails, deterministic manifest, --check names drift, a project-sized seal takes seconds). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S1 an untouched sealed tree verifies, signed by the owner :: removed",
+      "reason": "Phase 6.1: Phase 6 test S1 was replaced in the format-v2 suite by new S1 (an untouched sealed tree verifies; now a signed statement, format v2). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S10 a manifest signed by a key outside the reference's trust root is refused :: removed",
+      "reason": "Phase 6.1: Phase 6 test S10 was replaced in the format-v2 suite by new S10 (a statement signed by a key outside the reference's trust root is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S11 adding one's own key to the change's trust root and signing with it is refused: the REFERENCE's trust root decides :: removed",
+      "reason": "Phase 6.1: Phase 6 test S11 was replaced in the format-v2 suite by new R2, R8 and B1-B3 (a key the change brings is never trusted: the reference's trust root and the owner's pin decide), with the fault seal-trust-root-from-change. Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S12 a tampered signature is refused: flipped bits, the owner's key id claimed for another key's signature :: removed",
+      "reason": "Phase 6.1: Phase 6 test S12 was replaced in the format-v2 suite by new S11 (tampered SSH signatures: flipped bits, another namespace, not a signature). The v1 key-id field is gone: the signer is now the key embedded in the SSH signature, so a claimed key id can't be spoofed. Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S13 a broken trust root fails closed: no keys, a key id that isn't the key's, a non-Ed25519 key, not JSON :: removed",
+      "reason": "Phase 6.1: Phase 6 test S13 was replaced in the format-v2 suite by new S12 (a broken trust root fails closed: no keys, a fingerprint that isn't the key's, a duplicate, a non-Ed25519 key, not canonical). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S14 a signature over another, valid manifest (re-used) is refused :: removed",
+      "reason": "Phase 6.1: Phase 6 test S14 was replaced in the format-v2 suite by new S6, S7 and K2 (a signature is over a statement that names this manifest, trust root and commit, so one for another manifest can't be reused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S15 a reference without a trust root: refused, unless --bootstrap-ok, which reports NOT ENFORCED :: removed",
+      "reason": "Phase 6.1: Phase 6 test S15 was replaced in the format-v2 suite by new B7 (no trust root: NOT ENFORCED only with --bootstrap-ok and no owner pin; with the pin set it is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S16 bootstrap: a change that adds the first trust root must be signed by a key it adds (proof of possession) :: removed",
+      "reason": "Phase 6.1: Phase 6 test S16 was replaced in the format-v2 suite by new B1-B5, which are stricter: v1 accepted any key the change added (proof of possession only); v2 accepts only the owner's pinned key, so an agent can't bootstrap its own. Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S17 CRLF and LF text seal the same (Windows and Linux checkouts agree); binary bytes are never rewritten :: removed",
+      "reason": "Phase 6.1: Phase 6 test S17 was replaced in the format-v2 suite by new S13 (CRLF and LF seal the same; binary bytes are never rewritten). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S18 known limitation (recorded, docs/CHANGE_CONTROL.md): a complete OLDER signed state still verifies (no rollback protection) :: removed",
+      "reason": "Phase 6.1: Phase 6 test S18 was replaced in the format-v2 suite by new S14 (the same known limitation, recorded: an older complete sealed state still verifies). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S3 a file replaced by different content of the same size is refused :: lines removed or edited",
+      "reason": "Phase 6.1: Phase 6 test S3 was replaced in the format-v2 suite by new S3 (same check, now through the refuses() helper, so the assert count moved into the helper). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S4 an omitted (deleted) file is refused, by name :: removed",
+      "reason": "Phase 6.1: Phase 6 test S4 was replaced in the format-v2 suite by new S4 (an omitted file is refused, by name). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S5 an extra file that the manifest doesn't list is refused, by name :: removed",
+      "reason": "Phase 6.1: Phase 6 test S5 was replaced in the format-v2 suite by new S5 (an extra file is refused, by name). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S6 a manifest edited to match a tampered file (without the owner's signature) is refused :: removed",
+      "reason": "Phase 6.1: Phase 6 test S6 was replaced in the format-v2 suite by new S6 and S7 (a rebuilt manifest no longer matches the signed statement; rewriting the statement too breaks the signature). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S7 a missing manifest, or a missing signature, is refused :: removed",
+      "reason": "Phase 6.1: Phase 6 test S7 was replaced in the format-v2 suite by new S8 (a missing manifest, statement or signature is refused; the unsigned case also prints the statement to sign). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S8 unsafe or invalid manifest entries are refused: traversal, absolute, drive, empty part, backslash, the seal's own files, a bad hash :: removed",
+      "reason": "Phase 6.1: Phase 6 test S8 was replaced in the format-v2 suite by new S9 (unsafe manifest paths: traversal, absolute, drive, backslash, control characters, the seal's own files). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S9 a non-canonical manifest is refused: duplicate entry, wrong order, extra field, other format, not JSON :: removed",
+      "reason": "Phase 6.1: Phase 6 test S9 was replaced in the format-v2 suite by new S9 (non-canonical manifests: duplicates, order, extra fields). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "tooling:scripts/seal.mjs :: changed",
+      "reason": "Phase 6.1: seal format v2. Owner signs a statement (commit, manifest SHA-256, trust-root SHA-256, declared trust-root change) with the operating system's ssh-keygen; this file only verifies (no key or passphrase code). Adds: owner-pinned bootstrap and recovery, trust root can't be removed, undeclared trust-root changes refused, commit binding. Tested by seal.test.mjs (46) and 13 seal-* faults.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E1 the command line verifies an owner-sealed commit against the pushed reference, read from git objects :: removed",
+      "reason": "Phase 6.1: Phase 6 test E1 was replaced in the format-v2 suite by new E1 (the command line verifies an owner-sealed change against the pushed reference, read from git objects). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E2 the command line fails closed (exit 1) on a file changed after sealing, and on an attacker's signature :: removed",
+      "reason": "Phase 6.1: Phase 6 test E2 was replaced in the format-v2 suite by new E2, E5 and S10 (a change after sealing, and a statement signed by another key, fail closed). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E3 a reference that isn't on a remote branch is refused: a local commit can't be its own judge :: removed",
+      "reason": "Phase 6.1: Phase 6 test E3 was replaced in the format-v2 suite by new E4 (a reference that isn't on a remote branch is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E4 a change that weakens the verifier itself is still refused: the reference's own copy runs (CI) and judges it :: removed",
+      "reason": "Phase 6.1: Phase 6 test E4 was replaced in the format-v2 suite by new E5 and E8 (a gutted verifier in the change is refused by the reference's own verifier; the trusted workflow ignores the change's workflows and verifier). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E5 trusted mode (as .github/workflows/protection.yml): the base checkout's verifier judges the change's folder :: removed",
+      "reason": "Phase 6.1: Phase 6 test E5 was replaced in the format-v2 suite by new E7 (the trusted mode, as protection.yml runs it, now by a real run of the base's workflow step). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E6 a symbolic link or a submodule in the sealed commit is refused :: removed",
+      "reason": "Phase 6.1: Phase 6 test E6 was replaced in the format-v2 suite by new E6 (a symbolic link or submodule is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E7 owner-only steps refuse an agent: sign and keygen need a real terminal; sign refuses an unprotected key; keygen refuses a key inside the repo :: removed",
+      "reason": "Phase 6.1: Phase 6 test E7 was replaced in the format-v2 suite by new K1 and K4-K6: v1's sign/keygen commands (TTY checks, key handling) were REMOVED, so the repository's code has no path to a key or passphrase at all (K1); the owner signs with the Microsoft-signed ssh-keygen after the preflight (K4-K6). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E8 sign refuses a stale manifest or uncommitted changes: the owner can't seal something other than what is committed :: removed",
+      "reason": "Phase 6.1: Phase 6 test E8 was replaced in the format-v2 suite by new K2, E2 and E3: v1's sign command is gone; a stale or wrong statement can't be accepted (it names the commit, manifest and trust root, all rechecked). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E9 everyday work stays practical: status never fails, the manifest is deterministic, --check names drift, and sealing this whole project takes seconds :: removed",
+      "reason": "Phase 6.1: Phase 6 test E9 was replaced in the format-v2 suite by new E11 (everyday work: status never fails, deterministic manifest, --check names drift, a project-sized seal takes seconds). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S1 an untouched sealed tree verifies, signed by the owner :: removed",
+      "reason": "Phase 6.1: Phase 6 test S1 was replaced in the format-v2 suite by new S1 (an untouched sealed tree verifies; now a signed statement, format v2). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S10 a manifest signed by a key outside the reference's trust root is refused :: removed",
+      "reason": "Phase 6.1: Phase 6 test S10 was replaced in the format-v2 suite by new S10 (a statement signed by a key outside the reference's trust root is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S11 adding one's own key to the change's trust root and signing with it is refused: the REFERENCE's trust root decides :: removed",
+      "reason": "Phase 6.1: Phase 6 test S11 was replaced in the format-v2 suite by new R2, R8 and B1-B3 (a key the change brings is never trusted: the reference's trust root and the owner's pin decide), with the fault seal-trust-root-from-change. Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S12 a tampered signature is refused: flipped bits, the owner's key id claimed for another key's signature :: removed",
+      "reason": "Phase 6.1: Phase 6 test S12 was replaced in the format-v2 suite by new S11 (tampered SSH signatures: flipped bits, another namespace, not a signature). The v1 key-id field is gone: the signer is now the key embedded in the SSH signature, so a claimed key id can't be spoofed. Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S13 a broken trust root fails closed: no keys, a key id that isn't the key's, a non-Ed25519 key, not JSON :: removed",
+      "reason": "Phase 6.1: Phase 6 test S13 was replaced in the format-v2 suite by new S12 (a broken trust root fails closed: no keys, a fingerprint that isn't the key's, a duplicate, a non-Ed25519 key, not canonical). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S14 a signature over another, valid manifest (re-used) is refused :: removed",
+      "reason": "Phase 6.1: Phase 6 test S14 was replaced in the format-v2 suite by new S6, S7 and K2 (a signature is over a statement that names this manifest, trust root and commit, so one for another manifest can't be reused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S15 a reference without a trust root: refused, unless --bootstrap-ok, which reports NOT ENFORCED :: removed",
+      "reason": "Phase 6.1: Phase 6 test S15 was replaced in the format-v2 suite by new B7 (no trust root: NOT ENFORCED only with --bootstrap-ok and no owner pin; with the pin set it is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S16 bootstrap: a change that adds the first trust root must be signed by a key it adds (proof of possession) :: removed",
+      "reason": "Phase 6.1: Phase 6 test S16 was replaced in the format-v2 suite by new B1-B5, which are stricter: v1 accepted any key the change added (proof of possession only); v2 accepts only the owner's pinned key, so an agent can't bootstrap its own. Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S17 CRLF and LF text seal the same (Windows and Linux checkouts agree); binary bytes are never rewritten :: removed",
+      "reason": "Phase 6.1: Phase 6 test S17 was replaced in the format-v2 suite by new S13 (CRLF and LF seal the same; binary bytes are never rewritten). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S18 known limitation (recorded, docs/CHANGE_CONTROL.md): a complete OLDER signed state still verifies (no rollback protection) :: removed",
+      "reason": "Phase 6.1: Phase 6 test S18 was replaced in the format-v2 suite by new S14 (the same known limitation, recorded: an older complete sealed state still verifies). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S3 a file replaced by different content of the same size is refused :: lowered from 1 to 0",
+      "reason": "Phase 6.1: Phase 6 test S3 was replaced in the format-v2 suite by new S3 (same check, now through the refuses() helper, so the assert count moved into the helper). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S4 an omitted (deleted) file is refused, by name :: removed",
+      "reason": "Phase 6.1: Phase 6 test S4 was replaced in the format-v2 suite by new S4 (an omitted file is refused, by name). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S5 an extra file that the manifest doesn't list is refused, by name :: removed",
+      "reason": "Phase 6.1: Phase 6 test S5 was replaced in the format-v2 suite by new S5 (an extra file is refused, by name). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S6 a manifest edited to match a tampered file (without the owner's signature) is refused :: removed",
+      "reason": "Phase 6.1: Phase 6 test S6 was replaced in the format-v2 suite by new S6 and S7 (a rebuilt manifest no longer matches the signed statement; rewriting the statement too breaks the signature). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S7 a missing manifest, or a missing signature, is refused :: removed",
+      "reason": "Phase 6.1: Phase 6 test S7 was replaced in the format-v2 suite by new S8 (a missing manifest, statement or signature is refused; the unsigned case also prints the statement to sign). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S8 unsafe or invalid manifest entries are refused: traversal, absolute, drive, empty part, backslash, the seal's own files, a bad hash :: removed",
+      "reason": "Phase 6.1: Phase 6 test S8 was replaced in the format-v2 suite by new S9 (unsafe manifest paths: traversal, absolute, drive, backslash, control characters, the seal's own files). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S9 a non-canonical manifest is refused: duplicate entry, wrong order, extra field, other format, not JSON :: removed",
+      "reason": "Phase 6.1: Phase 6 test S9 was replaced in the format-v2 suite by new S9 (non-canonical manifests: duplicates, order, extra fields). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E1 the command line verifies an owner-sealed commit against the pushed reference, read from git objects\"",
+      "reason": "Phase 6.1: Phase 6 test E1 was replaced in the format-v2 suite by new E1 (the command line verifies an owner-sealed change against the pushed reference, read from git objects). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E2 the command line fails closed (exit 1) on a file changed after sealing, and on an attacker's signature\"",
+      "reason": "Phase 6.1: Phase 6 test E2 was replaced in the format-v2 suite by new E2, E5 and S10 (a change after sealing, and a statement signed by another key, fail closed). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E3 a reference that isn't on a remote branch is refused: a local commit can't be its own judge\"",
+      "reason": "Phase 6.1: Phase 6 test E3 was replaced in the format-v2 suite by new E4 (a reference that isn't on a remote branch is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E4 a change that weakens the verifier itself is still refused: the reference's own copy runs (CI) and judges it\"",
+      "reason": "Phase 6.1: Phase 6 test E4 was replaced in the format-v2 suite by new E5 and E8 (a gutted verifier in the change is refused by the reference's own verifier; the trusted workflow ignores the change's workflows and verifier). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E5 trusted mode (as .github/workflows/protection.yml): the base checkout's verifier judges the change's folder\"",
+      "reason": "Phase 6.1: Phase 6 test E5 was replaced in the format-v2 suite by new E7 (the trusted mode, as protection.yml runs it, now by a real run of the base's workflow step). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E6 a symbolic link or a submodule in the sealed commit is refused\"",
+      "reason": "Phase 6.1: Phase 6 test E6 was replaced in the format-v2 suite by new E6 (a symbolic link or submodule is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E7 owner-only steps refuse an agent: sign and keygen need a real terminal; sign refuses an unprotected key; keygen refuses a key inside the repo\"",
+      "reason": "Phase 6.1: Phase 6 test E7 was replaced in the format-v2 suite by new K1 and K4-K6: v1's sign/keygen commands (TTY checks, key handling) were REMOVED, so the repository's code has no path to a key or passphrase at all (K1); the owner signs with the Microsoft-signed ssh-keygen after the preflight (K4-K6). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E8 sign refuses a stale manifest or uncommitted changes: the owner can't seal something other than what is committed\"",
+      "reason": "Phase 6.1: Phase 6 test E8 was replaced in the format-v2 suite by new K2, E2 and E3: v1's sign command is gone; a stale or wrong statement can't be accepted (it names the commit, manifest and trust root, all rechecked). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E9 everyday work stays practical: status never fails, the manifest is deterministic, --check names drift, and sealing this whole project takes seconds\"",
+      "reason": "Phase 6.1: Phase 6 test E9 was replaced in the format-v2 suite by new E11 (everyday work: status never fails, deterministic manifest, --check names drift, a project-sized seal takes seconds). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S1 an untouched sealed tree verifies, signed by the owner\"",
+      "reason": "Phase 6.1: Phase 6 test S1 was replaced in the format-v2 suite by new S1 (an untouched sealed tree verifies; now a signed statement, format v2). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S10 a manifest signed by a key outside the reference's trust root is refused\"",
+      "reason": "Phase 6.1: Phase 6 test S10 was replaced in the format-v2 suite by new S10 (a statement signed by a key outside the reference's trust root is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S11 adding one's own key to the change's trust root and signing with it is refused: the REFERENCE's trust root decides\"",
+      "reason": "Phase 6.1: Phase 6 test S11 was replaced in the format-v2 suite by new R2, R8 and B1-B3 (a key the change brings is never trusted: the reference's trust root and the owner's pin decide), with the fault seal-trust-root-from-change. Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S12 a tampered signature is refused: flipped bits, the owner's key id claimed for another key's signature\"",
+      "reason": "Phase 6.1: Phase 6 test S12 was replaced in the format-v2 suite by new S11 (tampered SSH signatures: flipped bits, another namespace, not a signature). The v1 key-id field is gone: the signer is now the key embedded in the SSH signature, so a claimed key id can't be spoofed. Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S13 a broken trust root fails closed: no keys, a key id that isn't the key's, a non-Ed25519 key, not JSON\"",
+      "reason": "Phase 6.1: Phase 6 test S13 was replaced in the format-v2 suite by new S12 (a broken trust root fails closed: no keys, a fingerprint that isn't the key's, a duplicate, a non-Ed25519 key, not canonical). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S14 a signature over another, valid manifest (re-used) is refused\"",
+      "reason": "Phase 6.1: Phase 6 test S14 was replaced in the format-v2 suite by new S6, S7 and K2 (a signature is over a statement that names this manifest, trust root and commit, so one for another manifest can't be reused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S15 a reference without a trust root: refused, unless --bootstrap-ok, which reports NOT ENFORCED\"",
+      "reason": "Phase 6.1: Phase 6 test S15 was replaced in the format-v2 suite by new B7 (no trust root: NOT ENFORCED only with --bootstrap-ok and no owner pin; with the pin set it is refused). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S16 bootstrap: a change that adds the first trust root must be signed by a key it adds (proof of possession)\"",
+      "reason": "Phase 6.1: Phase 6 test S16 was replaced in the format-v2 suite by new B1-B5, which are stricter: v1 accepted any key the change added (proof of possession only); v2 accepts only the owner's pinned key, so an agent can't bootstrap its own. Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S17 CRLF and LF text seal the same (Windows and Linux checkouts agree); binary bytes are never rewritten\"",
+      "reason": "Phase 6.1: Phase 6 test S17 was replaced in the format-v2 suite by new S13 (CRLF and LF seal the same; binary bytes are never rewritten). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S18 known limitation (recorded, docs/CHANGE_CONTROL.md): a complete OLDER signed state still verifies (no rollback protection)\"",
+      "reason": "Phase 6.1: Phase 6 test S18 was replaced in the format-v2 suite by new S14 (the same known limitation, recorded: an older complete sealed state still verifies). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S4 an omitted (deleted) file is refused, by name\"",
+      "reason": "Phase 6.1: Phase 6 test S4 was replaced in the format-v2 suite by new S4 (an omitted file is refused, by name). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S5 an extra file that the manifest doesn't list is refused, by name\"",
+      "reason": "Phase 6.1: Phase 6 test S5 was replaced in the format-v2 suite by new S5 (an extra file is refused, by name). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S6 a manifest edited to match a tampered file (without the owner's signature) is refused\"",
+      "reason": "Phase 6.1: Phase 6 test S6 was replaced in the format-v2 suite by new S6 and S7 (a rebuilt manifest no longer matches the signed statement; rewriting the statement too breaks the signature). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S7 a missing manifest, or a missing signature, is refused\"",
+      "reason": "Phase 6.1: Phase 6 test S7 was replaced in the format-v2 suite by new S8 (a missing manifest, statement or signature is refused; the unsigned case also prints the statement to sign). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S8 unsafe or invalid manifest entries are refused: traversal, absolute, drive, empty part, backslash, the seal's own files, a bad hash\"",
+      "reason": "Phase 6.1: Phase 6 test S8 was replaced in the format-v2 suite by new S9 (unsafe manifest paths: traversal, absolute, drive, backslash, control characters, the seal's own files). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S9 a non-canonical manifest is refused: duplicate entry, wrong order, extra field, other format, not JSON\"",
+      "reason": "Phase 6.1: Phase 6 test S9 was replaced in the format-v2 suite by new S9 (non-canonical manifests: duplicates, order, extra fields). Every Phase 6 attack is still tested; the 13 seal-* faults prove the suite catches a weakened verifier.",
+      "approval": "Phase 6.1 security hardening (K1, B1/B3, B2) requested by the owner, 2026-12-12; written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.job:protection.yml/protection :: removed",
+      "reason": "Phase 6.2: .github/workflows/protection.yml (pull_request_target) was replaced by .github/workflows/trusted-checks.yml (workflow_run, run from the default branch after CI). GitHub blocks pull_request_target by default in public repositories since 2026-12-02 (changelog), so protection.yml would never have run here. Its job is now trusted-checks.yml job \"trusted\", which also lints workflow changes and posts the cosmeo/trusted-checks status (tests T7, T9, E7, E8).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/check/Keep the coverage summary :: changed",
+      "reason": "Phase 6.2 supply chain: step \"Keep the coverage summary\" (job check) now uses actions/upload-artifact pinned to ea165f8d65b6e75b540449e92b4886f43607fa02 (v4.6.2, the commit the v4 tag pointed to on 2026-12-12). Name, path, retention and condition unchanged. Test T8.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/check/actions/checkout@v4 :: removed",
+      "reason": "Phase 6.2 supply chain: in job check, actions/checkout pinned to 11d5960a326750d5838078e36cf38b85af677262 (v4.4.0, the commit the v4 tag pointed to on 2026-12-12). Same action and release, now immutable; the step's settings are unchanged. Test T8 requires every action to be pinned with its release named.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/check/actions/setup-node@v4 :: removed",
+      "reason": "Phase 6.2 supply chain: in job check, actions/setup-node pinned to 49933ea5288caeca8642d1e84afbd3f7d6820020 (v4.4.0, the commit the v4 tag pointed to on 2026-12-12). Same action and release, now immutable; the step's settings are unchanged. Test T8 requires every action to be pinned with its release named.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/dependencies/actions/checkout@v4 :: removed",
+      "reason": "Phase 6.2 supply chain: in job dependencies, actions/checkout pinned to 11d5960a326750d5838078e36cf38b85af677262 (v4.4.0, the commit the v4 tag pointed to on 2026-12-12). Same action and release, now immutable; the step's settings are unchanged. Test T8 requires every action to be pinned with its release named.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/dependencies/actions/setup-node@v4 :: removed",
+      "reason": "Phase 6.2 supply chain: in job dependencies, actions/setup-node pinned to 49933ea5288caeca8642d1e84afbd3f7d6820020 (v4.4.0, the commit the v4 tag pointed to on 2026-12-12). Same action and release, now immutable; the step's settings are unchanged. Test T8 requires every action to be pinned with its release named.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/e2e/Keep the browser test report when something failed :: changed",
+      "reason": "Phase 6.2 supply chain: step \"Keep the browser test report when something failed\" (job e2e) now uses actions/upload-artifact pinned to ea165f8d65b6e75b540449e92b4886f43607fa02 (v4.6.2, the commit the v4 tag pointed to on 2026-12-12). Name, path, retention and condition unchanged. Test T8.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/e2e/actions/checkout@v4 :: removed",
+      "reason": "Phase 6.2 supply chain: in job e2e, actions/checkout pinned to 11d5960a326750d5838078e36cf38b85af677262 (v4.4.0, the commit the v4 tag pointed to on 2026-12-12). Same action and release, now immutable; the step's settings are unchanged. Test T8 requires every action to be pinned with its release named.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/e2e/actions/setup-node@v4 :: removed",
+      "reason": "Phase 6.2 supply chain: in job e2e, actions/setup-node pinned to 49933ea5288caeca8642d1e84afbd3f7d6820020 (v4.4.0, the commit the v4 tag pointed to on 2026-12-12). Same action and release, now immutable; the step's settings are unchanged. Test T8 requires every action to be pinned with its release named.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/faults/Keep the fault-injection results :: changed",
+      "reason": "Phase 6.2 supply chain: step \"Keep the fault-injection results\" (job faults) now uses actions/upload-artifact pinned to ea165f8d65b6e75b540449e92b4886f43607fa02 (v4.6.2, the commit the v4 tag pointed to on 2026-12-12). Name, path, retention and condition unchanged. Test T8.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/faults/actions/checkout@v4 :: removed",
+      "reason": "Phase 6.2 supply chain: in job faults, actions/checkout pinned to 11d5960a326750d5838078e36cf38b85af677262 (v4.4.0, the commit the v4 tag pointed to on 2026-12-12). Same action and release, now immutable; the step's settings are unchanged. Test T8 requires every action to be pinned with its release named.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/faults/actions/setup-node@v4 :: removed",
+      "reason": "Phase 6.2 supply chain: in job faults, actions/setup-node pinned to 49933ea5288caeca8642d1e84afbd3f7d6820020 (v4.4.0, the commit the v4 tag pointed to on 2026-12-12). Same action and release, now immutable; the step's settings are unchanged. Test T8 requires every action to be pinned with its release named.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:protection.yml/protection/Check out the base branch (the trusted checker) :: removed",
+      "reason": "Phase 6.2: .github/workflows/protection.yml (pull_request_target) was replaced by .github/workflows/trusted-checks.yml (workflow_run, run from the default branch after CI). GitHub blocks pull_request_target by default in public repositories since 2026-12-02 (changelog), so protection.yml would never have run here. This step lives on as the same-named step of trusted-checks.yml (base checkout, persist-credentials: false; fault review-a-trusted-credentials now targets it).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:protection.yml/protection/Check out the pull request (read only, never run) :: removed",
+      "reason": "Phase 6.2: .github/workflows/protection.yml (pull_request_target) was replaced by .github/workflows/trusted-checks.yml (workflow_run, run from the default branch after CI). GitHub blocks pull_request_target by default in public repositories since 2026-12-02 (changelog), so protection.yml would never have run here. This step lives on as the same-named step of trusted-checks.yml (refs/pull/N/head, full history, no credentials).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:protection.yml/protection/Install the trusted copy's dependencies (no install scripts) :: removed",
+      "reason": "Phase 6.2: .github/workflows/protection.yml (pull_request_target) was replaced by .github/workflows/trusted-checks.yml (workflow_run, run from the default branch after CI). GitHub blocks pull_request_target by default in public repositories since 2026-12-02 (changelog), so protection.yml would never have run here. This step lives on as trusted-checks.yml's \"Install the base's dependencies (no install scripts)\" (same npm ci --ignore-scripts in the base checkout).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:protection.yml/protection/Run the base branch's checker on the pull request :: removed",
+      "reason": "Phase 6.2: .github/workflows/protection.yml (pull_request_target) was replaced by .github/workflows/trusted-checks.yml (workflow_run, run from the default branch after CI). GitHub blocks pull_request_target by default in public repositories since 2026-12-02 (changelog), so protection.yml would never have run here. This step lives on as the same-named step of trusted-checks.yml (identical command).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:protection.yml/protection/Run the base branch's seal verifier on the pull request :: removed",
+      "reason": "Phase 6.2: .github/workflows/protection.yml (pull_request_target) was replaced by .github/workflows/trusted-checks.yml (workflow_run, run from the default branch after CI). GitHub blocks pull_request_target by default in public repositories since 2026-12-02 (changelog), so protection.yml would never have run here. This step lives on as the same-named step of trusted-checks.yml (identical command, PIN from vars.SEAL_OWNER_KEY).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:protection.yml/protection/actions/setup-node@v4 :: removed",
+      "reason": "Phase 6.2: .github/workflows/protection.yml (pull_request_target) was replaced by .github/workflows/trusted-checks.yml (workflow_run, run from the default branch after CI). GitHub blocks pull_request_target by default in public repositories since 2026-12-02 (changelog), so protection.yml would never have run here. This step lives on as trusted-checks.yml's setup-node step, pinned to 49933ea5288caeca8642d1e84afbd3f7d6820020 (v4.4.0).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.trusted-checker :: switched off",
+      "reason": "Reported only by the reference copy of the checker (ce29b9a's inventory recognises only protection.yml). The current inventory recognises trusted-checks.yml (workflow_run + the base's checker + the workflow lint) and reports ci.trusted-checker = on. Phase 6.2 moved the trusted check because pull_request_target is blocked by default in public repositories.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::(setup) :: lines removed or edited",
+      "reason": "Phase 6.2: seal.test.mjs (setup): the setup gained statement v3 (REF_WF and the workflows line in seal()/verify()), a checked gutVerifier() helper, and the trusted-workflow harness now reads trusted-checks.yml (job \"trusted\"); no check was removed.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E1 the command line verifies an owner-sealed change: statement from the helper, signed, committed on top of the reviewed commit :: lines removed or edited",
+      "reason": "Phase 6.2: seal.test.mjs E1: the same check; the expected success message now also names the workflows line (\"; workflows: unchanged\").",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E10 legitimate owner path end to end: bootstrap with the pinned key, a normal sealed change, a rotation, then the new key alone :: lines removed or edited",
+      "reason": "Phase 6.2: seal.test.mjs E10: the same bootstrap/change/rotation checks; the expected messages now also name the workflows line.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E5 a change that guts the verifier and signs with another key is refused by the reference's own verifier :: lines removed or edited",
+      "reason": "Phase 6.2: seal.test.mjs E5: the attacker's verifier is gutted through the checked gutVerifier() helper, which now asserts the gutting happened (the old inline replacement silently stopped matching once verifySeal gained refWorkflows).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E6 a symbolic link or a submodule in the judged commit is refused :: lines removed or edited",
+      "reason": "Phase 6.2: seal.test.mjs E6: E6 itself is unchanged; the helpers after it (attributed to its segment) now read trusted-checks.yml instead of protection.yml.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E7 trusted mode (protection.yml from the base): a sealed pull request passes; one changed after sealing fails :: removed",
+      "reason": "Phase 6.2: seal.test.mjs E7: renamed to \"E7 trusted mode (the trusted workflow's seal step from the base)…\": the same run of the base's seal step, now from trusted-checks.yml.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::E8 a pull request that disables the seal in its OWN workflows can't disable the trusted verifier (GitHub runs the base's protection.yml) :: removed",
+      "reason": "Phase 6.2: seal.test.mjs E8: renamed to \"E8 … (GitHub runs the default branch's trusted workflow and the base's verifier)\": the same attack, now neutering trusted-checks.yml and ci.yml AND a verifiably gutted verifier.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::K2 a lying statement helper can't get wrong content accepted: another commit, another manifest or a hidden trust-root change all fail :: lines removed or edited",
+      "reason": "Phase 6.2: seal.test.mjs K2: the same three refusals; the library call now passes refWorkflows, which every caller must (S18 tests its absence).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::K3 interoperability: a statement signed by the operating system's ssh-keygen (-Y sign -n cosmeo-seal) verifies; another namespace doesn't :: lines removed or edited",
+      "reason": "Phase 6.2: seal.test.mjs K3: the same interoperability check with real ssh-keygen; the statement now has the workflows line.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::K6 the preflight resolves ssh-keygen by its fixed path, never through PATH (a planted ssh-keygen earlier in PATH is ignored) :: control flow added",
+      "reason": "Phase 6.2: seal.test.mjs K6: K6 itself is unchanged; the helpers after it (verifyCli, the new checked gutVerifier) are attributed to its segment.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S3 a file replaced by different content of the same size is refused :: lines removed or edited",
+      "reason": "Phase 6.2: seal.test.mjs S3: the same refusal; the same-size precondition is asserted again (it had been dropped in 6.1, review finding).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S7 manifest AND statement rewritten without the owner's key: the signature doesn't verify :: lines removed or edited",
+      "reason": "Phase 6.2: seal.test.mjs S7: the same check; the hand-built statement now has the workflows line.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S8 a missing manifest, statement or signature is refused; an unsigned change shows the exact statement to sign :: lines removed or edited",
+      "reason": "Phase 6.2: seal.test.mjs S8: the same refusals; the statement it expects is now v3 (workflows line).",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "tooling:scripts/seal.mjs :: changed",
+      "reason": "Phase 6.2: statement v3 adds \"workflows: unchanged | changed <sha>\" (owner signs .github/ changes explicitly; W1-W3); the commit binding also requires the sealed commit to CONTAIN the trusted reference (no rollback; D1-D5); --reference-dir reads the base from git objects; an unused helper was removed. 13 earlier seal-* faults plus seal-rollback-allowed and seal-workflow-change-undeclared are caught.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "Phase 6.2: one comment now names trusted-checks.yml instead of protection.yml. No detector, fault or rule changed.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "Phase 6.2: the trusted checker is read from trusted-checks.yml (workflow_run) when present, else protection.yml, with the same step facts and an \"on\" rule that also requires the workflow lint; scripts/trusted-checks.mjs is tracked as gate code. Nothing tracked before is dropped.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E7 trusted mode (protection.yml from the base): a sealed pull request passes; one changed after sealing fails :: removed",
+      "reason": "Phase 6.2: seal.test.mjs E7: renamed to \"E7 trusted mode (the trusted workflow's seal step from the base)…\": the same run of the base's seal step, now from trusted-checks.yml.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::E8 a pull request that disables the seal in its OWN workflows can't disable the trusted verifier (GitHub runs the base's protection.yml) :: removed",
+      "reason": "Phase 6.2: seal.test.mjs E8: renamed to \"E8 … (GitHub runs the default branch's trusted workflow and the base's verifier)\": the same attack, now neutering trusted-checks.yml and ci.yml AND a verifiably gutted verifier.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E7 trusted mode (protection.yml from the base): a sealed pull request passes; one changed after sealing fails\"",
+      "reason": "Phase 6.2: seal.test.mjs E7: renamed to \"E7 trusted mode (the trusted workflow's seal step from the base)…\": the same run of the base's seal step, now from trusted-checks.yml.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"E8 a pull request that disables the seal in its OWN workflows can't disable the trusted verifier (GitHub runs the base's protection.yml)\"",
+      "reason": "Phase 6.2: seal.test.mjs E8: renamed to \"E8 … (GitHub runs the default branch's trusted workflow and the base's verifier)\": the same attack, now neutering trusted-checks.yml and ci.yml AND a verifiably gutted verifier.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S13 a broken trust root fails closed: no keys, a key id that isn't the key's, a non-Ed25519 key, not JSON :: removed",
+      "reason": "Correction of entry #90 (append-only; that entry is left as written): the 6.1 entry said Phase 6's broken-trust-root cases moved to new S12; \"trust root not JSON\" was NOT tested in 6.1. Phase 6.2 restores it as S17 (reference and change). The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S3 a file replaced by different content of the same size is refused :: lines removed or edited",
+      "reason": "Correction of entry #96 (append-only; that entry is left as written): the 6.1 entry said the size check only moved into a helper; in fact the same-size precondition was dropped. Phase 6.2 asserts it again in S3. The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S8 unsafe or invalid manifest entries are refused: traversal, absolute, drive, empty part, backslash, the seal's own files, a bad hash :: removed",
+      "reason": "Correction of entry #101 (append-only; that entry is left as written): the 6.1 entry said all of Phase 6's unsafe/invalid-entry cases moved to new S9; the bad-hash cases (\"XYZ\", uppercase) were NOT tested in 6.1. Phase 6.2 restores them as S15. The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "pinned:seal.test.mjs::S9 a non-canonical manifest is refused: duplicate entry, wrong order, extra field, other format, not JSON :: removed",
+      "reason": "Correction of entry #102 (append-only; that entry is left as written): the 6.1 entry said Phase 6's non-canonical cases moved to new S9; \"not JSON\" and \"unknown format\" were NOT tested in 6.1. Phase 6.2 restores them as S16. The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S13 a broken trust root fails closed: no keys, a key id that isn't the key's, a non-Ed25519 key, not JSON :: removed",
+      "reason": "Correction of entry #117 (append-only; that entry is left as written): the 6.1 entry said Phase 6's broken-trust-root cases moved to new S12; \"trust root not JSON\" was NOT tested in 6.1. Phase 6.2 restores it as S17 (reference and change). The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S3 a file replaced by different content of the same size is refused :: lowered from 1 to 0",
+      "reason": "Correction of entry #123 (append-only; that entry is left as written): the 6.1 entry said the size check only moved into a helper; in fact the same-size precondition was dropped. Phase 6.2 asserts it again in S3. The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S8 unsafe or invalid manifest entries are refused: traversal, absolute, drive, empty part, backslash, the seal's own files, a bad hash :: removed",
+      "reason": "Correction of entry #128 (append-only; that entry is left as written): the 6.1 entry said all of Phase 6's unsafe/invalid-entry cases moved to new S9; the bad-hash cases (\"XYZ\", uppercase) were NOT tested in 6.1. Phase 6.2 restores them as S15. The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.asserts:seal.test.mjs::S9 a non-canonical manifest is refused: duplicate entry, wrong order, extra field, other format, not JSON :: removed",
+      "reason": "Correction of entry #129 (append-only; that entry is left as written): the 6.1 entry said Phase 6's non-canonical cases moved to new S9; \"not JSON\" and \"unknown format\" were NOT tested in 6.1. Phase 6.2 restores them as S16. The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S13 a broken trust root fails closed: no keys, a key id that isn't the key's, a non-Ed25519 key, not JSON\"",
+      "reason": "Correction of entry #143 (append-only; that entry is left as written): the 6.1 entry said Phase 6's broken-trust-root cases moved to new S12; \"trust root not JSON\" was NOT tested in 6.1. Phase 6.2 restores it as S17 (reference and change). The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S8 unsafe or invalid manifest entries are refused: traversal, absolute, drive, empty part, backslash, the seal's own files, a bad hash\"",
+      "reason": "Correction of entry #153 (append-only; that entry is left as written): the 6.1 entry said all of Phase 6's unsafe/invalid-entry cases moved to new S9; the bad-hash cases (\"XYZ\", uppercase) were NOT tested in 6.1. Phase 6.2 restores them as S15. The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "worker.tests:seal.test.mjs :: removed \"S9 a non-canonical manifest is refused: duplicate entry, wrong order, extra field, other format, not JSON\"",
+      "reason": "Correction of entry #154 (append-only; that entry is left as written): the 6.1 entry said Phase 6's non-canonical cases moved to new S9; \"not JSON\" and \"unknown format\" were NOT tested in 6.1. Phase 6.2 restores them as S16. The verifier refused these cases throughout; only their tests were missing.",
+      "approval": "Phase 6.2 activation-readiness hardening requested by the owner, 2026-12-12 (after the final Phase 6.1 review); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "Phase 6.3: two detectors added: \"audit\" (runs tests/worker/enforcement-audit.test.mjs) and \"seal-history\" (runs tests/worker/seal-history.test.mjs with SEAL_HISTORY_REPO pointing at this checkout, because the copy has no git history). A detector may now pass extra environment variables (only seal-history uses it). No detector, fault, control run or pass/fail rule was changed or removed.",
+      "approval": "Phase 6.3 (remaining activation readiness, enforcement verification) requested by the owner, 2026-12-12 (autonomous anti-regression roadmap); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "ci.step:ci.yml/faults/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 :: changed",
+      "reason": "Phase 6.3: the fault-injection job checks out the full history (fetch-depth: 0) instead of one commit, because the new seal-history detector replays the real project history (it needs commit 766b70a); with a shallow checkout its control run would fail on every PR into integration/combine (found by the independent 6.3 review). Same action, same pinned SHA; only more history is fetched. Nothing is skipped or loosened.",
+      "approval": "Phase 6.3 (remaining activation readiness, enforcement verification) requested by the owner, 2026-12-12 (autonomous anti-regression roadmap); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "secrets.allowlist :: added \"tests/worker/enforcement-audit.test.mjs 53e830439da5e21c5add7a6301503c996982e8ca2a8e9978dce6040011b9b4c5\"",
+      "reason": "Phase 6.3: test G3 of the enforcement audit passes a made-up value (\"not-a-fingerprint-\" plus random text) as the SEAL_OWNER_KEY variable, to prove the audit never prints a variable value that isn't a public key fingerprint. The secret scan flags that variable name with a value; the value is not a secret. The entry pins the file's SHA-256, so any later edit to the file is scanned again. This entry was missing when 2220519 was committed (the local check had compared against main; found by the PR #5 CI run).",
+      "approval": "Phase 6 activation step 1b (fix for the failed PR #5 CI run) approved by the owner, 2026-12-12 (\"Yes, prepare 1b\"); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "faults.exceptions :: added \"seal-preflight-any-location onlyOn win32\"",
+      "reason": "The fault's only detector is seal test K5, which runs the owner's Windows signing preflight (Windows PowerShell Authenticode check, System32 path) and reports \"not run\" elsewhere; on Linux CI (PR #5) the fault therefore escaped. It is now applied and restored on every platform (a stale anchor still fails) and reported as not applicable off Windows, never as detected. It is still detected on Windows, where the owner signs (local runs). Tracking fault exemptions is new in this change (protection test P15).",
+      "approval": "Phase 6 activation step 1b (fix for the failed PR #5 CI run) approved by the owner, 2026-12-12 (\"Yes, prepare 1b\"); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "faults.exceptions :: added \"seal-preflight-any-publisher onlyOn win32\"",
+      "reason": "Same as seal-preflight-any-location: the only detector, seal test K5, needs Windows (Authenticode publisher check), so off Windows the fault is applied, restored and reported as not applicable, never as detected; on Windows it is still detected.",
+      "approval": "Phase 6 activation step 1b (fix for the failed PR #5 CI run) approved by the owner, 2026-12-12 (\"Yes, prepare 1b\"); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "tooling:tests/protection/inventory.mjs :: changed",
+      "reason": "PR #5 follow-up: the inventory now also records fault exemptions (faults.exceptions: every knownEscape or onlyOn mark in tests/faults/faults.mjs), and adding one counts as a weakening. Before, only fault ids were recorded, so a fault could be exempted unnoticed. Stricter only: no fact is dropped and no comparison loosened. Proven by protection test P15 and two new faults.",
+      "approval": "Phase 6 activation step 1b (fix for the failed PR #5 CI run) approved by the owner, 2026-12-12 (\"Yes, prepare 1b\"); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
+    },
+    {
+      "key": "tooling:tests/faults/fault-check.mjs :: changed",
+      "reason": "PR #5 follow-up: a fault may be marked onlyOn a platform (with a reason). Elsewhere it is applied and restored (so a stale anchor still fails) and reported on its own line as not applicable, never as detected; a malformed mark fails the run. Every other fault, the control run and the pass/fail rules are unchanged. Marking a fault is itself a recorded weakening (faults.exceptions).",
+      "approval": "Phase 6 activation step 1b (fix for the failed PR #5 CI run) approved by the owner, 2026-12-12 (\"Yes, prepare 1b\"); written by Claude; owner confirmation pending",
+      "date": "2026-12-12"
     }
   ]
 }

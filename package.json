@@ -21,6 +21,7 @@
     "audit": "node scripts/audit-check.mjs",
     "impact": "node scripts/impact.mjs",
     "protection": "node tests/protection/check.mjs",
+    "seal": "node scripts/seal.mjs",
     "secrets": "node scripts/secret-scan.mjs",
     "faults": "node tests/faults/fault-check.mjs",
     "hooks:install": "git config core.hooksPath scripts/hooks"

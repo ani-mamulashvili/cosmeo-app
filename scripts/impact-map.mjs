@@ -10,7 +10,7 @@
 // e2e:    browser spec names (tests/e2e/<name>.spec.mjs)
 // check:  what to look at by hand (pages, languages, sizes, themes)
 const ALL_E2E = ["public", "auth", "register", "marketplace", "journeys", "chat", "chat-long-text", "profile-admin", "titles", "labels", "tap-targets", "browse-errors", "item-buttons", "journeys-more", "notifications-blocks", "item-layout", "consistency"];
-const ALL_WORKER = ["migrations", "d1-schema", "auth", "authz", "admin-routes", "marketplace", "messages", "payments", "events", "community", "media-cleanup", "translations", "site-sweep", "bug-review", "audit-fixes", "batch2", "bootstrap-admin", "regression-registry", "frontend-lib", "frontend-app", "leaks", "protection", "runtime-smoke"];
+const ALL_WORKER = ["migrations", "d1-schema", "auth", "authz", "admin-routes", "marketplace", "messages", "payments", "events", "community", "media-cleanup", "translations", "site-sweep", "bug-review", "audit-fixes", "batch2", "bootstrap-admin", "regression-registry", "frontend-lib", "frontend-app", "leaks", "protection", "seal", "seal-history", "enforcement-audit", "runtime-smoke"];
 const LOOK = "ka + en, phone (360 px) + desktop, light + dark";
 
 export const IMPACT_RULES = [
@@ -46,7 +46,7 @@ export const IMPACT_RULES = [
 
   // ── tests and tooling ──
   { area: "Test site and browser test setup", paths: ["scripts/test-site.mjs", "scripts/test-site-data.mjs", "tests/e2e/", "playwright.config.js"], worker: [], e2e: ALL_E2E, check: ["each spec must pass twice in a row (tests share one database)"] },
-  { area: "Worker tests and gates", paths: ["tests/worker/", "scripts/verify.mjs", "scripts/audit-check.mjs", "scripts/impact.mjs", "scripts/impact-map.mjs", ".github/", "docs/security/", "eslint.config.js", "tests/protection/", "tests/faults/", "scripts/secret-scan.mjs", "scripts/verified-tree.mjs", "scripts/hooks/"], worker: ALL_WORKER, e2e: [], check: ["prove a new check fails on purpose before trusting it (docs/ENGINEERING.md)", "npm run protection; npm run faults (fault-injection, ~30 min)"] },
+  { area: "Worker tests and gates", paths: ["tests/worker/", "scripts/verify.mjs", "scripts/audit-check.mjs", "scripts/impact.mjs", "scripts/impact-map.mjs", ".github/", "docs/security/", "eslint.config.js", "tests/protection/", "tests/faults/", "scripts/secret-scan.mjs", "scripts/verified-tree.mjs", "scripts/hooks/", "scripts/seal.mjs", "scripts/trusted-checks.mjs", "scripts/enforcement-audit.mjs", "trust/"], worker: ALL_WORKER, e2e: [], check: ["prove a new check fails on purpose before trusting it (docs/ENGINEERING.md)", "npm run protection; npm run faults (fault-injection, ~30 min)"] },
   { area: "Claude Code safety guard (audit closed; its own rules apply)", paths: [".claude/", "tests/guard/"], worker: [], e2e: [], check: ["read docs/PROJECT_HANDOVER.md first; node tests/guard/run.mjs"] },
   { area: "Documentation", paths: ["docs/", "README.md", "CLAUDE.md", "AGENTS.md"], worker: ["regression-registry"], e2e: [], check: ["docs/REGRESSION_CHECKLIST.md rows still name existing tests"] },
   { area: "Other scripts", fallback: true, paths: ["scripts/"], worker: [], e2e: [], check: ["run the script once locally"] },

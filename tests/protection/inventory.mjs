@@ -46,7 +46,7 @@ export const countExpects = (src) => (stripComments(src).match(/\bexpect(?:\.sof
 export const countSkips = (src) => (stripComments(src).match(/\b(?:test|describe)(?:\.describe)?\.(?:skip|fixme|only)\s*\(/g) || []).length;
 
 // Symbolic links are refused, never followed. The trusted pull-request check
-// (.github/workflows/protection.yml) reads an UNTRUSTED tree: a link there
+// (.github/workflows/trusted-checks.yml) reads an UNTRUSTED tree: a link there
 // could point at files outside it (e.g. a git config holding a token) and
 // get their lines printed. Any path that resolves somewhere else than where
 // it is in the tree stops the check, without reading or printing the target.
@@ -240,11 +240,17 @@ export function inventory(dir) {
     stepFacts("ci.yml", wf);
   }
 
-  // The trusted pull-request checker (runs from the base branch).
-  const trusted = read(".github/workflows/protection.yml") || "";
-  fact("ci.trusted-checker", /pull_request_target:/.test(trusted) && /check\.mjs --base-dir \. --current-dir \.\.\/pr/.test(trusted) && /base\.sha/.test(trusted) ? "on" : "off");
+  // The trusted pull-request checker (Phase 6.2: workflow_run from the default
+  // branch, running the base branch's checker; it was protection.yml on
+  // pull_request_target before GitHub blocked that event in public repositories).
+  const trustedFile = read(".github/workflows/trusted-checks.yml") !== null ? "trusted-checks.yml" : "protection.yml";
+  const trusted = read(`.github/workflows/${trustedFile}`) || "";
+  const trustedOn = trustedFile === "trusted-checks.yml"
+    ? /workflow_run:/.test(trusted) && /check\.mjs --base-dir \. --current-dir \.\.\/pr/.test(trusted) && /base_sha/.test(trusted) && /trusted-checks\.mjs lint/.test(trusted)
+    : /pull_request_target:/.test(trusted) && /check\.mjs --base-dir \. --current-dir \.\.\/pr/.test(trusted) && /base\.sha/.test(trusted);
+  fact("ci.trusted-checker", trustedOn ? "on" : "off");
   if (trusted) {
-    try { stepFacts("protection.yml", require("js-yaml").load(trusted)); } catch (e) { throw new Error("cannot parse .github/workflows/protection.yml: " + e.message); }
+    try { stepFacts(trustedFile, require("js-yaml").load(trusted)); } catch (e) { throw new Error(`cannot parse .github/workflows/${trustedFile}: ` + e.message); }
   }
 
   // ── The local gate (npm run verify) and the npm scripts it relies on ──
@@ -295,6 +301,10 @@ export function inventory(dir) {
     "tests/protection/check.mjs": null,
     "tests/faults/fault-check.mjs": null,
     "tests/faults/copy-git.mjs": null,
+    // Change control (Phase 6): the seal verifier and the owner's trust root.
+    "scripts/seal.mjs": null,
+    "scripts/trusted-checks.mjs": null,
+    "trust/allowed_signers.json": null,
   };
   for (const [f, cut] of Object.entries(tooling)) {
     const src = read(f);
@@ -304,6 +314,10 @@ export function inventory(dir) {
   // ── Fault-injection list (P1.2): removing a fault lowers what is re-proven ──
   const faults = read("tests/faults/faults.mjs");
   if (faults) fact("faults.ids", [...faults.matchAll(/\bid:\s*"([\w-]+)"/g)].map((m) => m[1]));
+  // Faults allowed not to be caught (knownEscape) or not run on some
+  // platforms (onlyOn): adding one lowers what is re-proven, so it is a
+  // weakening that needs a recorded reason (found on PR #5, 12 Dec 2026).
+  if (faults) fact("faults.exceptions", faultExceptions(faults));
 
   // ── Secret-scan allowlist ──
   const sec = read("tests/protection/secret-allowlist.json");
@@ -329,6 +343,22 @@ export const RISKY_ADDED_LINE = new RegExp([
   String.raw`^(?:assert|expect|test)\s*=`,
   String.raw`^import\b.*\b(?:assert|expect|test)\b.*from\s+["'](?!node:assert\/strict["']|@playwright\/test["']|\.\/helpers\.mjs["'])`,
 ].join("|"));
+
+// Every exception marked on a fault in tests/faults/faults.mjs, as
+// "<id> knownEscape" or "<id> onlyOn <platform>". A fault starts at
+// `{ id: "…"` and runs to the next one; a marker that isn't a plain string
+// (e.g. a variable) is still recorded, as "?".
+export function faultExceptions(text) {
+  const starts = [...text.matchAll(/\{\s*id:\s*"([\w-]+)"/g)];
+  const out = [];
+  starts.forEach((m, i) => {
+    const body = text.slice(m.index, i + 1 < starts.length ? starts[i + 1].index : text.length);
+    for (const e of body.matchAll(/\b(knownEscape|onlyOn)\s*:\s*(?:"([^"]*)")?/g)) {
+      out.push(e[1] === "onlyOn" ? `${m[1]} onlyOn ${e[2] ?? "?"}` : `${m[1]} knownEscape`);
+    }
+  });
+  return out;
+}
 
 // What counts as weaker, per fact. Returns a list of { key, what } for every
 // weakening from `base` to `cur`, and { key, what } for strengthenings.
@@ -366,7 +396,7 @@ export function compare(base, cur) {
       continue;
     }
     // Sets where an addition is weaker
-    if (["coverage.exceptions", "coverage.frontend-not-measured", "contract.not-contracted", "migrations.reviewedDataChanges", "secrets.allowlist"].includes(kind)) {
+    if (["coverage.exceptions", "coverage.frontend-not-measured", "contract.not-contracted", "migrations.reviewedDataChanges", "secrets.allowlist", "faults.exceptions"].includes(kind)) {
       const { added, removed } = setDiff(b, c || []);
       for (const x of added) W(key, `added "${x}"`);
       for (const x of removed) S(key, `removed "${x}"`);

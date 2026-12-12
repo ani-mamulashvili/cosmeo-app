@@ -16,7 +16,9 @@
 //      check they are byte-identical to the pristine copy again.
 // Results: coverage/faults/results.json and results.md (git-ignored).
 // Exit 1 if any fault escapes (except ones marked knownEscape), a control
-// run fails, or a fault no longer applies to the code.
+// run fails, or a fault no longer applies to the code. A fault marked
+// onlyOn another platform is applied and restored, but its detector isn't
+// run; it is counted on its own line, never as detected.
 //
 // What it does NOT measure: the share of all possible bugs that would be
 // caught. It re-proves that these specific, realistic faults are caught.
@@ -134,11 +136,15 @@ const DETECTORS = {
   "frontend-lib": () => worker("frontend-lib.test.mjs"),
   "frontend-app": () => worker("frontend-app.test.mjs"),
   leaks: () => worker("leaks.test.mjs"),
+  seal: () => worker("seal.test.mjs"),
+  audit: () => worker("enforcement-audit.test.mjs"),
+  // The copy has no git history: the history comes from this checkout, the files from the copy.
+  "seal-history": () => [process.execPath, [path.join(COPY, "tests/worker/seal-history.test.mjs")], 600_000, { SEAL_HISTORY_REPO: REPO }],
   community: () => worker("community.test.mjs"),
   migrations: () => worker("migrations.test.mjs"),
   registry: () => worker("regression-registry.test.mjs"),
   protection: () => [process.execPath, [path.join(COPY, "tests/protection/check.mjs"), "--base-dir", PRISTINE, "--current-dir", COPY], 120_000],
-  // As .github/workflows/protection.yml: the reference's own checker judges the copy.
+  // As .github/workflows/trusted-checks.yml: the reference's own checker judges the copy.
   trusted: () => [process.execPath, [path.join(PRISTINE, "tests/protection/check.mjs"), "--base-dir", PRISTINE, "--current-dir", COPY, "--nested"], 120_000],
   secrets: () => [process.execPath, [path.join(COPY, "scripts/secret-scan.mjs"), "--dir", COPY], 60_000],
 };
@@ -153,7 +159,9 @@ function runDetector(name) {
     env = { ...env, E2E_PORT: "8841" };
   } else {
     if (!DETECTORS[name]) throw new Error(`unknown detector ${name}`);
-    [cmd, cmdArgs, timeout] = DETECTORS[name]();
+    let extraEnv;
+    [cmd, cmdArgs, timeout, extraEnv] = DETECTORS[name]();
+    if (extraEnv) env = { ...env, ...extraEnv };
   }
   const t0 = Date.now();
   const r = spawnSync(cmd, cmdArgs, { cwd: COPY, env, encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
@@ -177,11 +185,27 @@ for (const fault of selected) {
   const rec = { id: fault.id, category: fault.category, what: fault.what, knownEscape: fault.knownEscape || null, detectors: [], status: "" };
   process.stdout.write(`\n[${results.length + 1}/${selected.length}] ${fault.id}: ${fault.what}\n`);
   try {
+    // onlyOn: the fault's only detector can run on this platform alone (e.g.
+    // the owner's Windows signing preflight). Elsewhere it is still applied,
+    // so a stale anchor fails here too, and reported as not applicable: never
+    // as detected. Adding onlyOn is a weakening (protection check:
+    // faults.exceptions).
+    if (fault.onlyOn !== undefined && (!["win32", "linux", "darwin"].includes(fault.onlyOn) || typeof fault.onlyOnWhy !== "string" || !fault.onlyOnWhy.trim())) {
+      throw new Error(`onlyOn must be win32, linux or darwin, with a reason in onlyOnWhy (got ${JSON.stringify(fault.onlyOn)})`);
+    }
     fault.apply(helpers);
   } catch (e) {
     rec.status = "NOT APPLIED"; rec.error = e.message; results.push(rec);
     console.log(`  NOT APPLIED: ${e.message}`);
     try { restore(); } catch (e2) { console.log("  " + e2.message); }
+    continue;
+  }
+  if (fault.onlyOn && fault.onlyOn !== process.platform) {
+    restore();
+    rec.status = "not applicable on this platform";
+    rec.onlyOn = fault.onlyOn;
+    console.log(`  not applicable on ${process.platform} (applied and restored; its detector runs only on ${fault.onlyOn}): ${fault.onlyOnWhy}`);
+    results.push(rec);
     continue;
   }
   for (const [d, expect] of fault.detect) {
@@ -207,11 +231,12 @@ for (const fault of selected) {
 
 // ── report ───────────────────────────────────────────────────────────────────
 const count = (s) => results.filter((r) => r.status === s).length;
-const detected = count("detected"), known = count("escaped (known limitation)"), escaped = count("ESCAPED"), notApplied = count("NOT APPLIED");
+const detected = count("detected"), known = count("escaped (known limitation)"), escaped = count("ESCAPED"), notApplied = count("NOT APPLIED"), elsewhere = count("not applicable on this platform");
 const controlFailed = Object.entries(control).filter(([, ok]) => !ok).map(([d]) => d);
 const lines = [
   `# Fault-injection results (${new Date().toISOString().slice(0, 16)}Z)`, "",
   `${selected.length} faults: **${detected} detected**, ${known} escaped as known limitations, ${escaped} escaped unexpectedly, ${notApplied} could not be applied.`,
+  ...(elsewhere ? [`${elsewhere} not applicable on ${process.platform} (onlyOn another platform; applied and restored, detector not run here): ${results.filter((r) => r.status === "not applicable on this platform").map((r) => `${r.id} (${r.onlyOn})`).join(", ")}.`] : []),
   controlFailed.length ? `Control run FAILED for: ${controlFailed.join(", ")}` : "Control run: every safeguard passed on the unchanged copy.", "",
   "| Fault | Category | Result | Caught by |", "|---|---|---|---|",
   ...results.map((r) => `| ${r.id} | ${r.category} | ${r.status} | ${r.detectors.filter((d) => d.result === "caught").map((d) => d.detector).join(", ") || "—"} |`),
