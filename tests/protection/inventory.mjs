@@ -46,7 +46,7 @@ export const countExpects = (src) => (stripComments(src).match(/\bexpect(?:\.sof
 export const countSkips = (src) => (stripComments(src).match(/\b(?:test|describe)(?:\.describe)?\.(?:skip|fixme|only)\s*\(/g) || []).length;
 
 // Symbolic links are refused, never followed. The trusted pull-request check
-// (.github/workflows/protection.yml) reads an UNTRUSTED tree: a link there
+// (.github/workflows/trusted-checks.yml) reads an UNTRUSTED tree: a link there
 // could point at files outside it (e.g. a git config holding a token) and
 // get their lines printed. Any path that resolves somewhere else than where
 // it is in the tree stops the check, without reading or printing the target.
@@ -240,11 +240,17 @@ export function inventory(dir) {
     stepFacts("ci.yml", wf);
   }
 
-  // The trusted pull-request checker (runs from the base branch).
-  const trusted = read(".github/workflows/protection.yml") || "";
-  fact("ci.trusted-checker", /pull_request_target:/.test(trusted) && /check\.mjs --base-dir \. --current-dir \.\.\/pr/.test(trusted) && /base\.sha/.test(trusted) ? "on" : "off");
+  // The trusted pull-request checker (Phase 6.2: workflow_run from the default
+  // branch, running the base branch's checker; it was protection.yml on
+  // pull_request_target before GitHub blocked that event in public repositories).
+  const trustedFile = read(".github/workflows/trusted-checks.yml") !== null ? "trusted-checks.yml" : "protection.yml";
+  const trusted = read(`.github/workflows/${trustedFile}`) || "";
+  const trustedOn = trustedFile === "trusted-checks.yml"
+    ? /workflow_run:/.test(trusted) && /check\.mjs --base-dir \. --current-dir \.\.\/pr/.test(trusted) && /base_sha/.test(trusted) && /trusted-checks\.mjs lint/.test(trusted)
+    : /pull_request_target:/.test(trusted) && /check\.mjs --base-dir \. --current-dir \.\.\/pr/.test(trusted) && /base\.sha/.test(trusted);
+  fact("ci.trusted-checker", trustedOn ? "on" : "off");
   if (trusted) {
-    try { stepFacts("protection.yml", require("js-yaml").load(trusted)); } catch (e) { throw new Error("cannot parse .github/workflows/protection.yml: " + e.message); }
+    try { stepFacts(trustedFile, require("js-yaml").load(trusted)); } catch (e) { throw new Error(`cannot parse .github/workflows/${trustedFile}: ` + e.message); }
   }
 
   // ── The local gate (npm run verify) and the npm scripts it relies on ──
@@ -297,6 +303,7 @@ export function inventory(dir) {
     "tests/faults/copy-git.mjs": null,
     // Change control (Phase 6): the seal verifier and the owner's trust root.
     "scripts/seal.mjs": null,
+    "scripts/trusted-checks.mjs": null,
     "trust/allowed_signers.json": null,
   };
   for (const [f, cut] of Object.entries(tooling)) {

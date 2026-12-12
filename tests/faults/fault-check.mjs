@@ -139,7 +139,7 @@ const DETECTORS = {
   migrations: () => worker("migrations.test.mjs"),
   registry: () => worker("regression-registry.test.mjs"),
   protection: () => [process.execPath, [path.join(COPY, "tests/protection/check.mjs"), "--base-dir", PRISTINE, "--current-dir", COPY], 120_000],
-  // As .github/workflows/protection.yml: the reference's own checker judges the copy.
+  // As .github/workflows/trusted-checks.yml: the reference's own checker judges the copy.
   trusted: () => [process.execPath, [path.join(PRISTINE, "tests/protection/check.mjs"), "--base-dir", PRISTINE, "--current-dir", COPY, "--nested"], 120_000],
   secrets: () => [process.execPath, [path.join(COPY, "scripts/secret-scan.mjs"), "--dir", COPY], 60_000],
 };

@@ -1,14 +1,20 @@
-// Cryptographic change control (Phase 6 / 6.1, docs/CHANGE_CONTROL.md).
+// Cryptographic change control (Phase 6 / 6.1 / 6.2, docs/CHANGE_CONTROL.md).
 //
 // A SEAL is the owner's OpenSSH signature over a short STATEMENT that names
 // the exact commit the owner reviewed, the SHA-256 manifest of its files, and
 // the SHA-256 of its trust root:
 //
-//     cosmeo-seal-v2
+//     cosmeo-seal-v3
 //     commit: <the reviewed commit>
 //     manifest-sha256: <SHA-256 of trust/manifest.json, which lists every tracked file's SHA-256>
 //     trust-root-sha256: <SHA-256 of trust/allowed_signers.json>
 //     trust-root-change: none | bootstrap | rotation from <old> | recovery from <old>
+//     workflows: unchanged | changed <SHA-256 of the .github/ files>
+//
+// The last line makes any change to .github/ (the CI and trusted workflows)
+// something the owner signs explicitly. The sealed commit must CONTAIN the
+// trusted reference (be a descendant of it): an older sealed state can't be
+// promoted again (no rollback).
 //
 // The owner signs it with the operating system's ssh-keygen (never with code
 // from this repository), so this file never sees a private key or a
@@ -41,7 +47,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const FORMAT = "cosmeo-seal-v1"; // the manifest's format
-export const STATEMENT_FORMAT = "cosmeo-seal-v2";
+export const STATEMENT_FORMAT = "cosmeo-seal-v3";
 export const SIGNERS_FORMAT = "cosmeo-seal-signers-v2";
 export const NAMESPACE = "cosmeo-seal"; // ssh-keygen -n
 export const MANIFEST_PATH = "trust/manifest.json";
@@ -117,6 +123,14 @@ export function parseManifest(buf) {
 }
 
 export const manifestDigest = (manifest) => sha256(canonicalBytes(manifest));
+
+/** SHA-256 over the paths and contents of every file under .github/ (the workflows). */
+export function workflowsDigest(files) {
+  const lines = [...files.keys()].filter((p) => p.startsWith(".github/")).sort().map((p) => `${p}\t${contentHash(files.get(p))}\n`);
+  return sha256(Buffer.from(lines.join(""), "utf8"));
+}
+/** The workflows line for files, judged against the reference's .github/ digest. */
+export const workflowsLine = (files, refWorkflows) => { const d = workflowsDigest(files); return d === refWorkflows ? "unchanged" : `changed ${d}`; };
 
 /** Lists every difference between files (Map path → Buffer) and the manifest. */
 export function differences(files, manifest) {
@@ -225,8 +239,8 @@ export function signerEntry(publicKeyLine, name) {
 // ── statements ───────────────────────────────────────────────────────────────
 
 /** Builds the exact statement text the owner signs. */
-export function buildStatement({ commit, digest, rootSha, change }) {
-  return `${STATEMENT_FORMAT}\ncommit: ${commit}\nmanifest-sha256: ${digest}\ntrust-root-sha256: ${rootSha}\ntrust-root-change: ${change}\n`;
+export function buildStatement({ commit, digest, rootSha, change, workflows }) {
+  return `${STATEMENT_FORMAT}\ncommit: ${commit}\nmanifest-sha256: ${digest}\ntrust-root-sha256: ${rootSha}\ntrust-root-change: ${change}\nworkflows: ${workflows}\n`;
 }
 
 /** Reads the commit a statement names (the rest is checked by rebuilding it exactly). */
@@ -244,10 +258,13 @@ export function statementCommit(buf) {
  *   files      Map(path → Buffer) of the commit being judged
  *   refRoot    raw trust root of the TRUSTED REFERENCE (null = it has none)
  *   pin        the owner's pinned key fingerprint from the trusted context ("" / null = none)
- *   bindCommit (commit) → throws unless the judged commit is that commit plus only the seal files
+ *   refWorkflows SHA-256 of the reference's .github/ files (workflowsDigest)
+ *   bindCommit (commit) → throws unless the judged commit is that commit plus only the seal
+ *              files, AND that commit contains the trusted reference (no rollback)
  * Returns { status: "verified" | "bootstrap" | "not-enforced", ... }.
  */
-export function verifySeal({ files, refRoot, pin, bootstrapOk = false, bindCommit, head }) {
+export function verifySeal({ files, refRoot, refWorkflows, pin, bootstrapOk = false, bindCommit, head }) {
+  if (typeof refWorkflows !== "string" || !/^[0-9a-f]{64}$/.test(refWorkflows)) throw new SealError("internal: the reference's workflows digest is missing");
   if (pin && !PIN_RE.test(pin)) throw new SealError(`the pinned owner key ${JSON.stringify(pin)} is not an OpenSSH SHA256 fingerprint`);
   const targetRootBuf = files.get(SIGNERS_PATH) || null;
   const ref = refRoot ? parseSigners(refRoot, "reference") : null;
@@ -275,9 +292,10 @@ export function verifySeal({ files, refRoot, pin, bootstrapOk = false, bindCommi
     throw new SealError(`${n} file(s) don't match ${MANIFEST_PATH}:${show("changed", d.changed)}${show("missing", d.missing)}${show("not in the manifest", d.extra)}`);
   }
   const digest = manifestDigest(manifest);
+  const workflows = workflowsLine(files, refWorkflows);
   const unsigned = (why) => {
     const change = Object.keys(allowed)[0];
-    const example = buildStatement({ commit: head || "<this commit>", digest, rootSha: target.sha, change });
+    const example = buildStatement({ commit: head || "<this commit>", digest, rootSha: target.sha, change, workflows });
     return new SealError(`${why}\nTo seal commit ${head || "<this commit>"}, the owner signs exactly this statement (ssh-keygen -Y sign -n ${NAMESPACE}):\n${example}`);
   };
 
@@ -290,7 +308,7 @@ export function verifySeal({ files, refRoot, pin, bootstrapOk = false, bindCommi
     const want = Object.keys(allowed).map((c) => `"trust-root-change: ${c}"`).join(" or ");
     throw new SealError(`${STATEMENT_PATH} says "trust-root-change: ${change}", but this change needs ${want} (the trust root ${ref ? (target.sha === ref.sha ? "is unchanged" : "changes") : "is new"})`);
   }
-  const expected = buildStatement({ commit, digest, rootSha: target.sha, change });
+  const expected = buildStatement({ commit, digest, rootSha: target.sha, change, workflows });
   if (text !== expected) {
     const a = text.split("\n"), b = expected.split("\n");
     const i = b.findIndex((line, k) => a[k] !== line);
@@ -312,7 +330,7 @@ export function verifySeal({ files, refRoot, pin, bootstrapOk = false, bindCommi
   }
   if (typeof bindCommit !== "function") throw new SealError("internal: no commit binding");
   bindCommit(commit);
-  return { status: change === "bootstrap" ? "bootstrap" : "verified", change, commit, signer: signer.name, fingerprint: fp, digest, files: Object.keys(manifest.files).length };
+  return { status: change === "bootstrap" ? "bootstrap" : "verified", change, workflows, commit, signer: signer.name, fingerprint: fp, digest, files: Object.keys(manifest.files).length };
 }
 
 // ── reading trees (never through links) ──────────────────────────────────────
@@ -367,12 +385,19 @@ export function filesOfDir(dir) {
 
 /**
  * The judged commit must be the sealed commit itself, or that commit plus
- * ONLY the statement and its signature (the owner adds them on top).
+ * ONLY the statement and its signature (the owner adds them on top). And the
+ * sealed commit must contain the trusted reference: an older sealed state
+ * (not a descendant of the reference) can't be promoted again.
  */
-export function commitBinding(repo, head) {
+export function commitBinding(repo, head, reference) {
+  if (!/^[0-9a-f]{40}$/.test(String(reference || ""))) throw new SealError("internal: no trusted reference commit for the commit binding");
   return (commit) => {
     let c;
     try { c = git(repo, ["rev-parse", "--verify", `${commit}^{commit}`]).toString().trim(); } catch { throw new SealError(`the statement names commit ${commit.slice(0, 12)}, which isn't in this history`); }
+    const hasRef = spawnSync("git", ["cat-file", "-e", `${reference}^{commit}`], { cwd: repo });
+    if (hasRef.status !== 0) throw new SealError(`the trusted reference ${reference.slice(0, 12)} isn't in this history: bring the change up to date with its base, then re-seal`);
+    const fresh = spawnSync("git", ["merge-base", "--is-ancestor", reference, c], { cwd: repo });
+    if (fresh.status !== 0) throw new SealError(`the sealed commit ${c.slice(0, 12)} does not contain the trusted reference ${reference.slice(0, 12)}: an older sealed state can't be promoted again (rollback refused). Bring it up to date and re-seal.`);
     if (c === head) return;
     const anc = spawnSync("git", ["merge-base", "--is-ancestor", c, head], { cwd: repo });
     if (anc.status !== 0) throw new SealError(`the statement names commit ${c.slice(0, 12)}, which is not an ancestor of ${head.slice(0, 12)}`);
@@ -391,7 +416,6 @@ export function referenceCommit(repo, rev) {
   if (!onRemote) throw new SealError(`reference ${sha.slice(0, 7)} is not on any remote branch, so it can't be a trusted reference (a local commit could judge itself)`);
   return sha;
 }
-const fileAt = (repo, sha, p) => { try { return git(repo, ["show", `${sha}:${p}`]); } catch { return null; } };
 
 // ── command line ─────────────────────────────────────────────────────────────
 
@@ -419,7 +443,7 @@ function report(result, label) {
     console.log(`Seal: NOT ENFORCED for ${label}: the reference has no trust root yet and no owner key is pinned. See docs/CHANGE_CONTROL.md, "Activation".`);
     return;
   }
-  const how = result.status === "bootstrap" ? "BOOTSTRAP (the trust root is added, signed by the owner's pinned key)" : `verified (trust-root-change: ${result.change})`;
+  const how = result.status === "bootstrap" ? "BOOTSTRAP (the trust root is added, signed by the owner's pinned key)" : `verified (trust-root-change: ${result.change}; workflows: ${result.workflows.split(" ")[0]})`;
   console.log(`Seal ${how}: ${label}, sealed commit ${result.commit.slice(0, 12)}, ${result.files} files match the manifest ${result.digest.slice(0, 12)}…, signed by ${result.signer} (${result.fingerprint}).`);
 }
 
@@ -427,19 +451,20 @@ async function main() {
   const cmd = process.argv[2];
   if (cmd === "verify" || cmd === "statement") {
     const pin = (arg("--pin") || "").trim() || null;
-    let refRoot, refSource, label;
+    let refRoot, refSource, refSha, refFiles, label;
     if (arg("--reference-dir")) {
-      const rdir = path.resolve(arg("--reference-dir"));
-      const p = path.join(rdir, SIGNERS_PATH);
-      refRoot = fs.existsSync(p) ? fs.readFileSync(p) : null;
-      const sp = path.join(rdir, "scripts/seal.mjs");
-      refSource = fs.existsSync(sp) ? fs.readFileSync(sp) : null;
+      // The trusted checkout of the base: read from its git objects, not its working files.
+      const rrepo = toplevel(path.resolve(arg("--reference-dir"))) || die(`${arg("--reference-dir")} is not a git checkout (the trusted reference must be one)`, 2);
+      const r = filesOfCommit(rrepo, "HEAD");
+      refSha = r.sha; refFiles = r.files;
     } else if (arg("--reference")) {
       const repo = toplevel(process.cwd()) || die("not inside a git repository", 2);
-      const sha = referenceCommit(repo, arg("--reference"));
-      refRoot = fileAt(repo, sha, SIGNERS_PATH);
-      refSource = fileAt(repo, sha, "scripts/seal.mjs");
+      refSha = referenceCommit(repo, arg("--reference"));
+      refFiles = filesOfCommit(repo, refSha).files;
     } else die(`${cmd} needs --reference <rev> or --reference-dir <dir>`, 2);
+    refRoot = refFiles.get(SIGNERS_PATH) || null;
+    refSource = refFiles.get("scripts/seal.mjs") || null;
+    const refWorkflows = workflowsDigest(refFiles);
     let repo, rev;
     if (arg("--commit")) { repo = toplevel(process.cwd()) || die("not inside a git repository", 2); rev = arg("--commit"); }
     else if (arg("--repo-dir")) { repo = toplevel(path.resolve(arg("--repo-dir"))) || die(`${arg("--repo-dir")} is not a git checkout`, 2); rev = "HEAD"; }
@@ -455,10 +480,10 @@ async function main() {
       const ref = refRoot ? parseSigners(refRoot, "reference") : null;
       const change = !ref ? "bootstrap" : target.sha === ref.sha ? "none" : `${has("--recovery") ? "recovery" : "rotation"} from ${ref.sha}`;
       const digest = manifestDigest(parseManifest(files.get(MANIFEST_PATH) || null));
-      process.stdout.write(buildStatement({ commit: c.sha, digest, rootSha: target.sha, change }));
+      process.stdout.write(buildStatement({ commit: c.sha, digest, rootSha: target.sha, change, workflows: workflowsLine(files, refWorkflows) }));
       return;
     }
-    report(verifySeal({ files: c.files, refRoot, pin, bootstrapOk: has("--bootstrap-ok"), bindCommit: commitBinding(repo, c.sha), head: c.sha }), label);
+    report(verifySeal({ files: c.files, refRoot, refWorkflows, pin, bootstrapOk: has("--bootstrap-ok"), bindCommit: commitBinding(repo, c.sha, refSha), head: c.sha }), label);
     runReferenceCopy(refSource);
     return;
   }

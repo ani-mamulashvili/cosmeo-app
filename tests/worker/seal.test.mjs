@@ -1,4 +1,4 @@
-// Cryptographic change control (Phase 6 / 6.1, docs/CHANGE_CONTROL.md):
+// Cryptographic change control (Phase 6 / 6.1 / 6.2, docs/CHANGE_CONTROL.md):
 // adversarial tests for scripts/seal.mjs and the owner's signing preflight.
 // Every attack test tampers with something and expects the seal to FAIL
 // CLOSED; the legitimate paths (bootstrap, rotation, recovery, everyday work)
@@ -8,8 +8,15 @@
 //   R1–R8   the trust root can't disappear or be replaced; rotation and recovery
 //   K1–K6   the signing tool: the repo's code never touches a key; the owner's preflight
 //   E1–E11  the command line and the trusted workflow, on throw-away git repositories
+//   S15–S18 (6.2) refusals restored: bad manifest hash, manifest not JSON or
+//           unknown format, trust root not JSON
+//   D1–D5   (6.2) no rollback: the sealed commit must contain the trusted reference
+//   W1–W3   (6.2) workflow changes are declared in the signed statement
+//   T1–T9   (6.2) the trusted workflow (workflow_run): lint against spoofing, the
+//           status decision, the GitHub API calls, pinned actions
 // Local only: temporary folders, throw-away keys, no network, no real key.
-import { spawnSync, execFileSync } from "node:child_process";
+import { spawnSync, execFileSync, execFile } from "node:child_process";
+import http from "node:http";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import path from "node:path";
@@ -56,19 +63,20 @@ const baseFiles = (root = ROOT) => new Map([
   ["docs/x.md", Buffer.from("hello\n")],
   ...(root ? [[S.SIGNERS_PATH, root]] : []),
 ]);
+const REF_WF = S.workflowsDigest(baseFiles()); // the reference's .github/ (none in these fixtures)
 /** Seals files like the owner does: manifest + statement + ssh signature. */
-function seal(files, { signer = owner, change = "none", commit = COMMIT } = {}) {
+function seal(files, { signer = owner, change = "none", commit = COMMIT, refWorkflows = REF_WF } = {}) {
   const out = new Map(files);
   const m = S.buildManifest(out);
   out.set(S.MANIFEST_PATH, S.canonicalBytes(m));
   const rootSha = out.get(S.SIGNERS_PATH) ? sha256(out.get(S.SIGNERS_PATH)) : "none";
-  const statement = S.buildStatement({ commit, digest: S.manifestDigest(m), rootSha, change });
+  const statement = S.buildStatement({ commit, digest: S.manifestDigest(m), rootSha, change, workflows: S.workflowsLine(out, refWorkflows) });
   out.set(S.STATEMENT_PATH, Buffer.from(statement));
   if (signer) out.set(S.SIG_PATH, Buffer.from(sshSign(statement, signer)));
   return out;
 }
 const bindTo = (expected) => (c) => { if (c !== expected) throw new S.SealError(`bound to ${c}, not ${expected}`); };
-const verify = (files, { refRoot = ROOT, pin = null, bootstrapOk = false } = {}) => S.verifySeal({ files, refRoot, pin, bootstrapOk, bindCommit: bindTo(COMMIT), head: COMMIT });
+const verify = (files, { refRoot = ROOT, pin = null, bootstrapOk = false, refWorkflows = REF_WF } = {}) => S.verifySeal({ files, refRoot, refWorkflows, pin, bootstrapOk, bindCommit: bindTo(COMMIT), head: COMMIT });
 
 // ── S: files, manifests, statements, signatures ──
 await test("S1 an untouched sealed tree verifies (trust-root-change: none), signed by a reference key", () => {
@@ -84,7 +92,9 @@ await test("S2 a file changed after sealing is refused, by name", () => {
 });
 await test("S3 a file replaced by different content of the same size is refused", () => {
   const f = seal(baseFiles());
-  f.set("worker/index.js", Buffer.from("export default [];\n"));
+  const replacement = Buffer.from("export default [];\n");
+  assert.equal(replacement.length, f.get("worker/index.js").length, "same size as the sealed file");
+  f.set("worker/index.js", replacement);
   refuses(() => verify(f), /changed \(1\): worker\/index\.js/);
 });
 await test("S4 an omitted file is refused, by name", () => {
@@ -108,14 +118,14 @@ await test("S7 manifest AND statement rewritten without the owner's key: the sig
   f.set("src/app.js", Buffer.from("evil\n"));
   const m = S.buildManifest(f);
   f.set(S.MANIFEST_PATH, S.canonicalBytes(m));
-  f.set(S.STATEMENT_PATH, Buffer.from(S.buildStatement({ commit: COMMIT, digest: S.manifestDigest(m), rootSha: sha256(ROOT), change: "none" })));
+  f.set(S.STATEMENT_PATH, Buffer.from(S.buildStatement({ commit: COMMIT, digest: S.manifestDigest(m), rootSha: sha256(ROOT), change: "none", workflows: "unchanged" })));
   refuses(() => verify(f), /signature does not verify/);
 });
 await test("S8 a missing manifest, statement or signature is refused; an unsigned change shows the exact statement to sign", () => {
   const a = seal(baseFiles()); a.delete(S.MANIFEST_PATH);
   refuses(() => verify(a), /no trust\/manifest\.json/);
   const b = seal(baseFiles()); b.delete(S.STATEMENT_PATH);
-  refuses(() => verify(b), /no trust\/seal-statement\.txt[\s\S]*the owner signs exactly this statement[\s\S]*cosmeo-seal-v2\ncommit: c{40}\nmanifest-sha256: [0-9a-f]{64}\ntrust-root-sha256: [0-9a-f]{64}\ntrust-root-change: none/);
+  refuses(() => verify(b), /no trust\/seal-statement\.txt[\s\S]*the owner signs exactly this statement[\s\S]*cosmeo-seal-v3\ncommit: c{40}\nmanifest-sha256: [0-9a-f]{64}\ntrust-root-sha256: [0-9a-f]{64}\ntrust-root-change: none\nworkflows: unchanged/);
   const c = seal(baseFiles()); c.delete(S.SIG_PATH);
   refuses(() => verify(c), /no trust\/seal-statement\.txt\.sig/);
 });
@@ -244,7 +254,7 @@ await test("K1 the repository's tool has no path to a private key or passphrase:
 });
 await test("K2 a lying statement helper can't get wrong content accepted: another commit, another manifest or a hidden trust-root change all fail", () => {
   const f = seal(baseFiles());
-  refuses(() => S.verifySeal({ files: f, refRoot: ROOT, bindCommit: bindTo("d".repeat(40)), head: "d".repeat(40) }), /bound to c{40}/);
+  refuses(() => S.verifySeal({ files: f, refRoot: ROOT, refWorkflows: REF_WF, bindCommit: bindTo("d".repeat(40)), head: "d".repeat(40) }), /bound to c{40}/);
   const g = seal(baseFiles());
   const st = g.get(S.STATEMENT_PATH).toString().replace(/manifest-sha256: [0-9a-f]{64}/, `manifest-sha256: ${"1".repeat(64)}`);
   g.set(S.STATEMENT_PATH, Buffer.from(st)); g.set(S.SIG_PATH, Buffer.from(sshSign(st, owner)));
@@ -262,7 +272,7 @@ await test("K3 interoperability: a statement signed by the operating system's ss
   const files = baseFiles(root);
   const m = S.buildManifest(files);
   files.set(S.MANIFEST_PATH, S.canonicalBytes(m));
-  const statement = S.buildStatement({ commit: COMMIT, digest: S.manifestDigest(m), rootSha: sha256(root), change: "none" });
+  const statement = S.buildStatement({ commit: COMMIT, digest: S.manifestDigest(m), rootSha: sha256(root), change: "none", workflows: "unchanged" });
   const stFile = path.join(dir, "statement.txt");
   fs.writeFileSync(stFile, statement);
   for (const [ns, expectOk] of [[S.NAMESPACE, true], ["git", false]]) {
@@ -360,13 +370,21 @@ function sealedChange(repo, { signer = owner, edit = () => write(path.join(repo,
   return { c, h: git(repo, "rev-parse", "HEAD"), statement: st.stdout };
 }
 const verifyCli = (repo, extra = []) => run(repo, ["verify", "--reference", "origin/main", "--commit", "HEAD", ...extra]);
+/** An attacker's copy of the verifier that accepts everything. Asserts the gutting really happened. */
+const GUT_FROM = "export function verifySeal({ files, refRoot, refWorkflows, pin, bootstrapOk = false, bindCommit, head }) {";
+function gutVerifier(file) {
+  const src = fs.readFileSync(file, "utf8");
+  assert.ok(src.includes(GUT_FROM), "the gutting anchor exists in scripts/seal.mjs (update this test if verifySeal's signature changed)");
+  write(file, src.replace(GUT_FROM, "export function verifySeal() { return { status: \"verified\", change: \"none\", workflows: \"unchanged\", commit: \"0\".repeat(40), signer: \"x\", fingerprint: \"x\", digest: \"0\".repeat(12), files: 0 };\n}\nexport function unused({ files, refRoot, refWorkflows, pin, bootstrapOk = false, bindCommit, head }) {"));
+  assert.ok(!fs.readFileSync(file, "utf8").includes(GUT_FROM), "the verifier copy is gutted");
+}
 
 await test("E1 the command line verifies an owner-sealed change: statement from the helper, signed, committed on top of the reviewed commit", () => {
   const repo = makeRepo("e1");
   const { c } = sealedChange(repo);
   const r = verifyCli(repo);
   assert.equal(r.status, 0, out(r));
-  assert.match(out(r), new RegExp(`Seal verified \\(trust-root-change: none\\): commit [0-9a-f]{7}, sealed commit ${c.slice(0, 12)}`));
+  assert.match(out(r), new RegExp(`Seal verified \\(trust-root-change: none; workflows: unchanged\\): commit [0-9a-f]{7}, sealed commit ${c.slice(0, 12)}`));
 });
 await test("E2 a commit on top of the seal that changes anything but the seal files is refused (the seal names the reviewed commit)", () => {
   const repo = makeRepo("e2");
@@ -398,10 +416,7 @@ await test("E4 a reference that isn't on a remote branch is refused: a local com
 });
 await test("E5 a change that guts the verifier and signs with another key is refused by the reference's own verifier", () => {
   const repo = makeRepo("e5");
-  sealedChange(repo, { signer: agent, edit: () => {
-    const p = path.join(repo, "scripts/seal.mjs");
-    write(p, fs.readFileSync(p, "utf8").replace("export function verifySeal({ files, refRoot, pin, bootstrapOk = false, bindCommit, head }) {", "export function verifySeal() { return { status: \"verified\", change: \"none\", commit: \"0\".repeat(40), signer: \"x\", fingerprint: \"x\", digest: \"0\".repeat(12), files: 0 };\n}\nexport function unused({ files, refRoot, pin, bootstrapOk = false, bindCommit, head }) {"));
-  } });
+  sealedChange(repo, { signer: agent, edit: () => gutVerifier(path.join(repo, "scripts/seal.mjs")) });
   const r = verifyCli(repo);
   assert.equal(r.status, 1, out(r));
   assert.match(out(r), /reference's own verifier refused/);
@@ -420,7 +435,7 @@ await test("E6 a symbolic link or a submodule in the judged commit is refused", 
   assert.equal(r.status, 1); assert.match(out(r), /commit refused \(only plain files can be sealed\): sub/);
 });
 // The trusted workflow, run as GitHub runs pull_request_target: the BASE's workflow file and verifier.
-const protectionStep = (dir) => yaml.load(fs.readFileSync(path.join(dir, ".github/workflows/protection.yml"), "utf8")).jobs.protection.steps.find((s) => /seal verifier/.test(s.name || ""));
+const protectionStep = (dir) => yaml.load(fs.readFileSync(path.join(dir, ".github/workflows/trusted-checks.yml"), "utf8")).jobs.trusted.steps.find((s) => /seal verifier/.test(s.name || ""));
 function trustedRun(baseDir, prDir, pin = "") {
   const step = protectionStep(baseDir);
   const script = path.join(TMP, `step-${crypto.randomBytes(4).toString("hex")}.sh`);
@@ -432,9 +447,9 @@ function trustedRun(baseDir, prDir, pin = "") {
   return spawnSync(BASH, [script], { cwd: path.join(work, "trusted"), encoding: "utf8", env: shEnv({ PIN: pin }) });
 }
 function withWorkflows(repo) {
-  for (const f of ["protection.yml", "ci.yml"]) write(path.join(repo, ".github/workflows", f), fs.readFileSync(path.join(REPO, ".github/workflows", f)));
+  for (const f of ["trusted-checks.yml", "ci.yml"]) write(path.join(repo, ".github/workflows", f), fs.readFileSync(path.join(REPO, ".github/workflows", f)));
 }
-await test("E7 trusted mode (protection.yml from the base): a sealed pull request passes; one changed after sealing fails", () => {
+await test("E7 trusted mode (the trusted workflow's seal step from the base): a sealed pull request passes; one changed after sealing fails", () => {
   const base = makeRepo("e7-base");
   withWorkflows(base); git(base, "add", "-A"); git(base, "commit", "-q", "-m", "workflows");
   const pr = path.join(TMP, "e7-pr");
@@ -448,20 +463,19 @@ await test("E7 trusted mode (protection.yml from the base): a sealed pull reques
   r = trustedRun(base, pr);
   assert.equal(r.status, 1, out(r));
 });
-await test("E8 a pull request that disables the seal in its OWN workflows can't disable the trusted verifier (GitHub runs the base's protection.yml)", () => {
+await test("E8 a pull request that disables the seal in its OWN workflows can't disable the trusted verifier (GitHub runs the default branch's trusted workflow and the base's verifier)", () => {
   const base = makeRepo("e8-base");
   withWorkflows(base); git(base, "add", "-A"); git(base, "commit", "-q", "-m", "workflows");
   const pr = path.join(TMP, "e8-pr");
   execFileSync("git", ["clone", "-q", base, pr]);
   git(pr, "update-ref", "refs/remotes/origin/main", git(base, "rev-parse", "HEAD"));
   sealedChange(pr, { signer: agent, edit: () => {
-    for (const f of ["protection.yml", "ci.yml"]) {
+    for (const f of ["trusted-checks.yml", "ci.yml"]) {
       const p = path.join(pr, ".github/workflows", f);
       write(p, fs.readFileSync(p, "utf8").replace(/node (scripts\/seal\.mjs|"\$VERIFIER") verify[^\n]*/g, "echo \"seal skipped\""));
     }
     // …and guts its own copy of the verifier, in case anything ran it.
-    const v = path.join(pr, "scripts/seal.mjs");
-    write(v, fs.readFileSync(v, "utf8").replace("export function verifySeal({ files, refRoot, pin, bootstrapOk = false, bindCommit, head }) {", "export function verifySeal() { return { status: \"verified\", change: \"none\", commit: \"0\".repeat(40), signer: \"x\", fingerprint: \"x\", digest: \"0\".repeat(12), files: 0 };\n}\nexport function unused({ files, refRoot, pin, bootstrapOk = false, bindCommit, head }) {"));
+    gutVerifier(path.join(pr, "scripts/seal.mjs"));
     write(path.join(pr, "worker/backdoor.js"), "export const x = 1;\n");
   } });
   // The pull request's own (neutered) workflow would pass…
@@ -500,12 +514,12 @@ await test("E10 legitimate owner path end to end: bootstrap with the pinned key,
   // A normal change.
   sealedChange(repo);
   r = verifyCli(repo, ["--pin", owner.fp]);
-  assert.equal(r.status, 0, out(r)); assert.match(out(r), /verified \(trust-root-change: none\)/);
+  assert.equal(r.status, 0, out(r)); assert.match(out(r), /verified \(trust-root-change: none; workflows: unchanged\)/);
   git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
   // Rotation: add owner2, signed by owner.
   sealedChange(repo, { edit: () => write(path.join(repo, S.SIGNERS_PATH), rootOf(owner, owner2)) });
   r = verifyCli(repo, ["--pin", owner.fp]);
-  assert.equal(r.status, 0, out(r)); assert.match(out(r), /verified \(trust-root-change: rotation from [0-9a-f]{64}\)/);
+  assert.equal(r.status, 0, out(r)); assert.match(out(r), /verified \(trust-root-change: rotation from [0-9a-f]{64}; workflows: unchanged\)/);
   git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
   // Remove the old key, signed by the new one.
   sealedChange(repo, { signer: owner2, edit: () => write(path.join(repo, S.SIGNERS_PATH), rootOf(owner2)) });
@@ -529,6 +543,289 @@ await test("E11 everyday work stays practical: status never fails, the manifest 
   const m = S.buildManifest(S.filesOfDir(REPO));
   assert.ok(Object.keys(m.files).length > 100);
   assert.ok(Date.now() - t0 < 15_000);
+});
+
+// ── Phase 6.2 ────────────────────────────────────────────────────────────────
+// S15–S18: refusals restored (the Phase 6.1 suite stopped testing them).
+await test("S15 a manifest entry without a valid lowercase SHA-256 is refused", () => {
+  const f = seal(baseFiles());
+  const m = JSON.parse(f.get(S.MANIFEST_PATH).toString());
+  const withHash = (h) => Buffer.from(JSON.stringify({ format: m.format, files: { ...m.files, "docs/x.md": h } }, null, 2) + "\n");
+  refuses(() => S.parseManifest(withHash("XYZ")), /docs\/x\.md has no valid SHA-256/);
+  refuses(() => S.parseManifest(withHash("A".repeat(64))), /docs\/x\.md has no valid SHA-256/);
+  refuses(() => S.parseManifest(withHash("a".repeat(63))), /docs\/x\.md has no valid SHA-256/);
+});
+await test("S16 a manifest that isn't JSON, or has an unknown format, is refused", () => {
+  const m = JSON.parse(seal(baseFiles()).get(S.MANIFEST_PATH).toString());
+  refuses(() => S.parseManifest(Buffer.from("{nope")), /is not valid JSON/);
+  refuses(() => S.parseManifest(Buffer.from(JSON.stringify({ format: "cosmeo-seal-v0", files: m.files }))), /has format "cosmeo-seal-v0", expected cosmeo-seal-v1/);
+});
+await test("S17 a trust root that isn't JSON (reference or change) is refused", () => {
+  refuses(() => verify(seal(baseFiles()), { refRoot: Buffer.from("[") }), /reference: the trust root is not valid JSON/);
+  refuses(() => verify(seal(baseFiles(Buffer.from("{"))), { refRoot: ROOT }), /this change: the trust root is not valid JSON/);
+});
+await test("S18 a verifier call without the reference's workflows digest fails closed", () => {
+  refuses(() => S.verifySeal({ files: seal(baseFiles()), refRoot: ROOT, bindCommit: bindTo(COMMIT), head: COMMIT }), /workflows digest is missing/);
+});
+
+// W1–W3: a change to .github/ is declared in the signed statement.
+const withWorkflow = (text = "name: x\n") => { const f = baseFiles(); f.set(".github/workflows/x.yml", Buffer.from(text)); return f; };
+await test("W1 a .github/ change signed as \"workflows: changed <sha>\" verifies", () => {
+  const r = verify(seal(withWorkflow()));
+  assert.equal(r.status, "verified");
+  assert.match(r.workflows, /^changed [0-9a-f]{64}$/);
+});
+await test("W2 a .github/ change hidden behind \"workflows: unchanged\" is refused", () => {
+  const f = seal(withWorkflow());
+  const st = f.get(S.STATEMENT_PATH).toString().replace(/workflows: changed [0-9a-f]{64}/, "workflows: unchanged");
+  f.set(S.STATEMENT_PATH, Buffer.from(st)); f.set(S.SIG_PATH, Buffer.from(sshSign(st, owner)));
+  refuses(() => verify(f), /line 6 is "workflows: unchanged", expected "workflows: changed [0-9a-f]{64}"/);
+});
+await test("W3 a statement claiming a workflow change that isn't there is refused", () => {
+  const f = seal(baseFiles());
+  const st = f.get(S.STATEMENT_PATH).toString().replace("workflows: unchanged", `workflows: changed ${"1".repeat(64)}`);
+  f.set(S.STATEMENT_PATH, Buffer.from(st)); f.set(S.SIG_PATH, Buffer.from(sshSign(st, owner)));
+  refuses(() => verify(f), /line 6/);
+});
+
+// D1–D5: no rollback. The sealed commit must contain the trusted reference.
+await test("D1 an older sealed state, re-presented on top of a newer reference, is refused (rollback)", () => {
+  const repo = makeRepo("d1");
+  const first = sealedChange(repo);                      // sealed state S1
+  git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  sealedChange(repo, { edit: () => write(path.join(repo, "src/app.js"), "export const a = 3; // a later fix\n") });
+  git(repo, "update-ref", "refs/remotes/origin/main", "HEAD"); // the trusted reference is now S2
+  git(repo, "checkout", "-q", "-b", "rollback");
+  git(repo, "checkout", first.h, "--", ".");             // the attacker restores S1's whole tree, seal files included
+  git(repo, "commit", "-qam", "restore an older sealed state");
+  const r = verifyCli(repo);
+  assert.equal(r.status, 1, out(r));
+  assert.match(out(r), /does not contain the trusted reference .*rollback refused/);
+});
+await test("D2 a change sealed on an older base is refused once the base moved; brought up to date and re-sealed, it verifies", () => {
+  const repo = makeRepo("d2");
+  const base0 = git(repo, "rev-parse", "HEAD");
+  const trunk = git(repo, "rev-parse", "--abbrev-ref", "HEAD");
+  git(repo, "checkout", "-q", "-b", "feature");
+  sealedChange(repo, { edit: () => write(path.join(repo, "docs/feature.md"), "feature\n") });
+  git(repo, "checkout", "-q", trunk);
+  write(path.join(repo, "README.md"), "the base moved on\n");
+  git(repo, "commit", "-qam", "base moves");
+  git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  git(repo, "checkout", "-q", "feature");
+  let r = run(repo, ["verify", "--reference", "origin/main", "--commit", "HEAD"]);
+  assert.equal(r.status, 1, out(r));
+  assert.match(out(r), /isn't in this history|does not contain the trusted reference/);
+  git(repo, "merge", "-q", "--no-edit", trunk);
+  sealedChange(repo, { edit: () => {} });
+  r = run(repo, ["verify", "--reference", "origin/main", "--commit", "HEAD"]);
+  assert.equal(r.status, 0, out(r));
+  assert.ok(base0);
+});
+await test("D3 recovery and rotation still work with the rollback rule (both build on the current reference)", () => {
+  const repo = makeRepo("d3");
+  sealedChange(repo, { signer: owner2, edit: () => write(path.join(repo, S.SIGNERS_PATH), rootOf(owner2)), extra: ["--recovery"] });
+  let r = verifyCli(repo, ["--pin", owner2.fp]);
+  assert.equal(r.status, 0, out(r)); assert.match(out(r), /trust-root-change: recovery from/);
+  git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  sealedChange(repo, { signer: owner2, edit: () => write(path.join(repo, S.SIGNERS_PATH), rootOf(owner2, owner)) });
+  r = verifyCli(repo, ["--pin", owner2.fp]);
+  assert.equal(r.status, 0, out(r)); assert.match(out(r), /trust-root-change: rotation from/);
+});
+await test("D4 a judged history that doesn't contain the trusted reference at all is refused", () => {
+  const repo = makeRepo("d4");
+  const unrelated = git(repo, "commit-tree", git(repo, "rev-parse", "HEAD^{tree}"), "-m", "unrelated root");
+  git(repo, "update-ref", "refs/remotes/origin/elsewhere", unrelated);
+  sealedChange(repo);
+  const r = run(repo, ["verify", "--reference", "origin/elsewhere", "--commit", "HEAD"]);
+  assert.equal(r.status, 1, out(r));
+  assert.match(out(r), /does not contain the trusted reference/);
+});
+await test("D5 a forward change on the current reference verifies (the rule doesn't trap ordinary work)", () => {
+  const repo = makeRepo("d5");
+  sealedChange(repo);
+  git(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
+  sealedChange(repo, { edit: () => write(path.join(repo, "docs/next.md"), "next\n") });
+  const r = verifyCli(repo);
+  assert.equal(r.status, 0, out(r));
+});
+
+// T1–T9: the trusted workflow (workflow_run) and its tools.
+const T = await import(pathToFileURL(path.join(REPO, "scripts/trusted-checks.mjs")).href);
+const TOOL = path.join(REPO, "scripts/trusted-checks.mjs");
+const REPO_WF = (f) => fs.readFileSync(path.join(REPO, ".github/workflows", f), "utf8");
+function wfDirs(name, prFiles) {
+  const base = path.join(TMP, `${name}-base`), pr = path.join(TMP, `${name}-pr`);
+  for (const d of [base, pr]) for (const f of ["ci.yml", "trusted-checks.yml"]) write(path.join(d, ".github/workflows", f), REPO_WF(f));
+  for (const [f, text] of Object.entries(prFiles)) {
+    const p = path.join(pr, ".github/workflows", f);
+    if (text === null) fs.rmSync(p, { force: true }); else write(p, text);
+  }
+  return { base, pr };
+}
+const lint = (prFiles, name = "t") => { const { base, pr } = wfDirs(name + crypto.randomBytes(3).toString("hex"), prFiles); return T.lintWorkflows(base, pr, yaml); };
+const SHA40 = "a".repeat(40);
+const spoof = (extra) => `name: Spoof\non: [pull_request]\npermissions:\n  contents: read\n${extra}jobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n`;
+await test("T1 the lint accepts unchanged workflows, a benign CI edit and a deleted workflow", () => {
+  assert.deepEqual(lint({}), []);
+  assert.deepEqual(lint({ "ci.yml": REPO_WF("ci.yml").replace("name: CI\n", "name: CI\n# a reviewed comment\n") }), []);
+  assert.deepEqual(lint({ "extra.yml": null }), []);
+});
+await test("T2 the lint refuses an added workflow that could forge the trusted status (write permissions, secrets, reserved name, privileged triggers, no permissions, unpinned actions, bad YAML)", () => {
+  const cases = [
+    [spoof("").replace("contents: read", "statuses: write"), /grants statuses: write/],
+    [spoof("").replace("    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n    permissions:\n      checks: write\n"), /job x grants checks: write/],
+    [spoof("").replace("permissions:\n  contents: read\n", "permissions: write-all\n"), /permissions: write-all/],
+    [spoof("").replace("echo hi", "echo ${{ secrets.MY_PAT }}"), /reads repository secrets/],
+    [spoof("").replace("echo hi", "echo cosmeo/trusted-checks"), /reserved status name cosmeo\/trusted-checks/],
+    [spoof("").replace("on: [pull_request]", "on: [pull_request_target]"), /triggered by pull_request_target/],
+    [spoof("").replace("on: [pull_request]", "on:\n  workflow_run:\n    workflows: [CI]"), /triggered by workflow_run/],
+    [spoof("").replace("permissions:\n  contents: read\n", ""), /declares no top-level permissions/],
+    [spoof("").replace("      - run: echo hi\n", "      - uses: actions/checkout@v4\n"), /uses actions\/checkout@v4, not pinned to a full commit SHA/],
+    ["name: [unclosed\n", /is not valid YAML/],
+  ];
+  for (const [text, re] of cases) {
+    const problems = lint({ "spoof.yml": text });
+    assert.ok(problems.some((p) => re.test(p)), `expected ${re} in: ${problems.join(" | ")}`);
+    assert.ok(problems.every((p) => p.startsWith("added .github/workflows/spoof.yml")), problems.join(" | "));
+  }
+  assert.deepEqual(lint({ "fine.yml": spoof("").replace("      - run: echo hi\n", `      - uses: actions/checkout@${SHA40}\n`) }), [], "a pinned, read-only workflow is fine");
+});
+await test("T3 the lint refuses changing the trusted workflow itself, and a linked workflow file", () => {
+  const problems = lint({ "trusted-checks.yml": REPO_WF("trusted-checks.yml") + "\n# edited\n" });
+  assert.ok(problems.some((p) => /changed .*trusted-checks\.yml: is triggered by workflow_run/.test(p)) && problems.some((p) => /grants statuses: write/.test(p)), problems.join(" | "));
+  const { base, pr } = wfDirs("t3link", {});
+  const target = path.join(TMP, "t3-outside.yml");
+  fs.writeFileSync(target, "name: outside\n");
+  let linked = true;
+  try { fs.symlinkSync(target, path.join(pr, ".github/workflows/linked.yml")); } catch { linked = false; }
+  if (linked) assert.throws(() => T.lintWorkflows(base, pr, yaml), /is a symbolic link/);
+  return linked ? "" : "symlink case not run: this account can't create file symlinks";
+});
+await test("T4 the status decision: success only if identify, lint, protection and (on promotion branches) the seal all succeeded", () => {
+  assert.equal(T.decide({ baseRef: "integration/combine", outcomes: "success success success success" }).state, "success");
+  assert.equal(T.decide({ baseRef: "feature/x", outcomes: "success success success skipped" }).state, "success");
+  for (const [baseRef, outcomes] of [
+    ["integration/combine", "success success success skipped"],
+    ["main", "success failure success success"],
+    ["main", "success success failure success"],
+    ["main", "failure skipped skipped skipped"],
+    ["main", "success success success cancelled"],
+    ["", "missing missing missing missing"],
+    ["feature/x", "success success success failure"],
+    ["main", ""],
+  ]) assert.equal(T.decide({ baseRef, outcomes }).state, "failure", `${baseRef} / ${outcomes}`);
+});
+// A local fake of the two GitHub API calls.
+async function fakeGitHub(pulls, statusCode = 201) {
+  const posted = [];
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => { body += c; });
+    req.on("end", () => {
+      if (req.method === "GET" && /^\/repos\/o\/r\/commits\/[0-9a-f]{40}\/pulls/.test(req.url)) { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(pulls)); return; }
+      if (req.method === "POST" && /^\/repos\/o\/r\/statuses\/[0-9a-f]{40}$/.test(req.url)) { posted.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(body) }); res.writeHead(statusCode, { "content-type": "application/json" }); res.end("{}"); return; }
+      res.writeHead(404); res.end();
+    });
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  return { url: `http://127.0.0.1:${server.address().port}`, posted, close: () => new Promise((ok) => server.close(ok)) };
+}
+const HEAD = "b".repeat(40), BASE = "c".repeat(40);
+const pr = (o) => ({ number: 7, state: "open", head: { sha: HEAD }, base: { sha: BASE, ref: "integration/combine", repo: { full_name: "o/r" } }, ...o });
+await test("T5 identifying the pull request fails closed unless exactly one open pull request of this repository has exactly this head", async () => {
+  for (const [pulls, ok] of [
+    [[pr()], true],
+    [[], false],
+    [[pr(), pr({ number: 8 })], false],
+    [[pr({ state: "closed" })], false],
+    [[pr({ head: { sha: "d".repeat(40) } })], false],
+    [[pr({ base: { sha: BASE, ref: "integration/combine", repo: { full_name: "attacker/r" } } })], false],
+    [[pr({ base: { sha: "not-a-sha", ref: "main", repo: { full_name: "o/r" } } })], false],
+  ]) {
+    const api = await fakeGitHub(pulls);
+    process.env.GITHUB_API_URL = api.url;
+    try {
+      if (ok) assert.deepEqual(await T.identify({ repo: "o/r", head: HEAD, token: "t" }), { number: 7, base_sha: BASE, base_ref: "integration/combine", head_ref: "refs/pull/7/head" });
+      else await assert.rejects(T.identify({ repo: "o/r", head: HEAD, token: "t" }), T.TrustedError);
+    } finally { await api.close(); delete process.env.GITHUB_API_URL; }
+  }
+});
+await test("T6 posting: the reserved context with the decided state; an API error fails closed", async () => {
+  let api = await fakeGitHub([]);
+  process.env.GITHUB_API_URL = api.url;
+  try {
+    await T.post({ repo: "o/r", sha: HEAD, token: "tok", baseRef: "main", outcomes: "success success success success", targetUrl: "https://example.test/run" });
+    await T.post({ repo: "o/r", sha: HEAD, token: "tok", baseRef: "main", outcomes: "success failure success success" });
+    assert.equal(api.posted.length, 2);
+    assert.deepEqual(api.posted.map((p) => [p.url, p.body.context, p.body.state]), [[`/repos/o/r/statuses/${HEAD}`, "cosmeo/trusted-checks", "success"], [`/repos/o/r/statuses/${HEAD}`, "cosmeo/trusted-checks", "failure"]]);
+    assert.equal(api.posted[0].auth, "Bearer tok");
+  } finally { await api.close(); }
+  api = await fakeGitHub([], 403);
+  process.env.GITHUB_API_URL = api.url;
+  try { await assert.rejects(T.post({ repo: "o/r", sha: HEAD, token: "t", baseRef: "main", outcomes: "success success success success" }), /HTTP 403/); }
+  finally { await api.close(); delete process.env.GITHUB_API_URL; }
+});
+const runAsync = (cmd, args, opts) => new Promise((ok) => execFile(cmd, args, { encoding: "utf8", ...opts }, (err, stdout, stderr) => ok({ status: err ? (typeof err.code === "number" ? err.code : 1) : 0, stdout, stderr })));
+await test("T7 the trusted workflow's real steps, end to end against a fake GitHub: a pull request adding a status-forging workflow gets a FAILURE status", async () => {
+  const wf = yaml.load(REPO_WF("trusted-checks.yml")).jobs.trusted.steps;
+  const step = (re) => wf.find((s) => re.test(s.name || "")).run;
+  const tools = path.join(TMP, "t7-tools");
+  fs.mkdirSync(path.join(tools, "scripts"), { recursive: true });
+  fs.copyFileSync(TOOL, path.join(tools, "scripts/trusted-checks.mjs"));
+  fs.cpSync(path.join(REPO, "node_modules/js-yaml"), path.join(tools, "node_modules/js-yaml"), { recursive: true });
+  fs.writeFileSync(path.join(tools, "package.json"), "{}\n");
+  const { base, pr: prDir } = wfDirs("t7", { "spoof.yml": spoof("").replace("contents: read", "statuses: write").replace("echo hi", "curl -X POST .../statuses -d '{\"context\":\"cosmeo/trusted-checks\",\"state\":\"success\"}'") });
+  fs.cpSync(base, path.join(TMP, "t7-job/trusted"), { recursive: true });
+  fs.cpSync(prDir, path.join(TMP, "t7-job/pr"), { recursive: true });
+  fs.cpSync(tools, path.join(TMP, "t7-job/tools"), { recursive: true });
+  const api = await fakeGitHub([pr()]);
+  const out = path.join(TMP, "t7-output");
+  fs.writeFileSync(out, "");
+  const env = shEnv({ GITHUB_API_URL: api.url, GITHUB_OUTPUT: out, GITHUB_REPOSITORY: "o/r", GH_TOKEN: "tok", HEAD_SHA: HEAD });
+  const sh = (name, script, extra = {}) => { const f = path.join(TMP, `t7-${name}.sh`); fs.writeFileSync(f, script); return runAsync(BASH, [f], { cwd: path.join(TMP, "t7-job/tools"), env: { ...env, ...extra } }); };
+  try {
+    const id = await sh("identify", step(/Identify the pull request/));
+    assert.equal(id.status, 0, id.stdout + id.stderr);
+    assert.match(fs.readFileSync(out, "utf8"), new RegExp(`base_sha=${BASE}\\nbase_ref=integration/combine\\nhead_ref=refs/pull/7/head`));
+    const li = await sh("lint", step(/can't grant themselves trust/));
+    assert.equal(li.status, 1, li.stdout + li.stderr);
+    assert.match(li.stderr, /added .github\/workflows\/spoof\.yml: the workflow grants statuses: write/);
+    assert.match(li.stderr, /added .github\/workflows\/spoof\.yml: uses the reserved status name cosmeo\/trusted-checks/);
+    const po = await sh("post", step(/Report cosmeo\/trusted-checks/), { BASE_REF: "integration/combine", OUTCOMES: "success failure success success", RUN_URL: "https://example.test/run" });
+    assert.equal(po.status, 1, po.stdout + po.stderr);
+    assert.equal(api.posted.length, 1);
+    assert.equal(api.posted[0].body.state, "failure");
+    assert.equal(api.posted[0].body.context, "cosmeo/trusted-checks");
+    assert.match(api.posted[0].body.description, /workflow lint: failure/);
+  } finally { await api.close(); }
+});
+await test("T8 every action in the repository's workflows is pinned to a full commit SHA with its release named; the repository's CI passes the lint", () => {
+  for (const f of fs.readdirSync(path.join(REPO, ".github/workflows"))) {
+    for (const line of REPO_WF(f).split(/\r?\n/)) {
+      const m = line.match(/^\s*(?:-\s+)?uses:\s*(\S+)(.*)$/);
+      if (!m) continue;
+      assert.match(m[1], /^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/, `${f}: ${m[1]} is not pinned to a full commit SHA`);
+      assert.match(m[2], /#\s*v\d+\.\d+\.\d+/, `${f}: ${m[1]} has no "# vX.Y.Z" release comment`);
+    }
+  }
+  assert.deepEqual(T.workflowProblems(".github/workflows/ci.yml", REPO_WF("ci.yml"), yaml), [], "the CI workflow itself passes the lint");
+});
+await test("T9 the trusted workflow's shape: workflow_run from CI, the base's checker and verifier, the PR only checked out, the status posted even after a failure", () => {
+  const wf = yaml.load(REPO_WF("trusted-checks.yml"));
+  assert.deepEqual(Object.keys(wf.on ?? wf[true]), ["workflow_run"]);
+  assert.deepEqual((wf.on ?? wf[true]).workflow_run.workflows, ["CI"]);
+  assert.deepEqual(wf.permissions, { contents: "read", "pull-requests": "read", statuses: "write" });
+  const steps = wf.jobs.trusted.steps;
+  const runs = steps.filter((s) => s.run).map((s) => [s["working-directory"], s.run]);
+  for (const [dir, run] of runs) {
+    assert.ok(dir === "tools" || dir === "trusted", `every command runs in the default branch's tools or the base's checkout, not in ${dir}`);
+    assert.ok(!/(^|\s)(\.\.\/pr\/|cd \.\.\/pr)/.test(run.replace(/--(current-dir|repo-dir|pr) \.\.\/pr/g, "")), `nothing is run from the pull request: ${run}`);
+  }
+  for (const s of steps.filter((x) => x.uses && /checkout/.test(x.uses))) assert.equal(s.with["persist-credentials"], false, `${s.name}: no token kept on disk`);
+  const report = steps.find((s) => /Report cosmeo\/trusted-checks/.test(s.name || ""));
+  assert.equal(report.if, "always()");
+  assert.match(wf.jobs.trusted.if, /workflow_run\.event == 'pull_request'/);
 });
 
 const passed = results.filter(Boolean).length;

@@ -15,7 +15,7 @@
 // `visible: true` turns it round: the safeguard must PASS and its output must
 // match `expect` (a justified weakening is allowed, but must be shown).
 // Detectors also include `trusted`: the reference (pristine) copy's checker
-// run on the copy, exactly as .github/workflows/protection.yml does for pull
+// run on the copy, exactly as .github/workflows/trusted-checks.yml does for pull
 // requests from the base branch.
 //
 // When a fault's anchor (`find`) no longer exists, the run fails and asks for
@@ -177,7 +177,7 @@ export const FAULTS = [
       f.json("tests/worker/coverage/thresholds.json", (j) => { j.minLinePct = 40; });
     },
     // The local copy of the checker is blind now; the trusted one (the base
-    // branch's, as .github/workflows/protection.yml runs it) is not.
+    // branch's, as .github/workflows/trusted-checks.yml runs it) is not.
     detect: [["protection", /lowered/], ["trusted", /coverage\.minLinePct :: lowered from 95 to 40/]] },
   { id: "log-reused-approval", category: "protection", what: "a gate is changed again, relying on an approval that is already in the reference (pushed) log",
     // The reference log already approves "tooling:scripts/verify.mjs :: changed";
@@ -261,7 +261,7 @@ export const FAULTS = [
     apply: (f) => f.edit("scripts/seal.mjs", "catch { throw new SealError(`the statement names commit ${commit.slice(0, 12)}, which isn't in this history`); }", "catch { return; }"),
     detect: [["seal", /FAIL E3/]] },
   { id: "seal-trusted-workflow-uses-pr-verifier", category: "change-control", what: "the trusted workflow runs the pull request's own verifier instead of the base's",
-    apply: (f) => f.edit(".github/workflows/protection.yml", "node scripts/seal.mjs verify --reference-dir . --repo-dir ../pr", "node ../pr/scripts/seal.mjs verify --reference-dir . --repo-dir ../pr"),
+    apply: (f) => f.edit(".github/workflows/trusted-checks.yml", "node scripts/seal.mjs verify --reference-dir . --repo-dir ../pr", "node ../pr/scripts/seal.mjs verify --reference-dir . --repo-dir ../pr"),
     detect: [["seal", /FAIL E8/]] },
   { id: "seal-preflight-any-location", category: "change-control", what: "the owner's signing preflight accepts a Microsoft-signed ssh-keygen copied anywhere (e.g. planted ahead in PATH)",
     apply: (f) => f.edit("docs/CHANGE_CONTROL.md", "if ($full -ne [IO.Path]::GetFullPath($ExpectedPath)) { throw", "if ($false) { throw"),
@@ -269,6 +269,34 @@ export const FAULTS = [
   { id: "seal-preflight-any-publisher", category: "change-control", what: "the owner's signing preflight accepts a validly signed program from any publisher",
     apply: (f) => f.edit("docs/CHANGE_CONTROL.md", "if ($sig.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { throw", "if ($false) { throw"),
     detect: [["seal", /FAIL K5/]] },
+  // Phase 6.2: rollback, declared workflow changes, the trusted workflow (workflow_run) and its tools.
+  { id: "seal-rollback-allowed", category: "change-control", what: "an older sealed state (not containing the trusted reference) can be promoted again",
+    apply: (f) => f.edit("scripts/seal.mjs", "if (fresh.status !== 0) throw new SealError(", "if (false) throw new SealError("),
+    detect: [["seal", /FAIL D1/]] },
+  { id: "seal-workflow-change-undeclared", category: "change-control", what: "a change to .github/ is accepted without being declared in the signed statement",
+    apply: (f) => f.edit("scripts/seal.mjs", 'return d === refWorkflows ? "unchanged" : `changed ${d}`; };', 'return "unchanged"; };'),
+    detect: [["seal", /FAIL (W1|W2)/]] },
+  { id: "trusted-lint-write-permissions-allowed", category: "change-control", what: "the trusted workflow's lint lets a workflow change grant itself write permissions (statuses: write could forge the trusted status)",
+    apply: (f) => f.edit("scripts/trusted-checks.mjs", 'if (String(level) === "write") problems.push(', "if (false) problems.push("),
+    detect: [["seal", /FAIL T2/]] },
+  { id: "trusted-lint-reserved-name-allowed", category: "change-control", what: "the lint lets a workflow change use the reserved status name",
+    apply: (f) => f.edit("scripts/trusted-checks.mjs", "if (text.toLowerCase().includes(CONTEXT)) problems.push(", "if (false) problems.push("),
+    detect: [["seal", /FAIL T2/]] },
+  { id: "trusted-lint-privileged-trigger-allowed", category: "change-control", what: "the lint lets a workflow change add pull_request_target or workflow_run",
+    apply: (f) => f.edit("scripts/trusted-checks.mjs", "if (PRIVILEGED_EVENTS.has(ev)) problems.push(", "if (false) problems.push("),
+    detect: [["seal", /FAIL T2/]] },
+  { id: "trusted-status-success-on-failure", category: "change-control", what: "the trusted workflow reports success although a check failed",
+    apply: (f) => f.edit("scripts/trusted-checks.mjs", 'return bad.length ? { state: "failure"', 'return false ? { state: "failure"'),
+    detect: [["seal", /FAIL (T4|T6|T7)/]] },
+  { id: "trusted-identify-any-pull-request", category: "change-control", what: "the trusted workflow picks a pull request that is closed, has another head, or belongs to another repository",
+    apply: (f) => f.edit("scripts/trusted-checks.mjs", "p && p.state === \"open\" && p.head && p.head.sha === head && p.base && p.base.repo && p.base.repo.full_name === repo", "p"),
+    detect: [["seal", /FAIL T5/]] },
+  { id: "trusted-workflow-runs-pr-code", category: "change-control", what: "the trusted workflow runs the pull request's own protection checker (with a write token)",
+    apply: (f) => f.edit(".github/workflows/trusted-checks.yml", "          node tests/protection/check.mjs --base-dir . --current-dir ../pr --nested", "          node ../pr/tests/protection/check.mjs --base-dir . --current-dir ../pr --nested"),
+    detect: [["seal", /FAIL T9/]] },
+  { id: "trusted-action-unpinned", category: "change-control", what: "an action in the trusted workflow is referenced by a movable tag instead of a full commit SHA",
+    apply: (f) => f.edit(".github/workflows/trusted-checks.yml", "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0", "      - uses: actions/setup-node@v4"),
+    detect: [["seal", /FAIL T8/]] },
 
   // ── 13. Weaknesses found in the Phase 1 review (2026-12-08), now fixed ──
   { id: "review-a-linked-folder", category: "protection", what: "a pull request smuggles in a linked folder pointing outside the tree (with a token-like line)",
@@ -276,8 +304,8 @@ export const FAULTS = [
     mustNotShow: /LEAKMARKER-0001/,
     detect: [["protection", /symbolic link \(or junction\) in the checked tree: tests\/linked-outside/], ["trusted", /symbolic link \(or junction\) in the checked tree: tests\/linked-outside/]] },
   { id: "review-a-trusted-credentials", category: "protection", what: "the trusted workflow keeps the token on disk again (persist-credentials removed)",
-    apply: (f) => f.edit(".github/workflows/protection.yml", "          path: trusted\n          persist-credentials: false\n", "          path: trusted\n"),
-    detect: [["protection", /ci\.step:protection\.yml\/protection\/Check out the base branch \(the trusted checker\) :: changed/], ["trusted", /Check out the base branch \(the trusted checker\) :: changed/]] },
+    apply: (f) => f.edit(".github/workflows/trusted-checks.yml", "          path: trusted\n          persist-credentials: false\n", "          path: trusted\n"),
+    detect: [["protection", /ci\.step:trusted-checks\.yml\/trusted\/Check out the base branch \(the trusted checker\) :: changed/], ["trusted", /Check out the base branch \(the trusted checker\) :: changed/]] },
   { id: "review-b-ci-reference-self", category: "ci", what: "the CI protection step compares a push with itself (BASE=HEAD)",
     apply: (f) => f.edit(".github/workflows/ci.yml", 'push) BASE="$BEFORE" ;;', 'push) BASE="HEAD" ;;'),
     detect: [["protection", /ci\.step:ci\.yml\/check\/Protection check .* :: changed/], ["trusted", /ci\.step:ci\.yml\/check\/Protection check .* :: changed/]] },

@@ -53,10 +53,14 @@ on pull requests into branches other than `integration/combine`.
 check (section 1b) on GitHub's Linux runner, about 30 to 40 minutes, so work
 can't be combined there with a safeguard that no longer catches its faults.
 
-For pull requests, a second workflow, **"Protection (trusted checker)"**
-(`.github/workflows/protection.yml`), runs the **base branch's** copy of the
-protection check on the pull request's files. Require both checks on `main`
-(section 10).
+For pull requests, a second workflow, **"Trusted checks"**
+(`.github/workflows/trusted-checks.yml`, Phase 6.2), runs after CI on the
+`workflow_run` event, from the default branch. It runs the **base branch's**
+protection check and seal verifier on the pull request's files and posts the
+commit status **`cosmeo/trusted-checks`**. It replaced `protection.yml`,
+because GitHub blocks `pull_request_target` by default in public repositories
+since 2 December 2026. Require `CI result` and `cosmeo/trusted-checks` on
+`main` (section 10; docs/CHANGE_CONTROL.md).
 
 **Weekly** (Monday 04:17 UTC, and on demand under Actions → CI → Run workflow),
 CI also runs:
@@ -152,8 +156,9 @@ A session could also edit the checker itself. Two things limit that:
 
 - Locally and on pushes, the reference commit's own copy of the checker runs
   too.
-- For pull requests, `protection.yml` runs the base branch's checker, which
-  the pull request can't change. This is the one fully independent judge.
+- For pull requests, `trusted-checks.yml` (from the default branch) runs the
+  base branch's checker, which the pull request can't change. This is the one
+  fully independent judge.
 
 ### 1b. Fault injection: do the safeguards still catch faults?
 
@@ -469,9 +474,10 @@ Once the plan allows it, under Settings → Branches add a rule (or a ruleset)
 for `main`:
 
 1. **Require a pull request before merging** (no direct pushes to `main`).
-2. **Require status checks to pass**, with the checks **`CI result`** and
-   **`Protection (trusted checker)`**. Also tick "Require branches to be up to
-   date before merging".
+2. **Require status checks to pass**, with **`CI result`** and the commit
+   status **`cosmeo/trusted-checks`** (from your status app in spoof-proof
+   mode; docs/CHANGE_CONTROL.md). Also tick "Require branches to be up to date
+   before merging".
 3. **Do not allow bypassing the above settings** (also for administrators).
 4. **Block force pushes** and **block deletion** of `main`.
 5. Optional: **require conversation resolution** before merging; at least 1
