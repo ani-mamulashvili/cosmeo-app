@@ -197,6 +197,17 @@ await test("L11 chat refresh: asks again from my oldest unread message, so 'Read
   assert.equal(again.filter((m) => m.id === 6).length, 1, "never shown twice");
 });
 
+await test("L12 an open chat counts as Messages in the menu (/chat/12 underlines Messages), and only Messages (P28)", () => {
+  const messages = MAIN_NAV.find((n) => n.href === "/messages");
+  assert.deepEqual(messages.alsoActiveOn, ["/chat"]);
+  for (const n of MAIN_NAV.filter((x) => x !== messages)) assert.equal(n.alsoActiveOn, undefined, n.href);
+  assert.equal(isNavActive("/messages", "/chat/12", messages.alsoActiveOn), true, "an open chat");
+  assert.equal(isNavActive("/messages", "/messages", messages.alsoActiveOn), true);
+  assert.equal(isNavActive("/messages", "/chatroom", messages.alsoActiveOn), false, "a longer word is not a chat");
+  assert.equal(isNavActive("/messages", "/home", messages.alsoActiveOn), false);
+  assert.equal(isNavActive("/events", "/chat/12"), false, "other entries are unchanged");
+});
+
 const passed = results.filter(Boolean).length;
 console.log(`\nFrontend logic tests: ${passed} passed, ${results.length - passed} failed (of ${results.length})`);
 process.exit(passed === results.length ? 0 : 1);

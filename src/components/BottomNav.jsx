@@ -21,7 +21,7 @@ export default function BottomNav({ unread = 0 }) {
       style={{ boxShadow: "0 -4px 24px rgba(93,77,186,0.08)" }}
     >
       {PHONE_NAV.map((item) => {
-        const isActive = isNavActive(item.href, location);
+        const isActive = isNavActive(item.href, location, item.alsoActiveOn);
         const Icon = item.icon;
 
         if (item.highlight) {

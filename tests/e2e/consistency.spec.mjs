@@ -291,3 +291,19 @@ test("event cards: one-day events show the date once, longer events show the ran
   await expect(dates).toBeVisible();
   await expect(dates).toContainText("–");
 });
+
+// P28: on computers an open chat (/chat/<id>) is part of Messages (it sits in
+// the messenger, P27), but the top menu underlined nothing there.
+test("computer menu: Messages is the current page in an open chat too (P28)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signInAs(page, "bob");
+  const messages = page.getByTestId("desktop-nav-messages");
+  for (const path of ["/messages", "/chat/1"]) {
+    await page.goto(path);
+    await expect(messages, `${path}: Messages is current`).toHaveAttribute("aria-current", "page");
+    await expect(page.getByTestId("desktop-nav").locator('[aria-current="page"]'), `${path}: only one current link`).toHaveCount(1);
+  }
+  await page.goto("/home");
+  await expect(messages).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("desktop-nav-home")).toHaveAttribute("aria-current", "page");
+});

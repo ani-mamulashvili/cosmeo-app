@@ -11,7 +11,7 @@ export const MAIN_NAV = [
   { href: "/browse",   icon: Compass,       labelKey: "browse",             testId: "nav-browse" },
   { href: "/sell",     icon: PlusCircle,    labelKey: "sell",               testId: "nav-sell", highlight: true },
   { href: "/events",   icon: CalendarDays,  labelKey: "events_title",       testId: "nav-events" },
-  { href: "/messages", icon: MessageCircle, labelKey: "nav_messages_short", testId: "nav-messages", unread: true },
+  { href: "/messages", icon: MessageCircle, labelKey: "nav_messages_short", testId: "nav-messages", unread: true, alsoActiveOn: ["/chat"] },
 ];
 
 // The phone tab bar shows the same entries with Messages before Events, next
@@ -21,4 +21,7 @@ const PHONE_ORDER = ["/home", "/browse", "/sell", "/messages", "/events"];
 export const PHONE_NAV = PHONE_ORDER.map((href) => MAIN_NAV.find((n) => n.href === href));
 
 // Is this menu entry the page we are on (including its sub-pages)?
-export const isNavActive = (href, location) => location === href || location.startsWith(href + "/");
+// alsoActiveOn: other pages that belong to this entry. An open chat
+// (/chat/12) is part of Messages, so Messages stays underlined there (P28).
+export const isNavActive = (href, location, alsoActiveOn = []) =>
+  [href, ...alsoActiveOn].some((p) => location === p || location.startsWith(p + "/"));

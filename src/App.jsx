@@ -285,12 +285,13 @@ function DesktopNav({ unread = 0 }) {
 
       <nav data-lang-fade data-testid="desktop-nav" className="flex items-center gap-3 xl:gap-6 flex-1 min-w-0 overflow-x-auto no-scrollbar">
         {links.map(l => {
-          const isActive = isNavActive(l.href, location);
+          const isActive = isNavActive(l.href, location, l.alsoActiveOn);
           return (
             <Link
               key={l.href}
               href={l.href}
               data-testid={l.testId && `desktop-${l.testId}`}
+              aria-current={isActive ? "page" : undefined}
               className={`relative shrink-0 whitespace-nowrap py-2 text-[13px] xl:text-sm font-bold transition-[color,transform] duration-200 ease-out hover:-translate-y-px motion-reduce:hover:translate-y-0 ${
                 isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
               }`}
